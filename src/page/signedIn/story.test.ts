@@ -120,10 +120,12 @@ describe('board', () => {
     story(
       update,
       given(loadingRoadmap),
-      message(Message.SucceededFetchBoard({ board: roadmap, columns: [toDo] })),
+      message(
+        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [toDo] }),
+      ),
       model(model => {
         expect(model.boardDetail).toEqual(
-          BoardDetail.Loaded({ board: roadmap, columns: [toDo] }),
+          BoardDetail.Loaded({ board: roadmap, boardColumns: [toDo] }),
         )
       }),
     )
@@ -137,7 +139,9 @@ describe('board', () => {
           route: () => AppRoute.Board({ boardId: 'another-board' }),
         }),
       ),
-      message(Message.SucceededFetchBoard({ board: roadmap, columns: [] })),
+      message(
+        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [] }),
+      ),
       model(model => {
         expect(model.boardDetail).toEqual(BoardDetail.Loading())
       }),
@@ -163,11 +167,11 @@ describe('board', () => {
       Command.expectExact(FetchBoard),
       Command.resolve(
         FetchBoard,
-        Message.SucceededFetchBoard({ board: roadmap, columns: [] }),
+        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [] }),
       ),
       model(model => {
         expect(model.boardDetail).toEqual(
-          BoardDetail.Loaded({ board: roadmap, columns: [] }),
+          BoardDetail.Loaded({ board: roadmap, boardColumns: [] }),
         )
       }),
     )

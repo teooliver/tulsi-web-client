@@ -2,6 +2,7 @@ import { Effect, Schema } from 'effect'
 import { Command } from 'foldkit'
 
 import { Api, toApiError } from '../../api/client'
+import { BoardColumn } from '../../domain/board'
 import { AccessToken } from '../../domain/session'
 import { Message } from './message'
 
@@ -39,6 +40,9 @@ export const FetchBoards = Command.define('FetchBoards', {
     ),
 })
 
+/** Stays under the browser's limit of parallel requests to one host. */
+const COLUMN_TASKS_CONCURRENCY = 4
+
 export const FetchBoard = Command.define('FetchBoard', {
   args: { token: AccessToken, boardId: Schema.String },
   messages: [Message.SucceededFetchBoard, Message.FailedFetchBoard],
@@ -53,7 +57,15 @@ export const FetchBoard = Command.define('FetchBoard', {
         ],
         { concurrency: 'unbounded' },
       )
-      return Message.SucceededFetchBoard({ board, columns })
+      const boardColumns = yield* Effect.forEach(
+        columns,
+        column =>
+          authorizedApi
+            .listColumnTasks(boardId, column.id, undefined)
+            .pipe(Effect.map(tasks => BoardColumn.make({ column, tasks }))),
+        { concurrency: COLUMN_TASKS_CONCURRENCY },
+      )
+      return Message.SucceededFetchBoard({ board, boardColumns })
     }).pipe(
       Effect.catch(error =>
         Effect.map(toApiError(error), apiError =>

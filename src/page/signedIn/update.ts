@@ -97,11 +97,11 @@ export const update = (model: Model, message: Message) =>
         }),
       })),
 
-    SucceededFetchBoard: ({ board, columns }) =>
+    SucceededFetchBoard: ({ board, boardColumns }) =>
       isShowingBoard(model, board.id)
         ? {
             model: modifyFields(model, {
-              boardDetail: () => BoardDetail.Loaded({ board, columns }),
+              boardDetail: () => BoardDetail.Loaded({ board, boardColumns }),
             }),
           }
         : { model },

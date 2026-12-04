@@ -1,4 +1,16 @@
-import { Command, click, expect, given, role, scene, text } from 'foldkit/scene'
+import {
+  Command,
+  all,
+  click,
+  expect,
+  expectAll,
+  given,
+  inside,
+  label,
+  role,
+  scene,
+  text,
+} from 'foldkit/scene'
 import { modifyFields } from 'foldkit/struct'
 import { describe, test } from 'vitest'
 
@@ -84,14 +96,40 @@ describe('board page', () => {
         onRoadmap(
           BoardDetail.Loaded({
             board: roadmap,
-            columns: [done, toDo, inProgress],
+            boardColumns: [done, toDo, inProgress],
           }),
         ),
       ),
       expect(role('heading', { name: 'Roadmap', level: 1 })).toExist(),
       expect(role('list', { name: 'Columns' })).toHaveText(
-        'To doIn progressDone',
+        /^To do.*In progress.*Done/,
       ),
+    )
+  })
+
+  test('shows the Tasks in each Column', () => {
+    scene(
+      { update, view },
+      given(
+        onRoadmap(
+          BoardDetail.Loaded({
+            board: roadmap,
+            boardColumns: [toDo, inProgress],
+          }),
+        ),
+      ),
+      expect(label('2 Tasks')).toHaveText('2'),
+      inside(
+        role('list', { name: 'To do Tasks' }),
+        expectAll(all.role('listitem')).toHaveCount(2),
+      ),
+      expect(role('heading', { name: 'Write the spec', level: 3 })).toExist(),
+      expect(text('Agree on scope before building')).toExist(),
+      expect(
+        role('heading', { name: 'Build the sidebar', level: 3 }),
+      ).toExist(),
+      expect(label('0 Tasks')).toExist(),
+      expect(text('No Tasks')).toExist(),
     )
   })
 
@@ -113,7 +151,9 @@ describe('board page', () => {
   test('says so when the Board has no Columns', () => {
     scene(
       { update, view },
-      given(onRoadmap(BoardDetail.Loaded({ board: roadmap, columns: [] }))),
+      given(
+        onRoadmap(BoardDetail.Loaded({ board: roadmap, boardColumns: [] })),
+      ),
       expect(text('This Board has no Columns yet.')).toExist(),
     )
   })
@@ -134,7 +174,7 @@ describe('board page', () => {
       click(role('button', { name: 'Try again' })),
       Command.resolve(
         FetchBoard,
-        Message.SucceededFetchBoard({ board: roadmap, columns: [toDo] }),
+        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [toDo] }),
       ),
       expect(role('heading', { name: 'To do' })).toExist(),
     )

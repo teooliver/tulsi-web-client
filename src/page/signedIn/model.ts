@@ -2,7 +2,8 @@ import { Schema } from 'effect'
 import { defineTaggedUnion, taggedStruct } from 'foldkit/schema'
 
 import { ApiError } from '../../api/client'
-import { Board, Column } from '../../api/generated'
+import { Board } from '../../api/generated'
+import { BoardColumn } from '../../domain/board'
 import { Session } from '../../domain/session'
 import { SignedInRoute } from '../../route'
 
@@ -20,7 +21,7 @@ export const BoardDetail = defineTaggedUnion({
   NotAsked: {},
   Loading: {},
   Failed: { error: ApiError },
-  Loaded: { board: Board, columns: Schema.Array(Column) },
+  Loaded: { board: Board, boardColumns: Schema.Array(BoardColumn) },
 })
 export type BoardDetail = typeof BoardDetail.Type
 
