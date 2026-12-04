@@ -21,3 +21,20 @@ export const FetchCurrentUser = Command.define('FetchCurrentUser', {
       ),
     ),
 })
+
+export const FetchBoards = Command.define('FetchBoards', {
+  args: { token: AccessToken },
+  messages: [Message.SucceededFetchBoards, Message.FailedFetchBoards],
+  execute: ({ token }) =>
+    Effect.gen(function* () {
+      const api = yield* Api
+      const boards = yield* api.authorized(token).listBoards(undefined)
+      return Message.SucceededFetchBoards({ boards })
+    }).pipe(
+      Effect.catch(error =>
+        Effect.map(toApiError(error), apiError =>
+          Message.FailedFetchBoards({ error: apiError }),
+        ),
+      ),
+    ),
+})

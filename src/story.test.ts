@@ -7,7 +7,7 @@ import { ClearSession, RedirectToHome, RedirectToSignIn } from './command'
 import { init } from './main'
 import { Message } from './message'
 import { SignedIn } from './model'
-import { FetchCurrentUser } from './page/signedIn/command'
+import { FetchBoards, FetchCurrentUser } from './page/signedIn/command'
 import { Message as SignedInMessage } from './page/signedIn/message'
 import { AppRoute } from './route'
 import { ada, adaSession } from './testing/fixture'
@@ -39,6 +39,20 @@ describe('init', () => {
     ])
   })
 
+  test('a restored Session on Boards verifies it and fetches the Boards', () => {
+    const init_ = init(
+      { maybeSession: Option.some(adaSession) },
+      url('/boards'),
+    )
+    expect(init_.model._tag === 'SignedIn' && init_.model.route).toEqual(
+      AppRoute.Boards(),
+    )
+    expect(init_.commands?.map(command => command.name)).toEqual([
+      FetchCurrentUser.name,
+      FetchBoards.name,
+    ])
+  })
+
   test('a restored Session on the sign in page redirects Home', () => {
     const init_ = init(
       { maybeSession: Option.some(adaSession) },
@@ -52,6 +66,27 @@ describe('init', () => {
 })
 
 describe('update', () => {
+  test('moving to Boards fetches the Boards', () => {
+    story(
+      update,
+      given(SignedIn.init(AppRoute.Home(), adaSession)),
+      message(Message.ChangedUrl({ url: url('/boards') })),
+      Command.expectExact(FetchBoards),
+      model(model => {
+        expect(model.route).toEqual(AppRoute.Boards())
+      }),
+      Command.resolve(
+        FetchBoards,
+        SignedInMessage.SucceededFetchBoards({ boards: [] }),
+      ),
+      model(model => {
+        expect(model._tag === 'SignedIn' && model.boardList).toEqual(
+          SignedIn.BoardList.Loaded({ boards: [] }),
+        )
+      }),
+    )
+  })
+
   test('a rejected Session signs the User out', () => {
     story(
       update,

@@ -1,4 +1,4 @@
-import { type User } from '../api/generated'
+import { type Board, type User } from '../api/generated'
 import { type Session, makeSession } from '../domain/session'
 
 export const ada: User = {
@@ -10,3 +10,11 @@ export const ada: User = {
 }
 
 export const adaSession: Session = makeSession({ token: 'jwt', user: ada })
+
+export const roadmap: Board = {
+  id: '0b8e2f4a-6c1d-4e3b-9a7f-2d5c8e1f4a60',
+  name: 'Roadmap',
+  description: 'What we are building next',
+  created_at: '2026-11-24T10:00:00Z',
+  updated_at: '2026-11-24T10:00:00Z',
+}

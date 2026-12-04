@@ -14,6 +14,7 @@ import {
   RedirectToSignIn,
   SaveSession,
 } from './command'
+import { type Session } from './domain/session'
 import { Message } from './message'
 import { Model, SignedIn, SignedOut } from './model'
 import { AppRoute, urlToAppRoute } from './route'
@@ -101,9 +102,16 @@ export const update = (model: Model, message: Message) =>
           SignedIn: signedInModel =>
             Match.value(route).pipe(
               withUpdateReturn,
-              Match.tag('Home', 'NotFound', route => ({
-                model: modifyFields(signedInModel, { route: () => route }),
-              })),
+              Match.tag('Home', 'Boards', 'NotFound', route =>
+                Update.foldChildInit(
+                  SignedIn.changeRoute(signedInModel, route),
+                  {
+                    toParentModel: nextSignedIn => nextSignedIn,
+                    toParentMessage: message =>
+                      Message.GotSignedInMessage({ message }),
+                  },
+                ),
+              ),
               Match.orElse(() => ({ model, commands: [RedirectToHome()] })),
             ),
         }),
@@ -130,4 +138,13 @@ export const update = (model: Model, message: Message) =>
     SucceededSaveSession: () => ({ model }),
     SucceededClearSession: () => ({ model }),
     CompletedLogError: () => ({ model }),
+  })
+
+export const bootSignedIn = (
+  route: SignedIn.Model['route'],
+  session: Session,
+) =>
+  Update.foldChildInit(SignedIn.boot(route, session), {
+    toParentModel: (signedInModel): SignedIn.Model => signedInModel,
+    toParentMessage: message => Message.GotSignedInMessage({ message }),
   })
