@@ -3,11 +3,6 @@
   font-size: var(--text-2xl);
 }
 
-.status {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-
 .list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
@@ -17,11 +12,20 @@
   list-style: none;
 }
 
-.board {
+.boardLink {
+  display: block;
+  height: 100%;
   padding: var(--space-4);
+  color: inherit;
+  text-decoration: none;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+}
+
+.boardLink:hover,
+.boardLink:focus-visible {
+  border-color: var(--color-accent);
 }
 
 .boardName {
@@ -33,28 +37,4 @@
   margin: var(--space-2) 0 0;
   font-size: var(--text-sm);
   color: var(--color-text-muted);
-}
-
-.failed {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  color: var(--color-danger);
-  background: var(--color-danger-surface);
-  border-radius: var(--radius-md);
-}
-
-.failed p {
-  margin: 0;
-}
-
-.retry {
-  padding: var(--space-1) var(--space-3);
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  border: 1px solid currentColor;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
 }

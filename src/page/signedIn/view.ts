@@ -1,4 +1,4 @@
-import { Match } from 'effect'
+import { Array, Match } from 'effect'
 import { Submodel } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
@@ -8,6 +8,7 @@ import { type SignedInRoute, boardsRouter, homeRouter } from '../../route'
 import { notFoundView } from '../notFound'
 import { Message } from './message'
 import { Model } from './model'
+import * as Board from './page/board'
 import * as Boards from './page/boards'
 import styles from './view.module.css'
 
@@ -17,12 +18,33 @@ type NavItem = Readonly<{
   label: string
   href: string
   routeTag: SignedInRoute['_tag']
+  nestedRouteTags: ReadonlyArray<SignedInRoute['_tag']>
 }>
 
 const navItems: ReadonlyArray<NavItem> = [
-  { label: 'Home', href: homeRouter(), routeTag: 'Home' },
-  { label: 'Boards', href: boardsRouter(), routeTag: 'Boards' },
+  { label: 'Home', href: homeRouter(), routeTag: 'Home', nestedRouteTags: [] },
+  {
+    label: 'Boards',
+    href: boardsRouter(),
+    routeTag: 'Boards',
+    nestedRouteTags: ['Board'],
+  },
 ]
+
+/** Marks the link to the current page, or to the section it sits in. */
+const currentAttributes = (
+  item: NavItem,
+  route: SignedInRoute,
+  h: HtmlBuilder<Message>,
+) => {
+  if (route._tag === item.routeTag) {
+    return [h.AriaCurrent('page')]
+  }
+  if (Array.contains(item.nestedRouteTags, route._tag)) {
+    return [h.AriaCurrent('true')]
+  }
+  return []
+}
 
 const navItemView = (
   item: NavItem,
@@ -37,7 +59,7 @@ const navItemView = (
         [
           h.Href(item.href),
           h.Class(styles.navLink),
-          ...(route._tag === item.routeTag ? [h.AriaCurrent('page')] : []),
+          ...currentAttributes(item, route, h),
         ],
         [item.label],
       ),
@@ -100,6 +122,8 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
                       [`Welcome, ${model.session.user.name}.`],
                     ),
                   Boards: () => Boards.view(model.boardList, h),
+                  Board: ({ boardId }) =>
+                    Board.view(boardId, model.boardDetail, h),
                   NotFound: ({ path }) =>
                     notFoundView(path, homeRouter(), 'Go home', h),
                 }),

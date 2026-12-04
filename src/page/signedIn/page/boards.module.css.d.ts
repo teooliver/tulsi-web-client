@@ -1,11 +1,8 @@
 declare const styles: {
-  readonly "board": string;
   readonly "boardDescription": string;
+  readonly "boardLink": string;
   readonly "boardName": string;
-  readonly "failed": string;
   readonly "list": string;
-  readonly "retry": string;
-  readonly "status": string;
   readonly "title": string;
 };
 export = styles;

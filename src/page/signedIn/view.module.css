@@ -63,7 +63,7 @@
   background: var(--color-surface);
 }
 
-.navLink[aria-current='page'] {
+.navLink[aria-current] {
   font-weight: 600;
   color: var(--color-accent);
   background: var(--color-surface);

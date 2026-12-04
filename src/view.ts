@@ -9,6 +9,7 @@ const title = (model: Model): string =>
     Match.tagsExhaustive({
       Home: () => 'Tulsi',
       Boards: () => 'Boards | Tulsi',
+      Board: () => 'Board | Tulsi',
       SignIn: () => 'Sign in | Tulsi',
       Register: () => 'Register | Tulsi',
       NotFound: () => 'Page not found | Tulsi',

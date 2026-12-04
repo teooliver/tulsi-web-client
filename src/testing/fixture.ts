@@ -1,4 +1,4 @@
-import { type Board, type User } from '../api/generated'
+import { type Board, type Column, type User } from '../api/generated'
 import { type Session, makeSession } from '../domain/session'
 
 export const ada: User = {
@@ -18,3 +18,28 @@ export const roadmap: Board = {
   created_at: '2026-11-24T10:00:00Z',
   updated_at: '2026-11-24T10:00:00Z',
 }
+
+const roadmapColumn = (id: string, name: string, position: number): Column => ({
+  id,
+  board_id: roadmap.id,
+  name,
+  position,
+  created_at: '2026-11-24T10:00:00Z',
+  updated_at: '2026-11-24T10:00:00Z',
+})
+
+export const toDo = roadmapColumn(
+  '5d2a7c10-1b3e-4f6a-8c9d-0e1f2a3b4c01',
+  'To do',
+  0,
+)
+export const inProgress = roadmapColumn(
+  '5d2a7c10-1b3e-4f6a-8c9d-0e1f2a3b4c02',
+  'In progress',
+  1,
+)
+export const done = roadmapColumn(
+  '5d2a7c10-1b3e-4f6a-8c9d-0e1f2a3b4c03',
+  'Done',
+  2,
+)

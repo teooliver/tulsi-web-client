@@ -4,10 +4,16 @@ import { describe, test } from 'vitest'
 
 import { ApiError } from '../../api/client'
 import { AppRoute } from '../../route'
-import { adaSession, roadmap } from '../../testing/fixture'
-import { FetchBoards } from './command'
+import {
+  adaSession,
+  done,
+  inProgress,
+  roadmap,
+  toDo,
+} from '../../testing/fixture'
+import { FetchBoard, FetchBoards } from './command'
 import { Message } from './message'
-import { BoardList, init } from './model'
+import { BoardDetail, BoardList, init } from './model'
 import { update } from './update'
 import { view } from './view'
 
@@ -34,7 +40,10 @@ describe('boards page', () => {
     scene(
       { update, view },
       given(onBoards(BoardList.Loaded({ boards: [roadmap] }))),
-      expect(role('heading', { name: 'Roadmap' })).toExist(),
+      expect(role('link', { name: /Roadmap/ })).toHaveAttr(
+        'href',
+        `/boards/${roadmap.id}`,
+      ),
       expect(text('What we are building next')).toExist(),
     )
   })
@@ -58,6 +67,76 @@ describe('boards page', () => {
         Message.SucceededFetchBoards({ boards: [roadmap] }),
       ),
       expect(role('heading', { name: 'Roadmap' })).toExist(),
+    )
+  })
+})
+
+const onRoadmap = (boardDetail: BoardDetail) =>
+  modifyFields(init(AppRoute.Board({ boardId: roadmap.id }), adaSession), {
+    boardDetail: () => boardDetail,
+  })
+
+describe('board page', () => {
+  test('shows the Columns in Position order', () => {
+    scene(
+      { update, view },
+      given(
+        onRoadmap(
+          BoardDetail.Loaded({
+            board: roadmap,
+            columns: [done, toDo, inProgress],
+          }),
+        ),
+      ),
+      expect(role('heading', { name: 'Roadmap', level: 1 })).toExist(),
+      expect(role('list', { name: 'Columns' })).toHaveText(
+        'To doIn progressDone',
+      ),
+    )
+  })
+
+  test('keeps Boards marked in the sidebar', () => {
+    scene(
+      { update, view },
+      given(onRoadmap(BoardDetail.Loading())),
+      expect(role('link', { name: 'Boards' })).toHaveAttr(
+        'aria-current',
+        'true',
+      ),
+      expect(role('link', { name: '← All Boards' })).toHaveAttr(
+        'href',
+        '/boards',
+      ),
+    )
+  })
+
+  test('says so when the Board has no Columns', () => {
+    scene(
+      { update, view },
+      given(onRoadmap(BoardDetail.Loaded({ board: roadmap, columns: [] }))),
+      expect(text('This Board has no Columns yet.')).toExist(),
+    )
+  })
+
+  test('says so when the Board does not exist', () => {
+    scene(
+      { update, view },
+      given(onRoadmap(BoardDetail.Failed({ error: ApiError.NotFound() }))),
+      expect(text('This Board does not exist.')).toExist(),
+      expect(role('button', { name: 'Try again' })).not.toExist(),
+    )
+  })
+
+  test('retries after a failed fetch', () => {
+    scene(
+      { update, view },
+      given(onRoadmap(BoardDetail.Failed({ error: ApiError.NetworkError() }))),
+      click(role('button', { name: 'Try again' })),
+      Command.resolve(
+        FetchBoard,
+        Message.SucceededFetchBoard({ board: roadmap, columns: [toDo] }),
+      ),
+      expect(role('heading', { name: 'To do' })).toExist(),
     )
   })
 })

@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import { Command } from 'foldkit'
 
 import { Api, toApiError } from '../../api/client'
@@ -34,6 +34,30 @@ export const FetchBoards = Command.define('FetchBoards', {
       Effect.catch(error =>
         Effect.map(toApiError(error), apiError =>
           Message.FailedFetchBoards({ error: apiError }),
+        ),
+      ),
+    ),
+})
+
+export const FetchBoard = Command.define('FetchBoard', {
+  args: { token: AccessToken, boardId: Schema.String },
+  messages: [Message.SucceededFetchBoard, Message.FailedFetchBoard],
+  execute: ({ token, boardId }) =>
+    Effect.gen(function* () {
+      const api = yield* Api
+      const authorizedApi = api.authorized(token)
+      const [board, columns] = yield* Effect.all(
+        [
+          authorizedApi.getBoard(boardId, undefined),
+          authorizedApi.listBoardColumns(boardId, undefined),
+        ],
+        { concurrency: 'unbounded' },
+      )
+      return Message.SucceededFetchBoard({ board, columns })
+    }).pipe(
+      Effect.catch(error =>
+        Effect.map(toApiError(error), apiError =>
+          Message.FailedFetchBoard({ boardId, error: apiError }),
         ),
       ),
     ),

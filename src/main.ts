@@ -61,7 +61,7 @@ export const init: Runtime.RoutingApplicationInit<
     onSome: session =>
       Match.value(route).pipe(
         withInitReturn,
-        Match.tag('Home', 'Boards', 'NotFound', route => {
+        Match.tag('Home', 'Boards', 'Board', 'NotFound', route => {
           const signedInBoot = bootSignedIn(route, session)
           return {
             model: signedInBoot.model,

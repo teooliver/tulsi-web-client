@@ -102,7 +102,7 @@ export const update = (model: Model, message: Message) =>
           SignedIn: signedInModel =>
             Match.value(route).pipe(
               withUpdateReturn,
-              Match.tag('Home', 'Boards', 'NotFound', route =>
+              Match.tag('Home', 'Boards', 'Board', 'NotFound', route =>
                 Update.foldChildInit(
                   SignedIn.changeRoute(signedInModel, route),
                   {
