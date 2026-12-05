@@ -1,9 +1,12 @@
 import { Schema } from 'effect'
 import { defineMessageUnion } from 'foldkit/message'
 
+import { Dialog } from '@foldkit/ui'
+
 import { ApiError } from '../../api/client'
 import { Board, User } from '../../api/generated'
 import * as BoardPage from './board'
+import * as TaskPage from './task'
 
 // MESSAGE
 
@@ -15,6 +18,9 @@ export const Message = defineMessageUnion({
   SucceededFetchBoards: { boards: Schema.Array(Board) },
   FailedFetchBoards: { error: ApiError },
   GotBoardPageMessage: { message: BoardPage.Message },
+  GotTaskPageMessage: { message: TaskPage.Message },
+  GotTaskDialogMessage: { message: Dialog.Message },
+  CompletedNavigateToBoard: {},
 })
 export type Message = typeof Message.Type
 

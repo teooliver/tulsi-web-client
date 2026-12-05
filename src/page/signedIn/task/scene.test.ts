@@ -1,0 +1,355 @@
+import { Option } from 'effect'
+import { Submodel } from 'foldkit'
+import { Html } from 'foldkit/html'
+import {
+  Command,
+  Mount,
+  all,
+  click,
+  expect,
+  expectAll,
+  given,
+  inside,
+  role,
+  scene,
+  selector,
+  text,
+} from 'foldkit/scene'
+import { modifyFields } from 'foldkit/struct'
+import { describe, test } from 'vitest'
+
+import { Menu } from '@foldkit/ui'
+
+import { ApiError } from '../../../api/client'
+import {
+  ada,
+  adaSession,
+  assignedWriteSpec,
+  buildSidebar,
+  grace,
+  historyEvent,
+  inProgress,
+  launch,
+  roadmapHistoryNames,
+  toDo,
+  urgent,
+  writeSpec,
+} from '../../../testing/fixture'
+import { FetchHistory, FetchOlderHistory, FetchTask } from './command'
+import { Message } from './message'
+import {
+  HistoryDetail,
+  type Model,
+  OlderHistory,
+  TaskDetail,
+  TaskDetails,
+  init,
+} from './model'
+import { update as taskUpdate } from './update'
+import { type Placement, view as taskView } from './view'
+
+const update = (model: Model, message: Message) =>
+  taskUpdate(model, message, adaSession.token)
+
+const viewIn = (placement: Placement) =>
+  Submodel.defineView<Model, Message>((model, h): Html =>
+    h.submodel({
+      slotId: 'task',
+      model,
+      view: taskView,
+      viewInputs: { placement, titleAttributes: [] },
+      toParentMessage: message => message,
+    }),
+  )
+
+const view = viewIn('Page')
+
+/** Opens the actions Menu and lets it finish positioning and focusing. */
+const openActionsMenu = [
+  click(role('button', { name: 'Task actions' })),
+  Command.resolve(Menu.FocusItems, Menu.Message.CompletedFocusItems()),
+  Mount.resolve(Menu.AnchorMenu, Menu.Message.CompletedAnchorMenu()),
+  Mount.resolve(
+    Menu.PortalMenuBackdrop,
+    Menu.Message.CompletedPortalMenuBackdrop(),
+  ),
+] as const
+
+/** Picks an action, which closes the Menu and focuses its button again. */
+const selectTaskAction = (name: string) =>
+  [
+    click(role('menuitem', { name })),
+    Mount.expectEnded(Menu.AnchorMenu),
+    Mount.expectEnded(Menu.PortalMenuBackdrop),
+    Command.resolve(Menu.FocusButton, Menu.Message.CompletedFocusButton()),
+  ] as const
+
+const withTaskDetail = (taskDetail: TaskDetail): Model =>
+  modifyFields(init(), { taskDetail: () => taskDetail })
+
+describe('task page', () => {
+  test('shows the Task with the Users, Project and Labels it refers to', () => {
+    scene(
+      { update, view },
+      given(
+        withTaskDetail(
+          TaskDetail.Loaded({
+            taskDetails: TaskDetails.make({
+              task: assignedWriteSpec,
+              labels: [urgent],
+              maybeAuthor: Option.some(ada),
+              maybeAssignee: Option.some(grace),
+              maybeProject: Option.some(launch),
+            }),
+          }),
+        ),
+      ),
+      expect(role('heading', { name: 'Write the spec', level: 1 })).toExist(),
+      expect(text('Grace')).toExist(),
+      expect(text('Ada')).toExist(),
+      expect(text('Launch')).toExist(),
+      inside(role('list'), expect(role('listitem')).toHaveText('Urgent')),
+      expect(text('Agree on scope before building')).toExist(),
+    )
+  })
+
+  test('says when a Task has no Assignee, Project, Labels or description', () => {
+    scene(
+      { update, view },
+      given(
+        withTaskDetail(
+          TaskDetail.Loaded({
+            taskDetails: TaskDetails.make({
+              task: buildSidebar,
+              labels: [],
+              maybeAuthor: Option.none(),
+              maybeAssignee: Option.none(),
+              maybeProject: Option.none(),
+            }),
+          }),
+        ),
+      ),
+      expect(text('No one')).toExist(),
+      expect(text('Unknown')).toExist(),
+      expect(text('No Project')).toExist(),
+      expect(text('No Labels')).toExist(),
+      expect(text('No description')).toExist(),
+    )
+  })
+
+  test('in a dialog, shows only what matters at a glance', () => {
+    scene(
+      { update, view: viewIn('Dialog') },
+      given(
+        withTaskDetail(
+          TaskDetail.Loaded({
+            taskDetails: TaskDetails.make({
+              task: assignedWriteSpec,
+              labels: [urgent],
+              maybeAuthor: Option.some(ada),
+              maybeAssignee: Option.some(grace),
+              maybeProject: Option.some(launch),
+            }),
+          }),
+        ),
+      ),
+      expect(role('heading', { name: 'Write the spec', level: 2 })).toExist(),
+      expect(text('Grace')).toExist(),
+      expect(text('Launch')).toExist(),
+      expect(text('Agree on scope before building')).toExist(),
+      expect(text('Author')).not.toExist(),
+      expect(text('Created')).not.toExist(),
+      expect(role('button', { name: 'Task actions' })).not.toExist(),
+    )
+  })
+
+  test('says so when the Task does not exist', () => {
+    scene(
+      { update, view },
+      given(
+        withTaskDetail(
+          TaskDetail.Failed({
+            taskId: writeSpec.id,
+            error: ApiError.NotFound(),
+          }),
+        ),
+      ),
+      expect(text('This Task does not exist.')).toExist(),
+      expect(role('button', { name: 'Try again' })).not.toExist(),
+    )
+  })
+
+  test('retries after a failed fetch', () => {
+    scene(
+      { update, view },
+      given(
+        withTaskDetail(
+          TaskDetail.Failed({
+            taskId: writeSpec.id,
+            error: ApiError.NetworkError(),
+          }),
+        ),
+      ),
+      expect(role('alert')).toContainText('The Task could not be loaded.'),
+      click(role('button', { name: 'Try again' })),
+      expect(text('Loading Task…')).toExist(),
+      Command.resolve(
+        FetchTask,
+        Message.SucceededFetchTask({
+          taskDetails: TaskDetails.make({
+            task: writeSpec,
+            labels: [],
+            maybeAuthor: Option.none(),
+            maybeAssignee: Option.none(),
+            maybeProject: Option.none(),
+          }),
+        }),
+      ),
+      expect(role('heading', { name: 'Write the spec', level: 1 })).toExist(),
+    )
+  })
+})
+
+describe('task history', () => {
+  const loadedWriteSpec = (historyDetail: HistoryDetail): Model =>
+    modifyFields(init(), {
+      taskDetail: () =>
+        TaskDetail.Loaded({
+          taskDetails: TaskDetails.make({
+            task: writeSpec,
+            labels: [],
+            maybeAuthor: Option.none(),
+            maybeAssignee: Option.none(),
+            maybeProject: Option.none(),
+          }),
+        }),
+      historyDetail: () => historyDetail,
+    })
+
+  const moved = historyEvent({
+    id: 'moved',
+    eventType: 'ColumnChanged',
+    oldValue: toDo.column.id,
+    newValue: inProgress.column.id,
+    createdAt: '2026-11-26T10:00:00Z',
+  })
+  const created = historyEvent({ id: 'created', eventType: 'TaskCreated' })
+
+  test('is hidden until shown from the actions Menu, and can be hidden again', () => {
+    scene(
+      { update, view },
+      given(loadedWriteSpec(HistoryDetail.NotAsked())),
+      expect(role('heading', { name: 'History' })).not.toExist(),
+      ...openActionsMenu,
+      ...selectTaskAction('Show History'),
+      expect(text('Loading History…')).toExist(),
+      Command.resolve(
+        FetchHistory,
+        Message.SucceededFetchHistory({
+          taskId: writeSpec.id,
+          historyEvents: [created],
+          historyNames: roadmapHistoryNames,
+        }),
+      ),
+      expect(text('Ada created this Task')).toExist(),
+      ...openActionsMenu,
+      ...selectTaskAction('Hide History'),
+      expect(role('heading', { name: 'History' })).not.toExist(),
+    )
+  })
+
+  test('lists the History with when each change happened', () => {
+    scene(
+      { update, view },
+      given(
+        loadedWriteSpec(
+          HistoryDetail.Loaded({
+            taskId: writeSpec.id,
+            historyEvents: [moved, created],
+            historyNames: roadmapHistoryNames,
+            olderHistory: OlderHistory.NoneLeft(),
+          }),
+        ),
+      ),
+      expect(role('heading', { name: 'History', level: 3 })).toExist(),
+      expectAll(all.role('listitem')).toHaveCount(2),
+      expect(text('Ada moved this Task from To do to In progress')).toExist(),
+      expect(text('Ada created this Task')).toExist(),
+      inside(
+        role('listitem', { name: /moved this Task/ }),
+        expect(selector('time')).toExist(),
+      ),
+      expect(role('button', { name: 'Show older History' })).not.toExist(),
+    )
+  })
+
+  test('shows older History on request', () => {
+    scene(
+      { update, view },
+      given(
+        loadedWriteSpec(
+          HistoryDetail.Loaded({
+            taskId: writeSpec.id,
+            historyEvents: [moved],
+            historyNames: roadmapHistoryNames,
+            olderHistory: OlderHistory.Available(),
+          }),
+        ),
+      ),
+      click(role('button', { name: 'Show older History' })),
+      expect(text('Loading older History…')).toExist(),
+      Command.resolve(
+        FetchOlderHistory,
+        Message.SucceededFetchOlderHistory({
+          taskId: writeSpec.id,
+          historyEvents: [created],
+        }),
+      ),
+      expect(text('Ada created this Task')).toExist(),
+      expect(role('button', { name: 'Show older History' })).not.toExist(),
+    )
+  })
+
+  test('says so when a Task has no History', () => {
+    scene(
+      { update, view },
+      given(
+        loadedWriteSpec(
+          HistoryDetail.Loaded({
+            taskId: writeSpec.id,
+            historyEvents: [],
+            historyNames: roadmapHistoryNames,
+            olderHistory: OlderHistory.NoneLeft(),
+          }),
+        ),
+      ),
+      expect(text('No History yet.')).toExist(),
+    )
+  })
+
+  test('retries a History that could not be loaded', () => {
+    scene(
+      { update, view },
+      given(
+        loadedWriteSpec(
+          HistoryDetail.Failed({
+            taskId: writeSpec.id,
+            error: ApiError.ServerError(),
+          }),
+        ),
+      ),
+      expect(role('alert')).toContainText('The History could not be loaded.'),
+      click(role('button', { name: 'Try again' })),
+      expect(text('Loading History…')).toExist(),
+      Command.resolve(
+        FetchHistory,
+        Message.SucceededFetchHistory({
+          taskId: writeSpec.id,
+          historyEvents: [created],
+          historyNames: roadmapHistoryNames,
+        }),
+      ),
+      expect(text('Ada created this Task')).toExist(),
+    )
+  })
+})

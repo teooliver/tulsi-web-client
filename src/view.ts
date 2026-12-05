@@ -10,6 +10,8 @@ const title = (model: Model): string =>
       Home: () => 'Tulsi',
       Boards: () => 'Boards | Tulsi',
       Board: () => 'Board | Tulsi',
+      BoardTask: () => 'Task | Tulsi',
+      Task: () => 'Task | Tulsi',
       SignIn: () => 'Sign in | Tulsi',
       Register: () => 'Register | Tulsi',
       NotFound: () => 'Page not found | Tulsi',

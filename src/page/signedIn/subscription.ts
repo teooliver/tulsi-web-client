@@ -11,5 +11,5 @@ export const subscriptions = Subscription.lift(BoardPage.subscriptions)<
 >({
   read: model => Option.some(model.boardPage),
   toParentMessage: message => Message.GotBoardPageMessage({ message }),
-  when: ({ route }) => route._tag === 'Board',
+  when: ({ route }) => route._tag === 'Board' || route._tag === 'BoardTask',
 })

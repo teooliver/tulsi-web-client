@@ -61,16 +61,24 @@ export const init: Runtime.RoutingApplicationInit<
     onSome: session =>
       Match.value(route).pipe(
         withInitReturn,
-        Match.tag('Home', 'Boards', 'Board', 'NotFound', route => {
-          const signedInBoot = bootSignedIn(route, session)
-          return {
-            model: signedInBoot.model,
-            commands: [
-              ...verifySession(signedInBoot.model),
-              ...(signedInBoot.commands ?? []),
-            ],
-          }
-        }),
+        Match.tag(
+          'Home',
+          'Boards',
+          'Board',
+          'BoardTask',
+          'Task',
+          'NotFound',
+          route => {
+            const signedInBoot = bootSignedIn(route, session)
+            return {
+              model: signedInBoot.model,
+              commands: [
+                ...verifySession(signedInBoot.model),
+                ...(signedInBoot.commands ?? []),
+              ],
+            }
+          },
+        ),
         Match.orElse(() => {
           const signedInModel = SignedIn.init(AppRoute.Home(), session)
           return {

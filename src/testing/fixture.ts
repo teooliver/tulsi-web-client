@@ -1,11 +1,28 @@
-import { type Board, type Column, type Task, type User } from '../api/generated'
+import {
+  type Board,
+  type Column,
+  type Label,
+  type Project,
+  type Task,
+  type TaskHistory,
+  type User,
+} from '../api/generated'
 import { type BoardColumn } from '../domain/board'
 import { type Session, makeSession } from '../domain/session'
+import { type HistoryNames } from '../domain/taskHistory'
 
 export const ada: User = {
   id: '6f1c3c1e-2f7a-4d55-9a53-0b4c8c3f2a10',
   name: 'Ada',
   email: 'ada@example.com',
+  created_at: '2026-11-24T10:00:00Z',
+  updated_at: '2026-11-24T10:00:00Z',
+}
+
+export const grace: User = {
+  id: '6f1c3c1e-2f7a-4d55-9a53-0b4c8c3f2a11',
+  name: 'Grace',
+  email: 'grace@example.com',
   created_at: '2026-11-24T10:00:00Z',
   updated_at: '2026-11-24T10:00:00Z',
 }
@@ -63,4 +80,62 @@ export const inProgress: BoardColumn = {
 export const done: BoardColumn = {
   column: roadmapColumn('5d2a7c10-1b3e-4f6a-8c9d-0e1f2a3b4c03', 'Done', 2),
   tasks: [],
+}
+
+export const launch: Project = {
+  id: '3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c60',
+  name: 'Launch',
+  description: 'Everything for the first release',
+  created_at: '2026-11-24T10:00:00Z',
+  updated_at: '2026-11-24T10:00:00Z',
+}
+
+export const urgent: Label = {
+  id: '7e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a70',
+  name: 'Urgent',
+  color: '#d33',
+  created_at: '2026-11-24T10:00:00Z',
+  updated_at: '2026-11-24T10:00:00Z',
+}
+
+/** `writeSpec` with an Author, an Assignee and a Project. */
+export const assignedWriteSpec: Task = {
+  ...writeSpec,
+  author: ada.id,
+  assigned_to: grace.id,
+  project_id: launch.id,
+}
+
+type HistoryEventFields = Readonly<{
+  id: string
+  eventType: TaskHistory['event_type']
+  oldValue?: string | null
+  newValue?: string | null
+  userId?: string | null
+  createdAt?: string
+}>
+
+/** A History Event of `writeSpec`, made by Ada unless `userId` says otherwise. */
+export const historyEvent = ({
+  id,
+  eventType,
+  oldValue = null,
+  newValue = null,
+  userId = ada.id,
+  createdAt = '2026-11-25T10:00:00Z',
+}: HistoryEventFields): TaskHistory => ({
+  id,
+  task_id: writeSpec.id,
+  user_id: userId,
+  event_type: eventType,
+  old_value: oldValue,
+  new_value: newValue,
+  created_at: createdAt,
+})
+
+/** Every name `writeSpec`'s History refers to. */
+export const roadmapHistoryNames: HistoryNames = {
+  users: [ada, grace],
+  projects: [launch],
+  columns: [toDo.column, inProgress.column, done.column],
 }

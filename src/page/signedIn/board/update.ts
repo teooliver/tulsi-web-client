@@ -12,7 +12,7 @@ import {
   moveTask,
 } from '../../../domain/board'
 import { type AccessToken } from '../../../domain/session'
-import { FetchBoard, MoveTask } from './command'
+import { FetchBoard, MoveTask, NavigateToBoardTask } from './command'
 import { Message, OutMessage } from './message'
 import { BoardDetail, FailedMove, Model } from './model'
 import * as TaskDrag from './taskDrag'
@@ -188,6 +188,18 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
     ClickedDismissFailedMove: () => ({
       model: modifyFields(model, { maybeFailedMove: () => Option.none() }),
     }),
+
+    SelectedTask: ({ taskId }) =>
+      Match.value(model.boardDetail).pipe(
+        Match.withReturnType<UpdateReturn>(),
+        Match.tag('Loaded', ({ board }) => ({
+          model,
+          commands: [NavigateToBoardTask({ boardId: board.id, taskId })],
+        })),
+        Match.orElse(() => ({ model })),
+      ),
+
+    CompletedNavigateToBoardTask: () => ({ model }),
 
     SucceededFetchBoard: ({ board, boardColumns }) =>
       isLoadingBoard(model, board.id)

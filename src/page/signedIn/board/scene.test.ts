@@ -6,8 +6,10 @@ import {
   click,
   expect,
   expectAll,
+  expectHandled,
   given,
   inside,
+  keydown,
   label,
   role,
   scene,
@@ -26,7 +28,7 @@ import {
   roadmap,
   toDo,
 } from '../../../testing/fixture'
-import { FetchBoard } from './command'
+import { FetchBoard, NavigateToBoardTask } from './command'
 import { Message } from './message'
 import { BoardDetail, FailedMove, type Model, init } from './model'
 import { update as boardUpdate } from './update'
@@ -81,6 +83,35 @@ describe('board page', () => {
     )
   })
 
+  test('opens a Task that is clicked', () => {
+    scene(
+      { update, view },
+      given(loadedRoadmap),
+      click(role('option', { name: /Write the spec/ })),
+      Command.expectExact(NavigateToBoardTask),
+      Command.resolve(
+        NavigateToBoardTask,
+        Message.CompletedNavigateToBoardTask(),
+      ),
+    )
+  })
+
+  test('opens a Task with Enter and picks it up with Space', () => {
+    scene(
+      { update, view },
+      given(loadedRoadmap),
+      keydown(role('option', { name: /Write the spec/ }), 'Enter'),
+      Command.expectExact(NavigateToBoardTask),
+      Command.resolve(
+        NavigateToBoardTask,
+        Message.CompletedNavigateToBoardTask(),
+      ),
+      keydown(role('option', { name: /Write the spec/ }), ' '),
+      expectHandled(),
+      Command.expectNone(),
+    )
+  })
+
   test('explains the keyboard controls on request', () => {
     scene(
       { update, view },
@@ -98,9 +129,9 @@ describe('board page', () => {
       expect(
         role('table', { name: 'Moving Tasks with the keyboard' }),
       ).toExist(),
-      expect(role('row', { name: /Space or Enter/ })).toContainText(
-        'Pick up a Task, then drop it',
-      ),
+      expect(role('row', { name: /Open a Task/ })).toContainText('Enter'),
+      expect(role('row', { name: /Pick up a Task/ })).toContainText('Space'),
+      expect(role('row', { name: /Space or Enter/ })).toContainText('Drop it'),
       expect(role('row', { name: /← or →/ })).toContainText(
         'Move it to the previous or next Column',
       ),

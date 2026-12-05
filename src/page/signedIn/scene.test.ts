@@ -1,14 +1,28 @@
-import { Command, click, expect, given, role, scene, text } from 'foldkit/scene'
+import { Option } from 'effect'
+import {
+  Command,
+  Mount,
+  click,
+  expect,
+  given,
+  inside,
+  role,
+  scene,
+  text,
+} from 'foldkit/scene'
 import { modifyFields } from 'foldkit/struct'
 import { describe, test } from 'vitest'
 
+import { Dialog } from '@foldkit/ui'
+
 import { ApiError } from '../../api/client'
 import { AppRoute } from '../../route'
-import { adaSession, roadmap } from '../../testing/fixture'
-import { FetchBoards } from './command'
+import { ada, adaSession, roadmap, writeSpec } from '../../testing/fixture'
+import { FetchBoards, NavigateToBoard } from './command'
 import { Message } from './message'
-import { BoardList, init } from './model'
-import { update } from './update'
+import { BoardList, type Model, init } from './model'
+import * as TaskPage from './task'
+import { changeRoute, update } from './update'
 import { view } from './view'
 
 const onBoards = (boardList: BoardList) =>
@@ -74,6 +88,89 @@ describe('board page', () => {
         'aria-current',
         'true',
       ),
+    )
+  })
+})
+
+describe('task', () => {
+  const writeSpecDetails = TaskPage.TaskDetails.make({
+    task: writeSpec,
+    labels: [],
+    maybeAuthor: Option.some(ada),
+    maybeAssignee: Option.none(),
+    maybeProject: Option.none(),
+  })
+
+  const withWriteSpecLoaded = (model: Model): Model =>
+    modifyFields(model, {
+      taskPage: () =>
+        modifyFields(TaskPage.init(), {
+          taskDetail: () =>
+            TaskPage.TaskDetail.Loaded({ taskDetails: writeSpecDetails }),
+        }),
+    })
+
+  const onWriteSpecOverRoadmap = withWriteSpecLoaded(
+    changeRoute(
+      init(AppRoute.Board({ boardId: roadmap.id }), adaSession),
+      AppRoute.BoardTask({ boardId: roadmap.id, taskId: writeSpec.id }),
+    ).model,
+  )
+
+  test('shows a Task in a dialog over its Board, linking to its own page', () => {
+    scene(
+      { update, view },
+      given(onWriteSpecOverRoadmap),
+      Mount.resolve(
+        Dialog.AcquireResources,
+        Dialog.Message.SucceededAcquireResources(),
+      ),
+      expect(role('dialog', { name: 'Write the spec' })).toExist(),
+      inside(
+        role('dialog'),
+        expect(role('heading', { name: 'Write the spec', level: 2 })).toExist(),
+        expect(role('link', { name: '#9c4e1a2b' })).toHaveAttr(
+          'href',
+          `/tasks/${writeSpec.id}`,
+        ),
+      ),
+      expect(role('link', { name: 'Boards' })).toHaveAttr(
+        'aria-current',
+        'true',
+      ),
+    )
+  })
+
+  test('closing the dialog goes back to the Board', () => {
+    scene(
+      { update, view },
+      given(onWriteSpecOverRoadmap),
+      Mount.resolve(
+        Dialog.AcquireResources,
+        Dialog.Message.SucceededAcquireResources(),
+      ),
+      click(role('button', { name: 'Close' })),
+      expect(role('heading', { name: 'Write the spec' })).not.toExist(),
+      Mount.expectEnded(Dialog.AcquireResources),
+      Command.expectExact(Dialog.CloseDialog, NavigateToBoard),
+      Command.resolve(
+        Dialog.CloseDialog,
+        Dialog.Message.CompletedCloseDialog(),
+      ),
+      Command.resolve(NavigateToBoard, Message.CompletedNavigateToBoard()),
+    )
+  })
+
+  test('shows a Task on its own page', () => {
+    scene(
+      { update, view },
+      given(
+        withWriteSpecLoaded(
+          init(AppRoute.Task({ taskId: writeSpec.id }), adaSession),
+        ),
+      ),
+      expect(role('heading', { name: 'Write the spec', level: 1 })).toExist(),
+      expect(text('Agree on scope before building')).toExist(),
     )
   })
 })
