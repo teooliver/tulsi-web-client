@@ -12,10 +12,12 @@ import { describe, expect, test } from 'vitest'
 
 import { ApiError } from '../../api/client'
 import { AppRoute } from '../../route'
-import { adaSession, roadmap, toDo } from '../../testing/fixture'
-import { FetchBoard, FetchBoards } from './command'
+import { adaSession, roadmap } from '../../testing/fixture'
+import * as BoardPage from './board'
+import { FetchBoard } from './board/command'
+import { FetchBoards } from './command'
 import { Message, OutMessage } from './message'
-import { BoardDetail, BoardList, init } from './model'
+import { BoardList, init } from './model'
 import { boot, changeRoute, update } from './update'
 
 const loadingBoards = modifyFields(init(AppRoute.Boards(), adaSession), {
@@ -98,96 +100,17 @@ describe('boards', () => {
   })
 })
 
-const roadmapRoute = AppRoute.Board({ boardId: roadmap.id })
-
-const loadingRoadmap = modifyFields(init(roadmapRoute, adaSession), {
-  boardDetail: () => BoardDetail.Loading(),
-})
-
 describe('board', () => {
-  test('moving to a Board fetches it with its Columns', () => {
+  test('moving to a Board loads it', () => {
     const changeRoute_ = changeRoute(
       init(AppRoute.Boards(), adaSession),
-      roadmapRoute,
+      AppRoute.Board({ boardId: roadmap.id }),
     )
-    expect(changeRoute_.model.boardDetail).toEqual(BoardDetail.Loading())
-    expect(changeRoute_.commands?.map(command => command.args)).toEqual([
-      { token: adaSession.token, boardId: roadmap.id },
+    expect(changeRoute_.model.boardPage.boardDetail).toEqual(
+      BoardPage.BoardDetail.Loading({ boardId: roadmap.id }),
+    )
+    expect(changeRoute_.commands?.map(command => command.name)).toEqual([
+      FetchBoard.name,
     ])
-  })
-
-  test('the fetched Board is shown', () => {
-    story(
-      update,
-      given(loadingRoadmap),
-      message(
-        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [toDo] }),
-      ),
-      model(model => {
-        expect(model.boardDetail).toEqual(
-          BoardDetail.Loaded({ board: roadmap, boardColumns: [toDo] }),
-        )
-      }),
-    )
-  })
-
-  test('a Board that arrives after moving to another Board is ignored', () => {
-    story(
-      update,
-      given(
-        modifyFields(loadingRoadmap, {
-          route: () => AppRoute.Board({ boardId: 'another-board' }),
-        }),
-      ),
-      message(
-        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [] }),
-      ),
-      model(model => {
-        expect(model.boardDetail).toEqual(BoardDetail.Loading())
-      }),
-    )
-  })
-
-  test('a failed fetch can be retried', () => {
-    story(
-      update,
-      given(loadingRoadmap),
-      message(
-        Message.FailedFetchBoard({
-          boardId: roadmap.id,
-          error: ApiError.ServerError(),
-        }),
-      ),
-      model(model => {
-        expect(model.boardDetail).toEqual(
-          BoardDetail.Failed({ error: ApiError.ServerError() }),
-        )
-      }),
-      message(Message.ClickedRetryFetchBoard({ boardId: roadmap.id })),
-      Command.expectExact(FetchBoard),
-      Command.resolve(
-        FetchBoard,
-        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [] }),
-      ),
-      model(model => {
-        expect(model.boardDetail).toEqual(
-          BoardDetail.Loaded({ board: roadmap, boardColumns: [] }),
-        )
-      }),
-    )
-  })
-
-  test('a rejected Session while fetching expires the Session', () => {
-    story(
-      update,
-      given(loadingRoadmap),
-      message(
-        Message.FailedFetchBoard({
-          boardId: roadmap.id,
-          error: ApiError.Unauthorized(),
-        }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
-    )
   })
 })

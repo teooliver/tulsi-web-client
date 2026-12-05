@@ -1,0 +1,264 @@
+.backLink {
+  display: inline-block;
+  margin-bottom: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.backLink:hover {
+  color: var(--color-text);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-2xl);
+}
+
+.description {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.columns {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  overflow-x: auto;
+  list-style: none;
+}
+
+.column,
+.dropTargetColumn {
+  flex: 0 0 17rem;
+  display: flex;
+  flex-direction: column;
+  min-height: 12rem;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.dropTargetColumn {
+  border-color: var(--color-accent);
+  border-style: dashed;
+}
+
+.columnHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.columnName {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
+.taskCount {
+  min-width: 1.5rem;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--color-text-muted);
+  background: var(--color-background);
+  border-radius: var(--radius-sm);
+}
+
+.tasks {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task,
+.carriedTask,
+.ghostTask {
+  padding: var(--space-3);
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.task {
+  cursor: grab;
+}
+
+.task:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.carriedTask {
+  border-color: var(--color-accent);
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.ghostTask {
+  width: 17rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  transform: rotate(2deg);
+  cursor: grabbing;
+}
+
+.dropPlaceholder {
+  height: 3rem;
+  border: 2px dashed var(--color-accent);
+  border-radius: var(--radius-sm);
+}
+
+.taskTitle {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+
+.taskDescription {
+  display: -webkit-box;
+  margin: var(--space-1) 0 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.noTasks {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.failedMove {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-danger);
+  background: var(--color-danger-surface);
+  border-radius: var(--radius-md);
+}
+
+.failedMoveText {
+  margin: 0;
+  flex: 1;
+}
+
+.dismiss {
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.keyboardControls {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.keyboardControlsButton {
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.keyboardControlsButton:hover,
+.keyboardControlsButton[aria-expanded='true'] {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.popoverBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+.keyboardControlsPanel {
+  z-index: 10;
+  width: max-content;
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  outline: none;
+}
+
+.controlsTable {
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.controlsCaption {
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+  text-align: left;
+}
+
+.controlsTable th {
+  padding: 0 var(--space-3) var(--space-1) 0;
+  font-weight: 500;
+  text-align: left;
+  color: var(--color-text-muted);
+}
+
+.controlsTable td {
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  vertical-align: top;
+  border-top: 1px solid var(--color-border);
+}
+
+.keysCell {
+  white-space: nowrap;
+}
+
+.key {
+  display: inline-block;
+  min-width: 1.5rem;
+  padding: 0 var(--space-1);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  text-align: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.keySeparator {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}

@@ -6,10 +6,10 @@ import {
 } from 'effect/http'
 import { describe, expect, test } from 'vitest'
 
-import { Api, ApiError, makeApiClient } from '../../api/client'
-import { makeAccessToken } from '../../domain/session'
-import { inProgress, roadmap, toDo } from '../../testing/fixture'
-import { FetchBoard } from './command'
+import { Api, ApiError, makeApiClient } from '../../../api/client'
+import { makeAccessToken } from '../../../domain/session'
+import { inProgress, roadmap, toDo, writeSpec } from '../../../testing/fixture'
+import { FetchBoard, MoveTask } from './command'
 import { Message } from './message'
 
 type Route = Readonly<{ status: number; body: unknown }>
@@ -20,7 +20,7 @@ const boardsPath = `/boards/${roadmap.id}`
 const columnsPath = `${boardsPath}/columns`
 const tasksPath = (columnId: string) => `${columnsPath}/${columnId}/tasks`
 
-const fetchBoardAgainst = (routes: Readonly<Record<string, Route>>) => {
+const fakeApi = (routes: Readonly<Record<string, Route>>) => {
   const httpClient = HttpClient.make(
     (request: HttpClientRequest.HttpClientRequest) => {
       const path = request.url.replace(BASE_URL, '')
@@ -39,16 +39,30 @@ const fetchBoardAgainst = (routes: Readonly<Record<string, Route>>) => {
       )
     },
   )
-  const command = FetchBoard({
-    token: makeAccessToken('jwt'),
-    boardId: roadmap.id,
-  })
-  return Effect.runPromise(
-    command.effect.pipe(
-      Effect.provide(Layer.succeed(Api, makeApiClient(httpClient, BASE_URL))),
+  return Layer.succeed(Api, makeApiClient(httpClient, BASE_URL))
+}
+
+const token = makeAccessToken('jwt')
+
+const fetchBoardAgainst = (routes: Readonly<Record<string, Route>>) =>
+  Effect.runPromise(
+    FetchBoard({ token, boardId: roadmap.id }).effect.pipe(
+      Effect.provide(fakeApi(routes)),
     ),
   )
-}
+
+const moveWriteSpecAgainst = (routes: Readonly<Record<string, Route>>) =>
+  Effect.runPromise(
+    MoveTask({
+      token,
+      taskId: writeSpec.id,
+      fromColumnId: toDo.column.id,
+      fromIndex: 0,
+      toColumnId: inProgress.column.id,
+    }).effect.pipe(Effect.provide(fakeApi(routes))),
+  )
+
+const movePath = `/tasks/${writeSpec.id}/move`
 
 describe('FetchBoard', () => {
   test('fetches the Board, its Columns and the Tasks in each Column', async () => {
@@ -84,6 +98,33 @@ describe('FetchBoard', () => {
     expect(message).toEqual(
       Message.FailedFetchBoard({
         boardId: roadmap.id,
+        error: ApiError.ServerError(),
+      }),
+    )
+  })
+})
+
+describe('MoveTask', () => {
+  test('records the Move with the API', async () => {
+    const movedTask = { ...writeSpec, column_id: inProgress.column.id }
+
+    const message = await moveWriteSpecAgainst({
+      [movePath]: { status: 200, body: movedTask },
+    })
+
+    expect(message).toEqual(Message.SucceededMoveTask({ task: movedTask }))
+  })
+
+  test('reports where the Task came from when the Move fails', async () => {
+    const message = await moveWriteSpecAgainst({
+      [movePath]: { status: 500, body: null },
+    })
+
+    expect(message).toEqual(
+      Message.FailedMoveTask({
+        taskId: writeSpec.id,
+        fromColumnId: toDo.column.id,
+        fromIndex: 0,
         error: ApiError.ServerError(),
       }),
     )

@@ -6,9 +6,9 @@ import { Button } from '@foldkit/ui'
 
 import { type SignedInRoute, boardsRouter, homeRouter } from '../../route'
 import { notFoundView } from '../notFound'
+import * as BoardPage from './board'
 import { Message } from './message'
 import { Model } from './model'
-import * as Board from './page/board'
 import * as Boards from './page/boards'
 import styles from './view.module.css'
 
@@ -122,8 +122,14 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
                       [`Welcome, ${model.session.user.name}.`],
                     ),
                   Boards: () => Boards.view(model.boardList, h),
-                  Board: ({ boardId }) =>
-                    Board.view(boardId, model.boardDetail, h),
+                  Board: () =>
+                    h.submodel({
+                      slotId: 'board-page',
+                      model: model.boardPage,
+                      view: BoardPage.view,
+                      toParentMessage: message =>
+                        Message.GotBoardPageMessage({ message }),
+                    }),
                   NotFound: ({ path }) =>
                     notFoundView(path, homeRouter(), 'Go home', h),
                 }),

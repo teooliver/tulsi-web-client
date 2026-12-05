@@ -1,0 +1,223 @@
+import { Match, Option } from 'effect'
+import { Update } from 'foldkit'
+import { modifyFields } from 'foldkit/struct'
+
+import { Popover } from '@foldkit/ui'
+
+import { type Api, type ApiError } from '../../../api/client'
+import {
+  type BoardColumn,
+  findBoardColumn,
+  findTaskPlacement,
+  moveTask,
+} from '../../../domain/board'
+import { type AccessToken } from '../../../domain/session'
+import { FetchBoard, MoveTask } from './command'
+import { Message, OutMessage } from './message'
+import { BoardDetail, FailedMove, Model } from './model'
+import * as TaskDrag from './taskDrag'
+
+type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
+type LoadReturn = Update.Return<Model, Message, Api>
+type DroppedTask = typeof TaskDrag.OutMessage.DroppedTask.Type
+
+// LOAD
+
+/** Starts showing a Board: fetches it with its Columns and their Tasks. */
+export const load = (
+  model: Model,
+  boardId: string,
+  token: AccessToken,
+): LoadReturn => ({
+  model: modifyFields(model, {
+    boardDetail: () => BoardDetail.Loading({ boardId }),
+    taskDrag: () => TaskDrag.init(),
+    maybeFailedMove: () => Option.none(),
+  }),
+  commands: [FetchBoard({ token, boardId })],
+})
+
+/** A fetched Board only applies while it is the Board being loaded. */
+const isLoadingBoard = (model: Model, boardId: string): boolean =>
+  model.boardDetail._tag === 'Loading' && model.boardDetail.boardId === boardId
+
+// MOVE
+
+const withBoardColumns = (
+  model: Model,
+  toNextBoardColumns: (
+    boardColumns: ReadonlyArray<BoardColumn>,
+  ) => ReadonlyArray<BoardColumn>,
+): Model =>
+  Match.value(model.boardDetail).pipe(
+    Match.withReturnType<Model>(),
+    Match.tag('Loaded', ({ board, boardColumns }) =>
+      modifyFields(model, {
+        boardDetail: () =>
+          BoardDetail.Loaded({
+            board,
+            boardColumns: toNextBoardColumns(boardColumns),
+          }),
+      }),
+    ),
+    Match.orElse(() => model),
+  )
+
+/**
+ * Moves a dropped Task into the Column it was dropped on and asks the API to
+ * record the Move. The Board shows the Move straight away. A drop inside the
+ * same Column changes nothing, because the API does not store the order of
+ * Tasks within a Column.
+ */
+const moveDroppedTask = (
+  model: Model,
+  droppedTask: DroppedTask,
+  token: AccessToken,
+): LoadReturn => {
+  const { taskId, fromColumnId, fromIndex, toColumnId, toIndex } = droppedTask
+
+  if (fromColumnId === toColumnId) {
+    return { model }
+  }
+
+  return {
+    model: modifyFields(
+      withBoardColumns(model, boardColumns =>
+        moveTask(boardColumns, taskId, toColumnId, toIndex),
+      ),
+      { maybeFailedMove: () => Option.none() },
+    ),
+    commands: [
+      MoveTask({ token, taskId, fromColumnId, fromIndex, toColumnId }),
+    ],
+  }
+}
+
+const failedMoveOf = (
+  boardColumns: ReadonlyArray<BoardColumn>,
+  taskId: string,
+  columnId: string,
+): Option.Option<FailedMove> =>
+  Option.map(
+    Option.all({
+      placement: findTaskPlacement(boardColumns, taskId),
+      boardColumn: findBoardColumn(boardColumns, columnId),
+    }),
+    ({ placement, boardColumn }) =>
+      FailedMove.make({
+        taskTitle: placement.task.title,
+        columnName: boardColumn.column.name,
+      }),
+  )
+
+/** Puts a Task back where it was before a Move the API rejected. */
+const undoMove = (
+  model: Model,
+  taskId: string,
+  fromColumnId: string,
+  fromIndex: number,
+): Model => {
+  const nextModel = withBoardColumns(model, boardColumns =>
+    moveTask(boardColumns, taskId, fromColumnId, fromIndex),
+  )
+
+  return Match.value(nextModel.boardDetail).pipe(
+    Match.withReturnType<Model>(),
+    Match.tag('Loaded', ({ boardColumns }) =>
+      modifyFields(nextModel, {
+        maybeFailedMove: () => failedMoveOf(boardColumns, taskId, fromColumnId),
+      }),
+    ),
+    Match.orElse(() => nextModel),
+  )
+}
+
+// UPDATE
+
+const foldTaskDrag = (token: AccessToken) =>
+  Update.foldChild({
+    update: TaskDrag.update,
+    read: (model: Model) => Option.some(model.taskDrag),
+    write: (model, nextTaskDrag) =>
+      modifyFields(model, { taskDrag: () => nextTaskDrag }),
+    toParentMessage: message => Message.GotTaskDragMessage({ message }),
+    foldOutMessage: TaskDrag.OutMessage.match<Update.Step<Model, Message, Api>>(
+      {
+        DroppedTask: droppedTask => stepModel =>
+          moveDroppedTask(stepModel, droppedTask, token),
+      },
+    ),
+  })
+
+const foldKeyboardControls = Update.foldChild({
+  update: Popover.update,
+  read: (model: Model) => Option.some(model.keyboardControls),
+  write: (model, nextKeyboardControls) =>
+    modifyFields(model, { keyboardControls: () => nextKeyboardControls }),
+  toParentMessage: message => Message.GotKeyboardControlsMessage({ message }),
+  foldOutMessage: Popover.OutMessage.match<Update.Step<Model, Message>>({
+    Opened: () => stepModel => ({ model: stepModel }),
+    Closed: () => stepModel => ({ model: stepModel }),
+  }),
+})
+
+/** A 401 from any authorized request ends the Session. */
+const handleApiError = (
+  model: Model,
+  error: ApiError,
+  onOtherError: () => UpdateReturn,
+): UpdateReturn =>
+  Match.value(error).pipe(
+    Match.withReturnType<UpdateReturn>(),
+    Match.tag('Unauthorized', () => ({
+      model,
+      outMessage: OutMessage.ExpiredSession(),
+    })),
+    Match.orElse(onOtherError),
+  )
+
+export const update = (model: Model, message: Message, token: AccessToken) =>
+  Message.match<UpdateReturn>(message, {
+    ClickedRetryFetchBoard: () =>
+      Match.value(model.boardDetail).pipe(
+        Match.withReturnType<UpdateReturn>(),
+        Match.tag('Failed', ({ boardId }) => load(model, boardId, token)),
+        Match.orElse(() => ({ model })),
+      ),
+
+    ClickedDismissFailedMove: () => ({
+      model: modifyFields(model, { maybeFailedMove: () => Option.none() }),
+    }),
+
+    SucceededFetchBoard: ({ board, boardColumns }) =>
+      isLoadingBoard(model, board.id)
+        ? {
+            model: modifyFields(model, {
+              boardDetail: () => BoardDetail.Loaded({ board, boardColumns }),
+            }),
+          }
+        : { model },
+
+    FailedFetchBoard: ({ boardId, error }) =>
+      handleApiError(model, error, () =>
+        isLoadingBoard(model, boardId)
+          ? {
+              model: modifyFields(model, {
+                boardDetail: () => BoardDetail.Failed({ boardId, error }),
+              }),
+            }
+          : { model },
+      ),
+
+    GotTaskDragMessage: ({ message }) => foldTaskDrag(token)(model, message),
+
+    GotKeyboardControlsMessage: ({ message }) =>
+      foldKeyboardControls(model, message),
+
+    SucceededMoveTask: () => ({ model }),
+
+    FailedMoveTask: ({ taskId, fromColumnId, fromIndex, error }) =>
+      handleApiError(model, error, () => ({
+        model: undoMove(model, taskId, fromColumnId, fromIndex),
+      })),
+  })

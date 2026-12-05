@@ -7,11 +7,8 @@ import { ClearSession, RedirectToHome, RedirectToSignIn } from './command'
 import { init } from './main'
 import { Message } from './message'
 import { SignedIn } from './model'
-import {
-  FetchBoard,
-  FetchBoards,
-  FetchCurrentUser,
-} from './page/signedIn/command'
+import { FetchBoard } from './page/signedIn/board/command'
+import { FetchBoards, FetchCurrentUser } from './page/signedIn/command'
 import { Message as SignedInMessage } from './page/signedIn/message'
 import { AppRoute } from './route'
 import { ada, adaSession, roadmap } from './testing/fixture'
