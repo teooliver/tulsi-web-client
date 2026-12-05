@@ -1,0 +1,34 @@
+declare const styles: {
+  readonly "backLink": string;
+  readonly "carriedTask": string;
+  readonly "column": string;
+  readonly "columnHeader": string;
+  readonly "columnName": string;
+  readonly "columns": string;
+  readonly "controlsCaption": string;
+  readonly "controlsTable": string;
+  readonly "description": string;
+  readonly "dismiss": string;
+  readonly "dropPlaceholder": string;
+  readonly "dropTargetColumn": string;
+  readonly "failedMove": string;
+  readonly "failedMoveText": string;
+  readonly "ghostTask": string;
+  readonly "header": string;
+  readonly "key": string;
+  readonly "keySeparator": string;
+  readonly "keyboardControls": string;
+  readonly "keyboardControlsButton": string;
+  readonly "keyboardControlsPanel": string;
+  readonly "keysCell": string;
+  readonly "noTasks": string;
+  readonly "popoverBackdrop": string;
+  readonly "task": string;
+  readonly "taskCount": string;
+  readonly "taskDescription": string;
+  readonly "taskTitle": string;
+  readonly "tasks": string;
+  readonly "title": string;
+};
+export = styles;
+

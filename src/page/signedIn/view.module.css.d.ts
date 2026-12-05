@@ -2,7 +2,11 @@ declare const styles: {
   readonly "account": string;
   readonly "brand": string;
   readonly "header": string;
+  readonly "layout": string;
   readonly "main": string;
+  readonly "navLink": string;
+  readonly "navList": string;
+  readonly "sidebar": string;
   readonly "signOut": string;
   readonly "welcome": string;
 };

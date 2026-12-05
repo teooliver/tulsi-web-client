@@ -12,7 +12,7 @@ import { Session, StoredSessionJson, makeSession } from './domain/session'
 import { Message } from './message'
 import { Model, SignedIn, SignedOut } from './model'
 import { AppRoute, urlToAppRoute } from './route'
-import { type UpdateReturn, verifySession } from './update'
+import { type UpdateReturn, bootSignedIn, verifySession } from './update'
 
 // FLAGS
 
@@ -61,11 +61,14 @@ export const init: Runtime.RoutingApplicationInit<
     onSome: session =>
       Match.value(route).pipe(
         withInitReturn,
-        Match.tag('Home', 'NotFound', route => {
-          const signedInModel = SignedIn.init(route, session)
+        Match.tag('Home', 'Boards', 'Board', 'NotFound', route => {
+          const signedInBoot = bootSignedIn(route, session)
           return {
-            model: signedInModel,
-            commands: verifySession(signedInModel),
+            model: signedInBoot.model,
+            commands: [
+              ...verifySession(signedInBoot.model),
+              ...(signedInBoot.commands ?? []),
+            ],
           }
         }),
         Match.orElse(() => {
