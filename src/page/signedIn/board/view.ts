@@ -48,6 +48,7 @@ const taskView = (
           columnId,
           index,
           toParentMessage: toTaskDragMessage,
+          openMessage: Message.SelectedTask({ taskId: task.id }),
         },
         h,
       ),

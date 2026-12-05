@@ -1,57 +1,27 @@
-import { Effect, Layer, Option } from 'effect'
-import {
-  HttpClient,
-  type HttpClientRequest,
-  HttpClientResponse,
-} from 'effect/http'
+import { Effect } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { Api, ApiError, makeApiClient } from '../../../api/client'
+import { ApiError } from '../../../api/client'
 import { makeAccessToken } from '../../../domain/session'
+import { type FakeRoute, fakeApi } from '../../../testing/fakeApi'
 import { inProgress, roadmap, toDo, writeSpec } from '../../../testing/fixture'
 import { FetchBoard, MoveTask } from './command'
 import { Message } from './message'
-
-type Route = Readonly<{ status: number; body: unknown }>
-
-const BASE_URL = 'http://api.test'
 
 const boardsPath = `/boards/${roadmap.id}`
 const columnsPath = `${boardsPath}/columns`
 const tasksPath = (columnId: string) => `${columnsPath}/${columnId}/tasks`
 
-const fakeApi = (routes: Readonly<Record<string, Route>>) => {
-  const httpClient = HttpClient.make(
-    (request: HttpClientRequest.HttpClientRequest) => {
-      const path = request.url.replace(BASE_URL, '')
-      const route = Option.getOrElse(
-        Option.fromNullishOr(routes[path]),
-        () => ({ status: 404, body: null }),
-      )
-      return Effect.succeed(
-        HttpClientResponse.fromWeb(
-          request,
-          new Response(JSON.stringify(route.body), {
-            status: route.status,
-            headers: { 'content-type': 'application/json' },
-          }),
-        ),
-      )
-    },
-  )
-  return Layer.succeed(Api, makeApiClient(httpClient, BASE_URL))
-}
-
 const token = makeAccessToken('jwt')
 
-const fetchBoardAgainst = (routes: Readonly<Record<string, Route>>) =>
+const fetchBoardAgainst = (routes: Readonly<Record<string, FakeRoute>>) =>
   Effect.runPromise(
     FetchBoard({ token, boardId: roadmap.id }).effect.pipe(
       Effect.provide(fakeApi(routes)),
     ),
   )
 
-const moveWriteSpecAgainst = (routes: Readonly<Record<string, Route>>) =>
+const moveWriteSpecAgainst = (routes: Readonly<Record<string, FakeRoute>>) =>
   Effect.runPromise(
     MoveTask({
       token,

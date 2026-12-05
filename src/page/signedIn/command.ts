@@ -1,8 +1,10 @@
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import { Command } from 'foldkit'
+import { pushUrl } from 'foldkit/navigation'
 
 import { Api, toApiError } from '../../api/client'
 import { AccessToken } from '../../domain/session'
+import { boardRouter } from '../../route'
 import { Message } from './message'
 
 export const FetchCurrentUser = Command.define('FetchCurrentUser', {
@@ -36,5 +38,14 @@ export const FetchBoards = Command.define('FetchBoards', {
           Message.FailedFetchBoards({ error: apiError }),
         ),
       ),
+    ),
+})
+
+export const NavigateToBoard = Command.define('NavigateToBoard', {
+  args: { boardId: Schema.String },
+  messages: [Message.CompletedNavigateToBoard],
+  execute: ({ boardId }) =>
+    pushUrl(boardRouter({ boardId })).pipe(
+      Effect.as(Message.CompletedNavigateToBoard()),
     ),
 })

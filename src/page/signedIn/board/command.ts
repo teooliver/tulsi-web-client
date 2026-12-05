@@ -1,9 +1,11 @@
 import { Effect, Schema } from 'effect'
 import { Command } from 'foldkit'
+import { pushUrl } from 'foldkit/navigation'
 
 import { Api, toApiError } from '../../../api/client'
 import { BoardColumn } from '../../../domain/board'
 import { AccessToken } from '../../../domain/session'
+import { boardTaskRouter } from '../../../route'
 import { Message } from './message'
 
 /** Stays under the browser's limit of parallel requests to one host. */
@@ -68,5 +70,14 @@ export const MoveTask = Command.define('MoveTask', {
           }),
         ),
       ),
+    ),
+})
+
+export const NavigateToBoardTask = Command.define('NavigateToBoardTask', {
+  args: { boardId: Schema.String, taskId: Schema.String },
+  messages: [Message.CompletedNavigateToBoardTask],
+  execute: ({ boardId, taskId }) =>
+    pushUrl(boardTaskRouter({ boardId, taskId })).pipe(
+      Effect.as(Message.CompletedNavigateToBoardTask()),
     ),
 })

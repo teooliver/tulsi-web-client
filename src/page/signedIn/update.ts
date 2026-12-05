@@ -2,16 +2,20 @@ import { Match, Option } from 'effect'
 import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
+import { Dialog } from '@foldkit/ui'
+
 import { type Api, type ApiError } from '../../api/client'
 import { type AccessToken, type Session } from '../../domain/session'
 import { type SignedInRoute } from '../../route'
 import * as BoardPage from './board'
-import { FetchBoards, FetchCurrentUser } from './command'
+import { FetchBoards, FetchCurrentUser, NavigateToBoard } from './command'
 import { Message, OutMessage } from './message'
 import { BoardList, Model, init } from './model'
+import * as TaskPage from './task'
 
 type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
 type RouteReturn = Update.Return<Model, Message, Api>
+type RouteStep = Update.Step<Model, Message, Api>
 
 /** Confirms a restored Session is still accepted by the API. */
 export const verifySession = (model: Model) => [
@@ -23,36 +27,171 @@ const fetchBoards = (model: Model): RouteReturn => ({
   commands: [FetchBoards({ token: model.session.token })],
 })
 
-/** Moves to a route and loads the data that route shows. */
-export const changeRoute = (
+// ROUTE
+
+const shownBoardId = (route: SignedInRoute): Option.Option<string> =>
+  Match.value(route).pipe(
+    Match.withReturnType<Option.Option<string>>(),
+    Match.tag('Board', 'BoardTask', ({ boardId }) => Option.some(boardId)),
+    Match.orElse(() => Option.none()),
+  )
+
+const shownTaskId = (route: SignedInRoute): Option.Option<string> =>
+  Match.value(route).pipe(
+    Match.withReturnType<Option.Option<string>>(),
+    Match.tag('BoardTask', 'Task', ({ taskId }) => Option.some(taskId)),
+    Match.orElse(() => Option.none()),
+  )
+
+/**
+ * A Board or Task the previous route already showed is kept as it is. Opening
+ * or closing a Task over its Board does not fetch the Board again.
+ */
+const wasShown = (
+  maybeFromRoute: Option.Option<SignedInRoute>,
+  toShownId: (route: SignedInRoute) => Option.Option<string>,
+  id: string,
+): boolean => Option.contains(Option.flatMap(maybeFromRoute, toShownId), id)
+
+const loadBoard =
+  (boardId: string, maybeFromRoute: Option.Option<SignedInRoute>): RouteStep =>
+  model =>
+    wasShown(maybeFromRoute, shownBoardId, boardId)
+      ? { model }
+      : Update.foldChildInit(
+          BoardPage.load(model.boardPage, boardId, model.session.token),
+          {
+            toParentModel: nextBoardPage =>
+              modifyFields(model, { boardPage: () => nextBoardPage }),
+            toParentMessage: message =>
+              Message.GotBoardPageMessage({ message }),
+          },
+        )
+
+const loadTask =
+  (taskId: string, maybeFromRoute: Option.Option<SignedInRoute>): RouteStep =>
+  model =>
+    wasShown(maybeFromRoute, shownTaskId, taskId)
+      ? { model }
+      : Update.foldChildInit(
+          TaskPage.load(model.taskPage, taskId, model.session.token),
+          {
+            toParentModel: nextTaskPage =>
+              modifyFields(model, { taskPage: () => nextTaskPage }),
+            toParentMessage: message => Message.GotTaskPageMessage({ message }),
+          },
+        )
+
+const loadRoute =
+  (route: SignedInRoute, maybeFromRoute: Option.Option<SignedInRoute>) =>
+  (model: Model): RouteReturn =>
+    Match.value(route).pipe(
+      Match.withReturnType<RouteReturn>(),
+      Match.tag('Boards', () => fetchBoards(model)),
+      Match.tag('Board', ({ boardId }) =>
+        loadBoard(boardId, maybeFromRoute)(model),
+      ),
+      Match.tag('BoardTask', ({ boardId, taskId }) =>
+        Update.combine(model, [
+          loadBoard(boardId, maybeFromRoute),
+          loadTask(taskId, maybeFromRoute),
+        ]),
+      ),
+      Match.tag('Task', ({ taskId }) =>
+        loadTask(taskId, maybeFromRoute)(model),
+      ),
+      Match.orElse(() => ({ model })),
+    )
+
+// TASK DIALOG
+
+const readTaskDialog = (model: Model) => Option.some(model.taskDialog)
+const writeTaskDialog = (model: Model, nextTaskDialog: Dialog.Model): Model =>
+  modifyFields(model, { taskDialog: () => nextTaskDialog })
+const toGotTaskDialogMessage = (message: Dialog.Message): Message =>
+  Message.GotTaskDialogMessage({ message })
+
+/** The route opened or closed the dialog, so there is nothing more to do. */
+const foldRoutedTaskDialogOutMessage = Dialog.OutMessage.match<
+  Update.Step<Model, Message>
+>({
+  Opened: () => stepModel => ({ model: stepModel }),
+  Closed: () => stepModel => ({ model: stepModel }),
+})
+
+const foldTaskDialogOpen = Update.foldChildStep({
+  update: Dialog.open,
+  read: readTaskDialog,
+  write: writeTaskDialog,
+  toParentMessage: toGotTaskDialogMessage,
+  foldOutMessage: foldRoutedTaskDialogOutMessage,
+})
+
+const foldTaskDialogClose = Update.foldChildStep({
+  update: Dialog.close,
+  read: readTaskDialog,
+  write: writeTaskDialog,
+  toParentMessage: toGotTaskDialogMessage,
+  foldOutMessage: foldRoutedTaskDialogOutMessage,
+})
+
+/** The Task dialog is open exactly while the route is a Task on its Board. */
+const syncTaskDialog = (route: SignedInRoute): Update.Step<Model, Message> =>
+  route._tag === 'BoardTask' ? foldTaskDialogOpen : foldTaskDialogClose
+
+/** A person closed the dialog, so the URL goes back to the Board. */
+const foldTaskDialogOutMessage = Dialog.OutMessage.match<
+  Update.Step<Model, Message>
+>({
+  Opened: () => stepModel => ({ model: stepModel }),
+  Closed: () => stepModel =>
+    Match.value(stepModel.route).pipe(
+      Match.withReturnType<Update.Return<Model, Message>>(),
+      Match.tag('BoardTask', ({ boardId }) => ({
+        model: stepModel,
+        commands: [NavigateToBoard({ boardId })],
+      })),
+      Match.orElse(() => ({ model: stepModel })),
+    ),
+})
+
+const foldTaskDialog = Update.foldChild({
+  update: Dialog.update,
+  read: readTaskDialog,
+  write: writeTaskDialog,
+  toParentMessage: toGotTaskDialogMessage,
+  foldOutMessage: foldTaskDialogOutMessage,
+})
+
+const enterRoute = (
   model: Model,
   route: SignedInRoute,
-): RouteReturn => {
-  const routedModel = modifyFields(model, { route: () => route })
+  maybeFromRoute: Option.Option<SignedInRoute>,
+): RouteReturn =>
+  Update.combine(modifyFields(model, { route: () => route }), [
+    loadRoute(route, maybeFromRoute),
+    syncTaskDialog(route),
+  ])
 
-  return Match.value(route).pipe(
-    Match.withReturnType<RouteReturn>(),
-    Match.tag('Boards', () => fetchBoards(routedModel)),
-    Match.tag('Board', ({ boardId }) =>
-      Update.foldChildInit(
-        BoardPage.load(
-          routedModel.boardPage,
-          boardId,
-          routedModel.session.token,
-        ),
-        {
-          toParentModel: nextBoardPage =>
-            modifyFields(routedModel, { boardPage: () => nextBoardPage }),
-          toParentMessage: message => Message.GotBoardPageMessage({ message }),
-        },
-      ),
-    ),
-    Match.orElse(() => ({ model: routedModel })),
-  )
-}
+/** Moves to a route and loads the data that route shows. */
+export const changeRoute = (model: Model, route: SignedInRoute): RouteReturn =>
+  enterRoute(model, route, Option.some(model.route))
 
 export const boot = (route: SignedInRoute, session: Session): RouteReturn =>
-  changeRoute(init(route, session), route)
+  enterRoute(init(route, session), route, Option.none())
+
+const foldTaskPage = (token: AccessToken) =>
+  Update.foldChild({
+    update: (taskPage: TaskPage.Model, message: TaskPage.Message) =>
+      TaskPage.update(taskPage, message, token),
+    read: (model: Model) => Option.some(model.taskPage),
+    write: (model, nextTaskPage) =>
+      modifyFields(model, { taskPage: () => nextTaskPage }),
+    toParentMessage: message => Message.GotTaskPageMessage({ message }),
+    toParentOutMessage: TaskPage.OutMessage.match<OutMessage>({
+      ExpiredSession: () => OutMessage.ExpiredSession(),
+    }),
+  })
 
 const foldBoardPage = (token: AccessToken) =>
   Update.foldChild({
@@ -115,4 +254,11 @@ export const update = (model: Model, message: Message) =>
 
     GotBoardPageMessage: ({ message }) =>
       foldBoardPage(model.session.token)(model, message),
+
+    GotTaskPageMessage: ({ message }) =>
+      foldTaskPage(model.session.token)(model, message),
+
+    GotTaskDialogMessage: ({ message }) => foldTaskDialog(model, message),
+
+    CompletedNavigateToBoard: () => ({ model }),
   })

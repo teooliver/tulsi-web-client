@@ -10,14 +10,18 @@ import {
 import { modifyFields } from 'foldkit/struct'
 import { describe, expect, test } from 'vitest'
 
+import { Dialog } from '@foldkit/ui'
+
 import { ApiError } from '../../api/client'
 import { AppRoute } from '../../route'
-import { adaSession, roadmap } from '../../testing/fixture'
+import { adaSession, roadmap, writeSpec } from '../../testing/fixture'
 import * as BoardPage from './board'
 import { FetchBoard } from './board/command'
-import { FetchBoards } from './command'
+import { FetchBoards, NavigateToBoard } from './command'
 import { Message, OutMessage } from './message'
 import { BoardList, init } from './model'
+import * as TaskPage from './task'
+import { FetchTask } from './task/command'
 import { boot, changeRoute, update } from './update'
 
 const loadingBoards = modifyFields(init(AppRoute.Boards(), adaSession), {
@@ -50,7 +54,7 @@ describe('boards', () => {
       init(AppRoute.Boards(), adaSession),
       AppRoute.Home(),
     )
-    expect(changeRoute_.commands).toBeUndefined()
+    expect(changeRoute_.commands ?? []).toEqual([])
   })
 
   test('fetched Boards are shown', () => {
@@ -112,5 +116,104 @@ describe('board', () => {
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoard.name,
     ])
+  })
+})
+
+describe('task', () => {
+  const onRoadmap = AppRoute.Board({ boardId: roadmap.id })
+  const onWriteSpec = AppRoute.BoardTask({
+    boardId: roadmap.id,
+    taskId: writeSpec.id,
+  })
+
+  const commandNames = (result: {
+    commands?: ReadonlyArray<{ name: string }>
+  }) => (result.commands ?? []).map(command => command.name)
+
+  test('opening a Task over its Board fetches the Task, not the Board', () => {
+    const changeRoute_ = changeRoute(init(onRoadmap, adaSession), onWriteSpec)
+    expect(changeRoute_.model.taskDialog.isOpen).toBe(true)
+    expect(changeRoute_.model.taskPage.taskDetail).toEqual(
+      TaskPage.TaskDetail.Loading({ taskId: writeSpec.id }),
+    )
+    expect(commandNames(changeRoute_)).toEqual([
+      FetchTask.name,
+      Dialog.ShowDialog.name,
+    ])
+  })
+
+  test('closing the Task goes back to the Board without fetching it', () => {
+    const opened = changeRoute(init(onRoadmap, adaSession), onWriteSpec)
+    const changeRoute_ = changeRoute(opened.model, onRoadmap)
+    expect(changeRoute_.model.taskDialog.isOpen).toBe(false)
+    expect(commandNames(changeRoute_)).toEqual([Dialog.CloseDialog.name])
+  })
+
+  test('booting on a Task over its Board fetches both and opens the Task', () => {
+    const boot_ = boot(onWriteSpec, adaSession)
+    expect(boot_.model.taskDialog.isOpen).toBe(true)
+    expect(commandNames(boot_)).toEqual([
+      FetchBoard.name,
+      FetchTask.name,
+      Dialog.ShowDialog.name,
+    ])
+  })
+
+  test('opening the Task on its own page keeps the fetched Task', () => {
+    const opened = changeRoute(init(onRoadmap, adaSession), onWriteSpec)
+    const changeRoute_ = changeRoute(
+      opened.model,
+      AppRoute.Task({ taskId: writeSpec.id }),
+    )
+    expect(changeRoute_.model.taskDialog.isOpen).toBe(false)
+    expect(changeRoute_.model.taskPage.taskDetail).toEqual(
+      TaskPage.TaskDetail.Loading({ taskId: writeSpec.id }),
+    )
+    expect(commandNames(changeRoute_)).toEqual([Dialog.CloseDialog.name])
+  })
+
+  test('moving to a Task page fetches the Task', () => {
+    const changeRoute_ = changeRoute(
+      init(AppRoute.Home(), adaSession),
+      AppRoute.Task({ taskId: writeSpec.id }),
+    )
+    expect(commandNames(changeRoute_)).toEqual([FetchTask.name])
+  })
+
+  test('a person closing the Task dialog goes back to the Board', () => {
+    story(
+      update,
+      given(changeRoute(init(onRoadmap, adaSession), onWriteSpec).model),
+      message(
+        Message.GotTaskDialogMessage({
+          message: Dialog.Message.RequestedClose(),
+        }),
+      ),
+      model(model => {
+        expect(model.taskDialog.isOpen).toBe(false)
+      }),
+      Command.expectExact(Dialog.CloseDialog, NavigateToBoard),
+      Command.resolve(
+        Dialog.CloseDialog,
+        Dialog.Message.CompletedCloseDialog(),
+      ),
+      Command.resolve(NavigateToBoard, Message.CompletedNavigateToBoard()),
+    )
+  })
+
+  test('a rejected Session while fetching the Task expires the Session', () => {
+    story(
+      update,
+      given(changeRoute(init(onRoadmap, adaSession), onWriteSpec).model),
+      message(
+        Message.GotTaskPageMessage({
+          message: TaskPage.Message.FailedFetchTask({
+            taskId: writeSpec.id,
+            error: ApiError.Unauthorized(),
+          }),
+        }),
+      ),
+      expectOutMessage(OutMessage.ExpiredSession()),
+    )
   })
 })

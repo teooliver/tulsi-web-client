@@ -2,6 +2,8 @@ import { Option } from 'effect'
 import { Command, given, message, model, story } from 'foldkit/story'
 import { describe, expect, test } from 'vitest'
 
+import { Dialog } from '@foldkit/ui'
+
 import { ApiError } from './api/client'
 import { ClearSession, RedirectToHome, RedirectToSignIn } from './command'
 import { init } from './main'
@@ -10,8 +12,9 @@ import { SignedIn } from './model'
 import { FetchBoard } from './page/signedIn/board/command'
 import { FetchBoards, FetchCurrentUser } from './page/signedIn/command'
 import { Message as SignedInMessage } from './page/signedIn/message'
+import { FetchTask } from './page/signedIn/task/command'
 import { AppRoute } from './route'
-import { ada, adaSession, roadmap } from './testing/fixture'
+import { ada, adaSession, roadmap, writeSpec } from './testing/fixture'
 import { update } from './update'
 
 const url = (pathname: string) => ({
@@ -65,6 +68,36 @@ describe('init', () => {
     expect(init_.commands?.map(command => command.name)).toEqual([
       FetchCurrentUser.name,
       FetchBoard.name,
+    ])
+  })
+
+  test('a restored Session on a Task over its Board fetches both', () => {
+    const init_ = init(
+      { maybeSession: Option.some(adaSession) },
+      url(`/boards/${roadmap.id}/tasks/${writeSpec.id}`),
+    )
+    expect(init_.model._tag === 'SignedIn' && init_.model.route).toEqual(
+      AppRoute.BoardTask({ boardId: roadmap.id, taskId: writeSpec.id }),
+    )
+    expect(init_.commands?.map(command => command.name)).toEqual([
+      FetchCurrentUser.name,
+      FetchBoard.name,
+      FetchTask.name,
+      Dialog.ShowDialog.name,
+    ])
+  })
+
+  test('a restored Session on a Task page fetches that Task', () => {
+    const init_ = init(
+      { maybeSession: Option.some(adaSession) },
+      url(`/tasks/${writeSpec.id}`),
+    )
+    expect(init_.model._tag === 'SignedIn' && init_.model.route).toEqual(
+      AppRoute.Task({ taskId: writeSpec.id }),
+    )
+    expect(init_.commands?.map(command => command.name)).toEqual([
+      FetchCurrentUser.name,
+      FetchTask.name,
     ])
   })
 

@@ -104,9 +104,9 @@ export type TaskEventType = "TaskCreated" | "TaskDeleted" | "TitleChanged" | "De
 
 export const TaskEventType = Schema.Literals(["TaskCreated", "TaskDeleted", "TitleChanged", "DescriptionChanged", "ColumnChanged", "AssignmentChanged", "ProjectChanged"]).annotate({ "identifier": "TaskEventType" })
 
-export type TaskHistory = { readonly "created_at": string, readonly "event_type": TaskEventType, readonly "id": string, readonly "new_value"?: string | null, readonly "old_value"?: string | null, readonly "task_id": string, readonly "user_id": string }
+export type TaskHistory = { readonly "created_at": string, readonly "event_type": TaskEventType, readonly "id": string, readonly "new_value"?: string | null, readonly "old_value"?: string | null, readonly "task_id": string, readonly "user_id"?: string | null }
 
-export const TaskHistory = Schema.Struct({ "created_at": Schema.String.annotate({ "format": "date-time" }), "event_type": TaskEventType, "id": Schema.String.annotate({ "format": "uuid" }), "new_value": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "old_value": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "task_id": Schema.String.annotate({ "format": "uuid" }), "user_id": Schema.String.annotate({ "format": "uuid" }) }).annotate({ "identifier": "TaskHistory" })
+export const TaskHistory = Schema.Struct({ "created_at": Schema.String.annotate({ "format": "date-time" }), "event_type": TaskEventType, "id": Schema.String.annotate({ "format": "uuid" }), "new_value": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "old_value": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "task_id": Schema.String.annotate({ "format": "uuid" }), "user_id": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "description": "The User who made the change; `None` once that User has been deleted.", "format": "uuid" })) }).annotate({ "identifier": "TaskHistory" })
 
 export type MoveTask = { readonly "column_id": string }
 
@@ -127,6 +127,10 @@ export const Login200 = AuthResponse
 export type Me200 = User
 
 export const Me200 = User
+
+export type Refresh200 = AuthResponse
+
+export const Refresh200 = AuthResponse
 
 export type RegisterRequestJson = RegisterRequest
 
@@ -595,10 +599,33 @@ export const make = <E, R>(
       orElse: unexpectedStatus
     }))
     ),
+    "logout": (options: Parameters<TulsiApi["logout"]>[0]) => HttpClientRequest.post("/auth/logout").pipe(
+      withResponse(options?.config)(HttpClientResponse.matchStatus({
+      "204": () => Effect.void,
+      "500": decodeVoidError("500"),
+      orElse: unexpectedStatus
+    }))
+    ),
+    "logoutAll": (options: Parameters<TulsiApi["logoutAll"]>[0]) => HttpClientRequest.post("/auth/logout-all").pipe(
+      withResponse(options?.config)(HttpClientResponse.matchStatus({
+      "204": () => Effect.void,
+      "401": decodeVoidError("401"),
+      "500": decodeVoidError("500"),
+      orElse: unexpectedStatus
+    }))
+    ),
     "me": (options: Parameters<TulsiApi["me"]>[0]) => HttpClientRequest.get("/auth/me").pipe(
       withResponse(options?.config)(HttpClientResponse.matchStatus({
       "2xx": decodeSuccess(Me200),
       "401": decodeVoidError("401"),
+      orElse: unexpectedStatus
+    }))
+    ),
+    "refresh": (options: Parameters<TulsiApi["refresh"]>[0]) => HttpClientRequest.post("/auth/refresh").pipe(
+      withResponse(options?.config)(HttpClientResponse.matchStatus({
+      "2xx": decodeSuccess(Refresh200),
+      "401": decodeVoidError("401"),
+      "500": decodeVoidError("500"),
       orElse: unexpectedStatus
     }))
     ),
@@ -1030,9 +1057,21 @@ export interface TulsiApi<E = HttpClientError.HttpClientError, R = never> {
     <Config extends OperationConfig | undefined = undefined>(options: { readonly payload: typeof LoginRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<Login200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"401", undefined> | TulsiApiError<"500", undefined>, R>;
     <Config extends OperationConfig | undefined = undefined>(options: { readonly payload: typeof LoginRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<Login200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"401", undefined> | TulsiApiError<"500", undefined>, R>;
   }
+  readonly "logout": {
+    <Config extends OperationConfig | undefined = undefined>(options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<void, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<void, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"500", undefined>, R>;
+  }
+  readonly "logoutAll": {
+    <Config extends OperationConfig | undefined = undefined>(options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<void, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"401", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<void, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"401", undefined> | TulsiApiError<"500", undefined>, R>;
+  }
   readonly "me": {
     <Config extends OperationConfig | undefined = undefined>(options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<Me200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"401", undefined>, R>;
     <Config extends OperationConfig | undefined = undefined>(options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<Me200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"401", undefined>, R>;
+  }
+  readonly "refresh": {
+    <Config extends OperationConfig | undefined = undefined>(options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<Refresh200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"401", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<Refresh200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"401", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "register": {
     <Config extends OperationConfig | undefined = undefined>(options: { readonly payload: typeof RegisterRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<Register201, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"409", undefined> | TulsiApiError<"500", undefined>, R>;

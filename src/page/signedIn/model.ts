@@ -1,11 +1,14 @@
 import { Schema } from 'effect'
 import { defineTaggedUnion, taggedStruct } from 'foldkit/schema'
 
+import { Dialog } from '@foldkit/ui'
+
 import { ApiError } from '../../api/client'
 import { Board } from '../../api/generated'
 import { Session } from '../../domain/session'
 import { SignedInRoute } from '../../route'
 import * as BoardPage from './board'
+import * as TaskPage from './task'
 
 // MODEL
 
@@ -22,6 +25,8 @@ export const Model = taggedStruct('SignedIn', {
   session: Session,
   boardList: BoardList,
   boardPage: BoardPage.Model,
+  taskPage: TaskPage.Model,
+  taskDialog: Dialog.Model,
 })
 export type Model = typeof Model.Type
 
@@ -33,4 +38,6 @@ export const init = (route: SignedInRoute, session: Session): Model =>
     session,
     boardList: BoardList.NotAsked(),
     boardPage: BoardPage.init(),
+    taskPage: TaskPage.init(),
+    taskDialog: Dialog.init({ id: 'task-dialog' }),
   })

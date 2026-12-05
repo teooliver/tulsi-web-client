@@ -102,15 +102,22 @@ export const update = (model: Model, message: Message) =>
           SignedIn: signedInModel =>
             Match.value(route).pipe(
               withUpdateReturn,
-              Match.tag('Home', 'Boards', 'Board', 'NotFound', route =>
-                Update.foldChildInit(
-                  SignedIn.changeRoute(signedInModel, route),
-                  {
-                    toParentModel: nextSignedIn => nextSignedIn,
-                    toParentMessage: message =>
-                      Message.GotSignedInMessage({ message }),
-                  },
-                ),
+              Match.tag(
+                'Home',
+                'Boards',
+                'Board',
+                'BoardTask',
+                'Task',
+                'NotFound',
+                route =>
+                  Update.foldChildInit(
+                    SignedIn.changeRoute(signedInModel, route),
+                    {
+                      toParentModel: nextSignedIn => nextSignedIn,
+                      toParentMessage: message =>
+                        Message.GotSignedInMessage({ message }),
+                    },
+                  ),
               ),
               Match.orElse(() => ({ model, commands: [RedirectToHome()] })),
             ),

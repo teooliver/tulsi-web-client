@@ -5,7 +5,8 @@
  * `DragAndDrop` from `@foldkit/ui` (pointer, keyboard and screen reader
  * mechanics) and reports a finished drag as one fact, `DroppedTask`. The Board
  * decides what a drop means; this module only says where a Task was dropped.
- * `keyboardControls` lists the keys a person can use.
+ * `keyboardControls` lists the keys a person can use. Space picks a Task up;
+ * Enter and a click open it, through a Message the Board supplies.
  */
 import { Array, Match, Option, Schema, pipe } from 'effect'
 import { Update } from 'foldkit'
@@ -124,7 +125,9 @@ export type KeyboardControl = Readonly<{
 
 /** The keys for moving a Task without a pointer, as shown to people. */
 export const keyboardControls: ReadonlyArray<KeyboardControl> = [
-  { keys: ['Space', 'Enter'], action: 'Pick up a Task, then drop it' },
+  { keys: ['Enter'], action: 'Open a Task' },
+  { keys: ['Space'], action: 'Pick up a Task' },
+  { keys: ['Space', 'Enter'], action: 'Drop it' },
   { keys: ['↑', '↓'], action: 'Move it within its Column' },
   { keys: ['←', '→'], action: 'Move it to the previous or next Column' },
   {
@@ -224,23 +227,53 @@ type TaskAttributesConfig<ParentMessage> = Readonly<{
   columnId: string
   index: number
   toParentMessage: (message: Message) => ParentMessage
+  openMessage: ParentMessage
 }>
 
-/** Attributes that let a Task be picked up with the pointer or the keyboard. */
+const OPEN_KEY = 'Enter'
+
+/**
+ * Attributes that let a Task be picked up with the pointer or with Space, and
+ * opened with a click or Enter. DragAndDrop picks a Task up on Enter too, so
+ * its keydown handler only sees the keys this one leaves alone.
+ */
 export const taskAttributes = <ParentMessage>(
   config: TaskAttributesConfig<ParentMessage>,
   h: HtmlBuilder<ParentMessage>,
-): ReadonlyArray<Attribute<ParentMessage>> =>
-  DragAndDrop.draggable(
-    {
-      model: config.model,
-      toParentMessage: config.toParentMessage,
-      itemId: config.task.id,
-      containerId: config.columnId,
-      index: config.index,
-    },
-    h,
-  )
+): ReadonlyArray<Attribute<ParentMessage>> => {
+  const isResting = config.model.dragState._tag === 'Idle'
+
+  const openOnEnter = (
+    attribute: Attribute<ParentMessage>,
+  ): Attribute<ParentMessage> =>
+    attribute._tag === 'OnKeyDownPreventDefault'
+      ? h.OnKeyDownPreventDefault((key, modifiers) =>
+          isResting && key === OPEN_KEY
+            ? Option.some(config.openMessage)
+            : attribute.f(key, modifiers),
+        )
+      : attribute
+
+  return [
+    ...Array.map(
+      DragAndDrop.draggable(
+        {
+          model: config.model,
+          toParentMessage: config.toParentMessage,
+          itemId: config.task.id,
+          containerId: config.columnId,
+          index: config.index,
+        },
+        h,
+      ),
+      openOnEnter,
+    ),
+    // NOTE: A pointer drag takes the Task's element out of its Column, so the
+    // click that ends a drag never reaches this handler. Only a press that
+    // stays under the activation threshold opens the Task.
+    h.OnClick(config.openMessage),
+  ]
+}
 
 /**
  * The copy of the dragged Task that follows the pointer. Renders nothing
