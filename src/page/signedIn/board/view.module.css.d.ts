@@ -5,6 +5,7 @@ declare const styles: {
   readonly "columnHeader": string;
   readonly "columnName": string;
   readonly "columns": string;
+  readonly "configLink": string;
   readonly "controlsCaption": string;
   readonly "controlsTable": string;
   readonly "description": string;
@@ -15,12 +16,15 @@ declare const styles: {
   readonly "failedMoveText": string;
   readonly "ghostTask": string;
   readonly "header": string;
+  readonly "headerActions": string;
   readonly "key": string;
   readonly "keySeparator": string;
   readonly "keyboardControls": string;
   readonly "keyboardControlsButton": string;
   readonly "keyboardControlsPanel": string;
   readonly "keysCell": string;
+  readonly "link": string;
+  readonly "noColumns": string;
   readonly "noTasks": string;
   readonly "popoverBackdrop": string;
   readonly "shortcutHint": string;

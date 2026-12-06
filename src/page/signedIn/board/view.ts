@@ -7,7 +7,7 @@ import { Button, Popover } from '@foldkit/ui'
 import { type ApiError } from '../../../api/client'
 import { type Board, type Task } from '../../../api/generated'
 import { type BoardColumn, byPosition } from '../../../domain/board'
-import { boardsRouter } from '../../../route'
+import { boardConfigRouter, boardsRouter } from '../../../route'
 import { failedView, statusView } from '../../../ui/notice'
 import { Message } from './message'
 import { BoardDetail, type FailedMove, Model } from './model'
@@ -122,13 +122,30 @@ const columnView = (
   )
 }
 
+const noColumnsView = (board: Board, h: HtmlBuilder<Message>): Html =>
+  h.p(
+    [h.Class(styles.noColumns)],
+    [
+      'This Board has no Columns yet. ',
+      h.a(
+        [
+          h.Href(boardConfigRouter({ boardId: board.id })),
+          h.Class(styles.link),
+        ],
+        ['Add Columns in Config'],
+      ),
+      '.',
+    ],
+  )
+
 const columnsView = (
   taskDrag: TaskDrag.Model,
+  board: Board,
   boardColumns: ReadonlyArray<BoardColumn>,
   h: HtmlBuilder<Message>,
 ): Html =>
   Array.match(Array.sort(boardColumns, byPosition), {
-    onEmpty: () => statusView('This Board has no Columns yet.', h),
+    onEmpty: () => noColumnsView(board, h),
     onNonEmpty: sortedBoardColumns =>
       h.ol(
         [h.Class(styles.columns), h.AriaLabel('Columns')],
@@ -300,14 +317,26 @@ const loadedView = (
                 : h.empty,
             ],
           ),
-          keyboardControlsView(model.keyboardControls, h),
+          h.div(
+            [h.Class(styles.headerActions)],
+            [
+              keyboardControlsView(model.keyboardControls, h),
+              h.a(
+                [
+                  h.Href(boardConfigRouter({ boardId: board.id })),
+                  h.Class(styles.configLink),
+                ],
+                ['⚙ Config'],
+              ),
+            ],
+          ),
         ],
       ),
       Option.match(model.maybeFailedMove, {
         onNone: () => h.empty,
         onSome: failedMove => failedMoveView(failedMove, h),
       }),
-      columnsView(model.taskDrag, boardColumns, h),
+      columnsView(model.taskDrag, board, boardColumns, h),
       TaskDrag.ghostView(
         model.taskDrag,
         boardColumns,

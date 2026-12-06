@@ -5,7 +5,8 @@ import { type Board } from '../../../api/generated'
 import { boardRouter } from '../../../route'
 import { failedView, statusView } from '../../../ui/notice'
 import { Message } from '../message'
-import { BoardList } from '../model'
+import { BoardList, type Model } from '../model'
+import * as NewBoard from '../newBoard'
 import styles from './boards.module.css'
 
 // VIEW
@@ -40,12 +41,23 @@ const boardsView = (
       ),
   })
 
-export const view = (boardList: BoardList, h: HtmlBuilder<Message>): Html =>
+export const view = (model: Model, h: HtmlBuilder<Message>): Html =>
   h.section(
     [],
     [
-      h.h1([h.Class(styles.title)], ['Boards']),
-      BoardList.match(boardList, {
+      h.div(
+        [h.Class(styles.header)],
+        [
+          h.h1([h.Class(styles.title)], ['Boards']),
+          h.submodel({
+            slotId: 'new-board',
+            model: model.newBoard,
+            view: NewBoard.view,
+            toParentMessage: message => Message.GotNewBoardMessage({ message }),
+          }),
+        ],
+      ),
+      BoardList.match(model.boardList, {
         NotAsked: () => h.empty,
         Loading: () => statusView('Loading Boards…', h),
         Failed: () =>

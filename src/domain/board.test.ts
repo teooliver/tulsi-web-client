@@ -1,4 +1,5 @@
-import { Array } from 'effect'
+import { Array, Option } from 'effect'
+import { modifyFields } from 'foldkit/struct'
 import { describe, expect, test } from 'vitest'
 
 import {
@@ -8,7 +9,15 @@ import {
   toDo,
   writeSpec,
 } from '../testing/fixture'
-import { type BoardColumn, moveTask } from './board'
+import {
+  type BoardColumn,
+  changedPositions,
+  moveColumn,
+  moveColumnTasks,
+  moveTask,
+  neighbourColumn,
+  nextColumnPosition,
+} from './board'
 
 const boardColumns = [toDo, inProgress, done]
 
@@ -66,5 +75,111 @@ describe('moveTask', () => {
     expect(moveTask(boardColumns, writeSpec.id, 'missing', 0)).toBe(
       boardColumns,
     )
+  })
+})
+
+describe('nextColumnPosition', () => {
+  test('is the first Position on a Board with no Columns', () => {
+    expect(nextColumnPosition([])).toBe(0)
+  })
+
+  test('comes after the last Column, whatever order the Columns are in', () => {
+    expect(nextColumnPosition([done, toDo, inProgress])).toBe(3)
+  })
+})
+
+const namesAndPositions = (columns: ReadonlyArray<BoardColumn>) =>
+  Array.map(columns, ({ column }) => [column.name, column.position])
+
+describe('moveColumn', () => {
+  test('swaps a Column with its neighbour', () => {
+    const moved = moveColumn(boardColumns, inProgress.column.id, 'Left')
+
+    expect(Option.map(moved, namesAndPositions)).toEqual(
+      Option.some([
+        ['In progress', 0],
+        ['To do', 1],
+        ['Done', 2],
+      ]),
+    )
+  })
+
+  test('gives Columns that shared a Position their own', () => {
+    const tied = Array.map(boardColumns, boardColumn =>
+      modifyFields(boardColumn, {
+        column: column => modifyFields(column, { position: () => 0 }),
+      }),
+    )
+    const moved = moveColumn(tied, toDo.column.id, 'Right')
+
+    expect(Option.map(moved, namesAndPositions)).toEqual(
+      Option.some([
+        ['In progress', 0],
+        ['To do', 1],
+        ['Done', 2],
+      ]),
+    )
+  })
+
+  test('cannot move past the first or last Column', () => {
+    expect(moveColumn(boardColumns, toDo.column.id, 'Left')).toEqual(
+      Option.none(),
+    )
+    expect(moveColumn(boardColumns, done.column.id, 'Right')).toEqual(
+      Option.none(),
+    )
+  })
+})
+
+describe('changedPositions', () => {
+  test('lists only the Columns whose Position changed', () => {
+    const moved = Option.getOrThrow(
+      moveColumn(boardColumns, inProgress.column.id, 'Left'),
+    )
+
+    expect(changedPositions(boardColumns, moved)).toEqual([
+      { columnId: inProgress.column.id, position: 0 },
+      { columnId: toDo.column.id, position: 1 },
+    ])
+  })
+})
+
+describe('neighbourColumn', () => {
+  test('is the Column to the left', () => {
+    expect(
+      Option.map(
+        neighbourColumn(boardColumns, done.column.id),
+        ({ column }) => column.name,
+      ),
+    ).toEqual(Option.some('In progress'))
+  })
+
+  test('is the Column to the right for the first Column', () => {
+    expect(
+      Option.map(
+        neighbourColumn(boardColumns, toDo.column.id),
+        ({ column }) => column.name,
+      ),
+    ).toEqual(Option.some('In progress'))
+  })
+
+  test('is none for the only Column', () => {
+    expect(neighbourColumn([toDo], toDo.column.id)).toEqual(Option.none())
+  })
+})
+
+describe('moveColumnTasks', () => {
+  test('moves every Task to the end of the other Column', () => {
+    const moved = moveColumnTasks(
+      boardColumns,
+      toDo.column.id,
+      inProgress.column.id,
+    )
+
+    expect(titlesIn(moved)).toEqual([
+      [],
+      ['Write the spec', 'Build the sidebar'],
+      [],
+    ])
   })
 })

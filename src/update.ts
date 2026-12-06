@@ -106,6 +106,7 @@ export const update = (model: Model, message: Message) =>
                 'Home',
                 'Boards',
                 'Board',
+                'BoardConfig',
                 'BoardTask',
                 'Task',
                 'NotFound',

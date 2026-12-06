@@ -6,6 +6,7 @@ export const AppRoute = defineRouteUnion({
   Home: {},
   Boards: {},
   Board: { boardId: Schema.String },
+  BoardConfig: { boardId: Schema.String },
   BoardTask: { boardId: Schema.String, taskId: Schema.String },
   Task: { taskId: Schema.String },
   SignIn: {},
@@ -25,6 +26,7 @@ export const SignedInRoute = AppRoute.subset([
   'Home',
   'Boards',
   'Board',
+  'BoardConfig',
   'BoardTask',
   'Task',
   'NotFound',
@@ -40,6 +42,12 @@ export const boardRouter = pipe(
   literal('boards'),
   slash(string('boardId')),
   Route.mapTo(AppRoute.Board),
+)
+export const boardConfigRouter = pipe(
+  literal('boards'),
+  slash(string('boardId')),
+  slash(literal('config')),
+  Route.mapTo(AppRoute.BoardConfig),
 )
 export const boardTaskRouter = pipe(
   literal('boards'),
@@ -63,6 +71,7 @@ export const registerRouter = pipe(
 )
 
 const routeParser = Route.oneOf(
+  boardConfigRouter,
   boardTaskRouter,
   boardRouter,
   taskRouter,

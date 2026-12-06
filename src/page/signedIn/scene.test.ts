@@ -6,9 +6,12 @@ import {
   expect,
   given,
   inside,
+  label,
   role,
   scene,
+  submit,
   text,
+  type,
 } from 'foldkit/scene'
 import { modifyFields } from 'foldkit/struct'
 import { describe, test } from 'vitest'
@@ -21,6 +24,8 @@ import { ada, adaSession, roadmap, writeSpec } from '../../testing/fixture'
 import { FetchBoards, NavigateToBoard } from './command'
 import { Message } from './message'
 import { BoardList, type Model, init } from './model'
+import * as NewBoard from './newBoard'
+import { CreateBoard } from './newBoard/command'
 import * as TaskPage from './task'
 import { changeRoute, update } from './update'
 import { view } from './view'
@@ -75,6 +80,63 @@ describe('boards page', () => {
         Message.SucceededFetchBoards({ boards: [roadmap] }),
       ),
       expect(role('heading', { name: 'Roadmap' })).toExist(),
+    )
+  })
+})
+
+describe('new Board', () => {
+  test('creates a Board from the Boards page and lists it', () => {
+    scene(
+      { update, view },
+      given(onBoards(BoardList.Loaded({ boards: [] }))),
+      click(role('button', { name: 'New Board' })),
+      Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
+      Mount.resolve(
+        Dialog.AcquireResources,
+        Dialog.Message.SucceededAcquireResources(),
+      ),
+      expect(role('dialog', { name: 'New Board' })).toExist(),
+      expect(role('button', { name: 'Create Board' })).toBeDisabled(),
+      type(label('Name'), 'Roadmap'),
+      type(label('Description'), 'What we are building next'),
+      submit(role('form')),
+      Command.expectExact(CreateBoard),
+      Command.resolve(
+        CreateBoard,
+        NewBoard.Message.SucceededCreateBoard({ board: roadmap }),
+      ),
+      expect(role('dialog', { name: 'New Board' })).not.toExist(),
+      Mount.expectEnded(Dialog.AcquireResources),
+      Command.resolve(
+        Dialog.CloseDialog,
+        Dialog.Message.CompletedCloseDialog(),
+      ),
+      expect(role('heading', { name: 'Roadmap' })).toExist(),
+    )
+  })
+
+  test('shows why a Board could not be created', () => {
+    scene(
+      { update, view },
+      given(onBoards(BoardList.Loaded({ boards: [] }))),
+      click(role('button', { name: 'New Board' })),
+      Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
+      Mount.resolve(
+        Dialog.AcquireResources,
+        Dialog.Message.SucceededAcquireResources(),
+      ),
+      type(label('Name'), 'Roadmap'),
+      submit(role('form')),
+      Command.resolve(
+        CreateBoard,
+        NewBoard.Message.FailedCreateBoard({
+          error: ApiError.BadRequest({ message: 'Name is too long' }),
+        }),
+      ),
+      inside(
+        role('dialog'),
+        expect(role('alert')).toHaveText('Name is too long'),
+      ),
     )
   })
 })

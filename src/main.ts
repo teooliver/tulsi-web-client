@@ -65,6 +65,7 @@ export const init: Runtime.RoutingApplicationInit<
           'Home',
           'Boards',
           'Board',
+          'BoardConfig',
           'BoardTask',
           'Task',
           'NotFound',

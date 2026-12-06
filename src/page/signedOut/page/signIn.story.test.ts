@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest'
 
 import { ApiError } from '../../../api/client'
 import { makePassword } from '../../../domain/password'
-import { Submission } from '../submission'
+import { Submission } from '../../../ui/submission'
 import { Message, SignIn, initModel, update } from './signIn'
 
 const filledIn = modifyFields(initModel(), {

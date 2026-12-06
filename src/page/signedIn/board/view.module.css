@@ -37,6 +37,15 @@
   list-style: none;
 }
 
+.noColumns {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.link {
+  color: var(--color-accent);
+}
+
 .column,
 .dropTargetColumn {
   flex: 0 0 17rem;
@@ -180,6 +189,28 @@
 .keyboardControls {
   position: relative;
   flex-shrink: 0;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.configLink {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  text-decoration: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.configLink:hover,
+.configLink:focus-visible {
+  color: var(--color-text);
+  background: var(--color-surface);
 }
 
 .keyboardControlsButton {

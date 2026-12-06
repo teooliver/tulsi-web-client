@@ -1,4 +1,4 @@
-import { Array, Option, Order, Schema, pipe } from 'effect'
+import { Array, Match, Option, Order, Schema, pipe } from 'effect'
 import { modifyFields } from 'foldkit/struct'
 
 import { Column, Task } from '../api/generated'
@@ -15,6 +15,138 @@ export const byPosition = Order.mapInput(
   Order.Number,
   (boardColumn: BoardColumn) => boardColumn.column.position,
 )
+
+/**
+ * The Position that places a new Column after every Column on its Board. The
+ * API puts a Column without a Position first, so a new Column needs one.
+ */
+export const nextColumnPosition = (
+  boardColumns: ReadonlyArray<BoardColumn>,
+): number =>
+  Array.match(boardColumns, {
+    onEmpty: () => 0,
+    onNonEmpty: nonEmptyBoardColumns =>
+      Array.max(nonEmptyBoardColumns, byPosition).column.position + 1,
+  })
+
+export const ColumnDirection = Schema.Literals(['Left', 'Right'])
+export type ColumnDirection = typeof ColumnDirection.Type
+
+/** A Column's Position after the Columns are renumbered. */
+export const ColumnPosition = Schema.Struct({
+  columnId: Schema.String,
+  position: Schema.Number,
+})
+export type ColumnPosition = typeof ColumnPosition.Type
+
+const renumber = (
+  sortedBoardColumns: ReadonlyArray<BoardColumn>,
+): ReadonlyArray<BoardColumn> =>
+  Array.map(sortedBoardColumns, (boardColumn, position) =>
+    modifyFields(boardColumn, {
+      column: column => modifyFields(column, { position: () => position }),
+    }),
+  )
+
+/**
+ * Swaps a Column with its neighbour on the given side and numbers every
+ * Column's Position from 0, so Columns that shared a Position get their own.
+ * None when there is no neighbour on that side.
+ */
+export const moveColumn = (
+  boardColumns: ReadonlyArray<BoardColumn>,
+  columnId: string,
+  direction: ColumnDirection,
+): Option.Option<ReadonlyArray<BoardColumn>> => {
+  const sorted = Array.sort(boardColumns, byPosition)
+  const offset = direction === 'Left' ? -1 : 1
+
+  return pipe(
+    Array.findFirstIndex(sorted, ({ column }) => column.id === columnId),
+    Option.flatMap(index =>
+      Option.all({
+        moved: Array.get(sorted, index),
+        neighbour: Array.get(sorted, index + offset),
+      }).pipe(
+        Option.flatMap(({ moved, neighbour }) =>
+          pipe(
+            Array.replace(sorted, index, neighbour),
+            Option.flatMap(Array.replace(index + offset, moved)),
+          ),
+        ),
+      ),
+    ),
+    Option.map(renumber),
+  )
+}
+
+/** The Columns whose Position differs between two versions of a Board. */
+export const changedPositions = (
+  before: ReadonlyArray<BoardColumn>,
+  after: ReadonlyArray<BoardColumn>,
+): ReadonlyArray<ColumnPosition> =>
+  Array.getSomes(
+    Array.map(after, ({ column }) =>
+      pipe(
+        findBoardColumn(before, column.id),
+        Option.filter(previous => previous.column.position !== column.position),
+        Option.map(() =>
+          ColumnPosition.make({
+            columnId: column.id,
+            position: column.position,
+          }),
+        ),
+      ),
+    ),
+  )
+
+/** The Column a Column's Tasks go to by default: its left, else its right. */
+export const neighbourColumn = (
+  boardColumns: ReadonlyArray<BoardColumn>,
+  columnId: string,
+): Option.Option<BoardColumn> => {
+  const sorted = Array.sort(boardColumns, byPosition)
+
+  return pipe(
+    Array.findFirstIndex(sorted, ({ column }) => column.id === columnId),
+    Option.flatMap(index =>
+      Option.orElse(Array.get(sorted, index - 1), () =>
+        Array.get(sorted, index + 1),
+      ),
+    ),
+  )
+}
+
+/** Moves every Task of one Column to the end of another. */
+export const moveColumnTasks = (
+  boardColumns: ReadonlyArray<BoardColumn>,
+  fromColumnId: string,
+  toColumnId: string,
+): ReadonlyArray<BoardColumn> =>
+  Option.match(findBoardColumn(boardColumns, fromColumnId), {
+    onNone: () => boardColumns,
+    onSome: ({ tasks: movedTasks }) =>
+      Array.map(boardColumns, boardColumn =>
+        Match.value(boardColumn.column.id).pipe(
+          Match.withReturnType<BoardColumn>(),
+          Match.when(fromColumnId, () =>
+            modifyFields(boardColumn, { tasks: () => [] }),
+          ),
+          Match.when(toColumnId, () =>
+            modifyFields(boardColumn, {
+              tasks: tasks =>
+                Array.appendAll(
+                  tasks,
+                  Array.map(movedTasks, task =>
+                    Task.make({ ...task, column_id: toColumnId }),
+                  ),
+                ),
+            }),
+          ),
+          Match.orElse(() => boardColumn),
+        ),
+      ),
+  })
 
 /** Where a Task sits on a Board. */
 export type TaskPlacement = Readonly<{
