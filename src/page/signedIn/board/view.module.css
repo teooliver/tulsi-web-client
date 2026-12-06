@@ -199,6 +199,15 @@
   background: var(--color-surface);
 }
 
+.shortcutHint {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-1);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
 .popoverBackdrop {
   position: fixed;
   inset: 0;
@@ -259,6 +268,12 @@
 }
 
 .keySeparator {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.shortcutNote {
+  margin-top: var(--space-3);
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }

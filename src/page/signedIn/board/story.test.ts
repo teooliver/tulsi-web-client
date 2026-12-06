@@ -10,6 +10,8 @@ import {
 import { modifyFields } from 'foldkit/struct'
 import { describe, expect, test } from 'vitest'
 
+import { Popover } from '@foldkit/ui'
+
 import { ApiError } from '../../../api/client'
 import {
   adaSession,
@@ -259,6 +261,27 @@ describe('moving a Task', () => {
         }),
       ),
       expectOutMessage(OutMessage.ExpiredSession()),
+    )
+  })
+})
+
+describe('the keyboard controls shortcut', () => {
+  test('shows the keyboard controls, then hides them', () => {
+    story(
+      update,
+      given(loadedRoadmap),
+      message(Message.PressedKeyboardControlsShortcut()),
+      model(model => {
+        expect(model.keyboardControls.isOpen).toBe(true)
+      }),
+      message(Message.PressedKeyboardControlsShortcut()),
+      Command.resolve(
+        Popover.FocusButton,
+        Popover.Message.CompletedFocusButton(),
+      ),
+      model(model => {
+        expect(model.keyboardControls.isOpen).toBe(false)
+      }),
     )
   })
 })

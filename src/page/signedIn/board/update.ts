@@ -149,16 +149,38 @@ const foldTaskDrag = (token: AccessToken) =>
     ),
   })
 
+const foldKeyboardControlsOutMessage = Popover.OutMessage.match<
+  Update.Step<Model, Message>
+>({
+  Opened: () => stepModel => ({ model: stepModel }),
+  Closed: () => stepModel => ({ model: stepModel }),
+})
+
 const foldKeyboardControls = Update.foldChild({
   update: Popover.update,
   read: (model: Model) => Option.some(model.keyboardControls),
   write: (model, nextKeyboardControls) =>
     modifyFields(model, { keyboardControls: () => nextKeyboardControls }),
   toParentMessage: message => Message.GotKeyboardControlsMessage({ message }),
-  foldOutMessage: Popover.OutMessage.match<Update.Step<Model, Message>>({
-    Opened: () => stepModel => ({ model: stepModel }),
-    Closed: () => stepModel => ({ model: stepModel }),
-  }),
+  foldOutMessage: foldKeyboardControlsOutMessage,
+})
+
+const foldKeyboardControlsOpen = Update.foldChildStep({
+  update: Popover.open,
+  read: (model: Model) => Option.some(model.keyboardControls),
+  write: (model, nextKeyboardControls) =>
+    modifyFields(model, { keyboardControls: () => nextKeyboardControls }),
+  toParentMessage: message => Message.GotKeyboardControlsMessage({ message }),
+  foldOutMessage: foldKeyboardControlsOutMessage,
+})
+
+const foldKeyboardControlsClose = Update.foldChildStep({
+  update: Popover.close,
+  read: (model: Model) => Option.some(model.keyboardControls),
+  write: (model, nextKeyboardControls) =>
+    modifyFields(model, { keyboardControls: () => nextKeyboardControls }),
+  toParentMessage: message => Message.GotKeyboardControlsMessage({ message }),
+  foldOutMessage: foldKeyboardControlsOutMessage,
 })
 
 /** A 401 from any authorized request ends the Session. */
@@ -225,6 +247,11 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
 
     GotKeyboardControlsMessage: ({ message }) =>
       foldKeyboardControls(model, message),
+
+    PressedKeyboardControlsShortcut: () =>
+      model.keyboardControls.isOpen
+        ? foldKeyboardControlsClose(model)
+        : foldKeyboardControlsOpen(model),
 
     SucceededMoveTask: () => ({ model }),
 
