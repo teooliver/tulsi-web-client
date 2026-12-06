@@ -112,6 +112,13 @@ export const update = (model: Model, message: Message): UpdateReturn =>
     Match.orElse(() => foldDragAndDrop(model, message)),
   )
 
+/**
+ * Focuses a Task. Moving a Task's element to another Column, as when a
+ * rejected Move puts it back, drops keyboard focus.
+ */
+export const focusTask = (taskId: string) =>
+  DragAndDrop.FocusItem({ itemId: taskId })
+
 // SUBSCRIPTION
 
 export const subscriptions = DragAndDrop.subscriptions

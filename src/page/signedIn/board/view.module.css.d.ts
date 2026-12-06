@@ -23,6 +23,8 @@ declare const styles: {
   readonly "keysCell": string;
   readonly "noTasks": string;
   readonly "popoverBackdrop": string;
+  readonly "shortcutHint": string;
+  readonly "shortcutNote": string;
   readonly "task": string;
   readonly "taskCount": string;
   readonly "taskDescription": string;

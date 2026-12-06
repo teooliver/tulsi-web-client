@@ -146,6 +146,8 @@ const KEYBOARD_CONTROLS_ANCHOR: Popover.AnchorConfig = {
   padding: 8,
 }
 
+const KEYBOARD_CONTROLS_SHORTCUT = '?'
+
 const keysView = (
   keys: ReadonlyArray<string>,
   h: HtmlBuilder<Message>,
@@ -207,15 +209,38 @@ const keyboardControlsView = (
           [h.Class(styles.keyboardControls)],
           [
             h.button(
-              [...button, h.Class(styles.keyboardControlsButton)],
-              ['⌨ Keyboard controls'],
+              [
+                ...button,
+                h.Class(styles.keyboardControlsButton),
+                h.AriaKeyshortcuts(KEYBOARD_CONTROLS_SHORTCUT),
+              ],
+              [
+                '⌨ Keyboard controls',
+                h.kbd(
+                  [h.Class(styles.shortcutHint), h.AriaHidden(true)],
+                  [KEYBOARD_CONTROLS_SHORTCUT],
+                ),
+              ],
             ),
             ...(isVisible
               ? [
                   h.div([...backdrop, h.Class(styles.popoverBackdrop)]),
                   h.div(
                     [...panel, h.Class(styles.keyboardControlsPanel)],
-                    [keyboardControlsTable(h)],
+                    [
+                      keyboardControlsTable(h),
+                      h.p(
+                        [h.Class(styles.shortcutNote)],
+                        [
+                          'Press ',
+                          h.kbd(
+                            [h.Class(styles.key)],
+                            [KEYBOARD_CONTROLS_SHORTCUT],
+                          ),
+                          ' to show or hide these controls.',
+                        ],
+                      ),
+                    ],
                   ),
                 ]
               : []),

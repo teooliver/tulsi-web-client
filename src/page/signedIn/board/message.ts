@@ -22,6 +22,7 @@ export const Message = defineMessageUnion({
   FailedFetchBoard: { boardId: Schema.String, error: ApiError },
   GotTaskDragMessage: { message: TaskDrag.Message },
   GotKeyboardControlsMessage: { message: Popover.Message },
+  PressedKeyboardControlsShortcut: {},
   SucceededMoveTask: { task: Task },
   FailedMoveTask: {
     taskId: Schema.String,
