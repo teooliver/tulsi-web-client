@@ -17,9 +17,11 @@ import { AppRoute } from '../../route'
 import { adaSession, roadmap, writeSpec } from '../../testing/fixture'
 import * as BoardPage from './board'
 import { FetchBoard } from './board/command'
+import { FetchBoardConfig } from './boardConfig/command'
 import { FetchBoards, NavigateToBoard } from './command'
 import { Message, OutMessage } from './message'
 import { BoardList, init } from './model'
+import * as NewBoard from './newBoard'
 import * as TaskPage from './task'
 import { FetchTask } from './task/command'
 import { boot, changeRoute, update } from './update'
@@ -101,6 +103,81 @@ describe('boards', () => {
       message(Message.FailedFetchBoards({ error: ApiError.Unauthorized() })),
       expectOutMessage(OutMessage.ExpiredSession()),
     )
+  })
+})
+
+describe('new Board', () => {
+  const createdRoadmap = Message.GotNewBoardMessage({
+    message: NewBoard.Message.SucceededCreateBoard({ board: roadmap }),
+  })
+
+  test('a created Board joins the shown Boards', () => {
+    story(
+      update,
+      given(
+        modifyFields(init(AppRoute.Boards(), adaSession), {
+          boardList: () => BoardList.Loaded({ boards: [] }),
+        }),
+      ),
+      message(createdRoadmap),
+      model(model => {
+        expect(model.boardList).toEqual(BoardList.Loaded({ boards: [roadmap] }))
+      }),
+      expectNoOutMessage(),
+    )
+  })
+
+  test('a Board created before the Boards are shown fetches them', () => {
+    story(
+      update,
+      given(loadingBoards),
+      message(createdRoadmap),
+      Command.expectExact(FetchBoards),
+      Command.resolve(
+        FetchBoards,
+        Message.SucceededFetchBoards({ boards: [roadmap] }),
+      ),
+    )
+  })
+
+  test('a rejected Session while creating expires the Session', () => {
+    story(
+      update,
+      given(loadingBoards),
+      message(
+        Message.GotNewBoardMessage({
+          message: NewBoard.Message.FailedCreateBoard({
+            error: ApiError.Unauthorized(),
+          }),
+        }),
+      ),
+      expectOutMessage(OutMessage.ExpiredSession()),
+    )
+  })
+})
+
+describe('board config', () => {
+  test('moving to a Board config loads it', () => {
+    const changeRoute_ = changeRoute(
+      init(AppRoute.Board({ boardId: roadmap.id }), adaSession),
+      AppRoute.BoardConfig({ boardId: roadmap.id }),
+    )
+    expect(changeRoute_.model.boardConfigPage.boardDetail).toEqual(
+      BoardPage.BoardDetail.Loading({ boardId: roadmap.id }),
+    )
+    expect(changeRoute_.commands?.map(command => command.name)).toEqual([
+      FetchBoardConfig.name,
+    ])
+  })
+
+  test('going back to the Board from its config fetches the Board again', () => {
+    const changeRoute_ = changeRoute(
+      init(AppRoute.BoardConfig({ boardId: roadmap.id }), adaSession),
+      AppRoute.Board({ boardId: roadmap.id }),
+    )
+    expect(changeRoute_.commands?.map(command => command.name)).toEqual([
+      FetchBoard.name,
+    ])
   })
 })
 

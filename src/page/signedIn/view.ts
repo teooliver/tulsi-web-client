@@ -12,6 +12,7 @@ import {
 } from '../../route'
 import { notFoundView } from '../notFound'
 import * as BoardPage from './board'
+import * as BoardConfigPage from './boardConfig'
 import { Message } from './message'
 import { Model } from './model'
 import * as Boards from './page/boards'
@@ -33,7 +34,7 @@ const navItems: ReadonlyArray<NavItem> = [
     label: 'Boards',
     href: boardsRouter(),
     routeTag: 'Boards',
-    nestedRouteTags: ['Board', 'BoardTask'],
+    nestedRouteTags: ['Board', 'BoardConfig', 'BoardTask'],
   },
 ]
 
@@ -232,8 +233,16 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
                       [h.Class(styles.welcome)],
                       [`Welcome, ${model.session.user.name}.`],
                     ),
-                  Boards: () => Boards.view(model.boardList, h),
+                  Boards: () => Boards.view(model, h),
                   Board: () => boardWithTaskView(model, Option.none(), h),
+                  BoardConfig: () =>
+                    h.submodel({
+                      slotId: 'board-config-page',
+                      model: model.boardConfigPage,
+                      view: BoardConfigPage.view,
+                      toParentMessage: message =>
+                        Message.GotBoardConfigPageMessage({ message }),
+                    }),
                   BoardTask: ({ taskId }) =>
                     boardWithTaskView(model, Option.some(taskId), h),
                   Task: () =>

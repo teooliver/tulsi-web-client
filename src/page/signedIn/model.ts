@@ -8,6 +8,8 @@ import { Board } from '../../api/generated'
 import { Session } from '../../domain/session'
 import { SignedInRoute } from '../../route'
 import * as BoardPage from './board'
+import * as BoardConfigPage from './boardConfig'
+import * as NewBoard from './newBoard'
 import * as TaskPage from './task'
 
 // MODEL
@@ -24,7 +26,9 @@ export const Model = taggedStruct('SignedIn', {
   route: SignedInRoute,
   session: Session,
   boardList: BoardList,
+  newBoard: NewBoard.Model,
   boardPage: BoardPage.Model,
+  boardConfigPage: BoardConfigPage.Model,
   taskPage: TaskPage.Model,
   taskDialog: Dialog.Model,
 })
@@ -37,7 +41,9 @@ export const init = (route: SignedInRoute, session: Session): Model =>
     route,
     session,
     boardList: BoardList.NotAsked(),
+    newBoard: NewBoard.init(),
     boardPage: BoardPage.init(),
+    boardConfigPage: BoardConfigPage.init(),
     taskPage: TaskPage.init(),
     taskDialog: Dialog.init({ id: 'task-dialog' }),
   })

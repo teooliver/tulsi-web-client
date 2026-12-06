@@ -1,16 +1,19 @@
-import { Match, Option } from 'effect'
+import { Array, Match, Option } from 'effect'
 import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
 import { Dialog } from '@foldkit/ui'
 
 import { type Api, type ApiError } from '../../api/client'
+import { type Board } from '../../api/generated'
 import { type AccessToken, type Session } from '../../domain/session'
 import { type SignedInRoute } from '../../route'
 import * as BoardPage from './board'
+import * as BoardConfigPage from './boardConfig'
 import { FetchBoards, FetchCurrentUser, NavigateToBoard } from './command'
 import { Message, OutMessage } from './message'
 import { BoardList, Model, init } from './model'
+import * as NewBoard from './newBoard'
 import * as TaskPage from './task'
 
 type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
@@ -26,6 +29,44 @@ const fetchBoards = (model: Model): RouteReturn => ({
   model: modifyFields(model, { boardList: () => BoardList.Loading() }),
   commands: [FetchBoards({ token: model.session.token })],
 })
+
+/**
+ * A created Board joins the shown Boards. Boards that are not shown yet are
+ * fetched, so the list includes it.
+ */
+const addCreatedBoard =
+  (board: Board): Update.Step<Model, Message, Api> =>
+  model =>
+    Match.value(model.boardList).pipe(
+      Match.withReturnType<RouteReturn>(),
+      Match.tag('Loaded', ({ boards }) => ({
+        model: modifyFields(model, {
+          boardList: () =>
+            BoardList.Loaded({ boards: Array.append(boards, board) }),
+        }),
+      })),
+      Match.orElse(() => fetchBoards(model)),
+    )
+
+const foldNewBoard = (token: AccessToken) =>
+  Update.foldChild({
+    update: (newBoard: NewBoard.Model, message: NewBoard.Message) =>
+      NewBoard.update(newBoard, message, token),
+    read: (model: Model) => Option.some(model.newBoard),
+    write: (model, nextNewBoard) =>
+      modifyFields(model, { newBoard: () => nextNewBoard }),
+    toParentMessage: message => Message.GotNewBoardMessage({ message }),
+    foldOutMessage: NewBoard.OutMessage.match<Update.Step<Model, Message, Api>>(
+      {
+        CreatedBoard: ({ board }) => addCreatedBoard(board),
+        ExpiredSession: () => stepModel => ({ model: stepModel }),
+      },
+    ),
+    toParentOutMessage: NewBoard.OutMessage.match<OutMessage | undefined>({
+      CreatedBoard: () => undefined,
+      ExpiredSession: () => OutMessage.ExpiredSession(),
+    }),
+  })
 
 // ROUTE
 
@@ -90,6 +131,23 @@ const loadRoute =
       Match.tag('Boards', () => fetchBoards(model)),
       Match.tag('Board', ({ boardId }) =>
         loadBoard(boardId, maybeFromRoute)(model),
+      ),
+      Match.tag('BoardConfig', ({ boardId }) =>
+        Update.foldChildInit(
+          BoardConfigPage.load(
+            model.boardConfigPage,
+            boardId,
+            model.session.token,
+          ),
+          {
+            toParentModel: nextBoardConfigPage =>
+              modifyFields(model, {
+                boardConfigPage: () => nextBoardConfigPage,
+              }),
+            toParentMessage: message =>
+              Message.GotBoardConfigPageMessage({ message }),
+          },
+        ),
       ),
       Match.tag('BoardTask', ({ boardId, taskId }) =>
         Update.combine(model, [
@@ -206,6 +264,21 @@ const foldBoardPage = (token: AccessToken) =>
     }),
   })
 
+const foldBoardConfigPage = (token: AccessToken) =>
+  Update.foldChild({
+    update: (
+      boardConfigPage: BoardConfigPage.Model,
+      message: BoardConfigPage.Message,
+    ) => BoardConfigPage.update(boardConfigPage, message, token),
+    read: (model: Model) => Option.some(model.boardConfigPage),
+    write: (model, nextBoardConfigPage) =>
+      modifyFields(model, { boardConfigPage: () => nextBoardConfigPage }),
+    toParentMessage: message => Message.GotBoardConfigPageMessage({ message }),
+    toParentOutMessage: BoardConfigPage.OutMessage.match<OutMessage>({
+      ExpiredSession: () => OutMessage.ExpiredSession(),
+    }),
+  })
+
 /** A 401 from any authorized request ends the Session. */
 const handleApiError = (
   model: Model,
@@ -252,8 +325,14 @@ export const update = (model: Model, message: Message) =>
         }),
       })),
 
+    GotNewBoardMessage: ({ message }) =>
+      foldNewBoard(model.session.token)(model, message),
+
     GotBoardPageMessage: ({ message }) =>
       foldBoardPage(model.session.token)(model, message),
+
+    GotBoardConfigPageMessage: ({ message }) =>
+      foldBoardConfigPage(model.session.token)(model, message),
 
     GotTaskPageMessage: ({ message }) =>
       foldTaskPage(model.session.token)(model, message),

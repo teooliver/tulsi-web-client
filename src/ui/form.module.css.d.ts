@@ -8,6 +8,8 @@ declare const styles: {
   readonly "input": string;
   readonly "label": string;
   readonly "link": string;
+  readonly "secondaryButton": string;
+  readonly "textarea": string;
   readonly "title": string;
 };
 export = styles;

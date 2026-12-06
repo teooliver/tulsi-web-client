@@ -172,7 +172,7 @@ describe('board page', () => {
     )
   })
 
-  test('says so when the Board has no Columns', () => {
+  test('points to Config when the Board has no Columns', () => {
     scene(
       { update, view },
       given(
@@ -180,7 +180,22 @@ describe('board page', () => {
           BoardDetail.Loaded({ board: roadmap, boardColumns: [] }),
         ),
       ),
-      expect(text('This Board has no Columns yet.')).toExist(),
+      expect(text(/This Board has no Columns yet\./)).toExist(),
+      expect(role('link', { name: 'Add Columns in Config' })).toHaveAttr(
+        'href',
+        `/boards/${roadmap.id}/config`,
+      ),
+    )
+  })
+
+  test('links to the Board config from its header', () => {
+    scene(
+      { update, view },
+      given(loadedRoadmap),
+      expect(role('link', { name: /Config/ })).toHaveAttr(
+        'href',
+        `/boards/${roadmap.id}/config`,
+      ),
     )
   })
 

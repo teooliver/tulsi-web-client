@@ -1,6 +1,6 @@
 import { defineTaggedUnion } from 'foldkit/schema'
 
-import { ApiError } from '../../api/client'
+import { ApiError } from '../api/client'
 
 export const Submission = defineTaggedUnion({
   Idle: {},

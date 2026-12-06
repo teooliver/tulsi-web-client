@@ -18,7 +18,7 @@ import {
   Submission,
   UNEXPECTED_ERROR,
   isSubmitting,
-} from '../submission'
+} from '../../../ui/submission'
 
 // MODEL
 

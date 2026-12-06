@@ -1,6 +1,6 @@
 import { Html, HtmlBuilder } from 'foldkit/html'
 
-import { Button, Input } from '@foldkit/ui'
+import { Button, Input, Textarea } from '@foldkit/ui'
 
 import styles from './form.module.css'
 
@@ -38,6 +38,43 @@ export const textFieldView = <Message>(
               ...attributes.input,
               h.Autocomplete(config.autocomplete),
               h.Class(styles.input),
+            ]),
+          ],
+        ),
+    },
+    h,
+  )
+
+type TextareaFieldConfig<Message> = Readonly<{
+  id: string
+  label: string
+  value: string
+  rows: number
+  onInput: (value: string) => Message
+}>
+
+export const textareaFieldView = <Message>(
+  config: TextareaFieldConfig<Message>,
+  h: HtmlBuilder<Message>,
+): Html =>
+  Textarea.view(
+    {
+      id: config.id,
+      name: config.id,
+      value: config.value,
+      rows: config.rows,
+      onInput: config.onInput,
+      toView: attributes =>
+        h.div(
+          [h.Class(styles.field)],
+          [
+            h.label(
+              [...attributes.label, h.Class(styles.label)],
+              [config.label],
+            ),
+            h.textarea([
+              ...attributes.textarea,
+              h.Class(`${styles.input} ${styles.textarea}`),
             ]),
           ],
         ),
