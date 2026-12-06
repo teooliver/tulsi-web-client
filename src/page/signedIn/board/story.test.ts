@@ -211,7 +211,7 @@ describe('moving a Task', () => {
     )
   })
 
-  test('a rejected Move puts the Task back and says so', () => {
+  test('a rejected Move puts the Task back, focuses it and says so', () => {
     story(
       update,
       given(loadedRoadmap),
@@ -224,6 +224,11 @@ describe('moving a Task', () => {
           fromIndex: 0,
           error: ApiError.ServerError(),
         }),
+      ),
+      Command.expectExact(TaskDrag.focusTask(writeSpec.id)),
+      Command.resolve(
+        TaskDrag.focusTask(writeSpec.id),
+        TaskDrag.Message.CompletedFocusItem(),
       ),
       model(model => {
         expect(titlesIn(model)).toEqual([

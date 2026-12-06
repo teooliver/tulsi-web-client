@@ -1,5 +1,5 @@
 import { Match, Option } from 'effect'
-import { Update } from 'foldkit'
+import { Command, Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
 import { Popover } from '@foldkit/ui'
@@ -258,5 +258,10 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
     FailedMoveTask: ({ taskId, fromColumnId, fromIndex, error }) =>
       handleApiError(model, error, () => ({
         model: undoMove(model, taskId, fromColumnId, fromIndex),
+        commands: [
+          Command.mapMessage(TaskDrag.focusTask(taskId), message =>
+            Message.GotTaskDragMessage({ message }),
+          ),
+        ],
       })),
   })
