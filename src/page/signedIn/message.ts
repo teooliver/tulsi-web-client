@@ -4,10 +4,11 @@ import { defineMessageUnion } from 'foldkit/message'
 import { Dialog } from '@foldkit/ui'
 
 import { ApiError } from '../../api/client'
-import { Board, User } from '../../api/generated'
+import { Board, Project, User } from '../../api/generated'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
 import * as NewBoard from './newBoard'
+import * as NewProject from './newProject'
 import * as TaskPage from './task'
 
 // MESSAGE
@@ -15,11 +16,15 @@ import * as TaskPage from './task'
 export const Message = defineMessageUnion({
   ClickedSignOut: {},
   ClickedRetryFetchBoards: {},
+  ClickedRetryFetchProjects: {},
   SucceededFetchCurrentUser: { user: User },
   FailedFetchCurrentUser: { error: ApiError },
   SucceededFetchBoards: { boards: Schema.Array(Board) },
   FailedFetchBoards: { error: ApiError },
+  SucceededFetchProjects: { projects: Schema.Array(Project) },
+  FailedFetchProjects: { error: ApiError },
   GotNewBoardMessage: { message: NewBoard.Message },
+  GotNewProjectMessage: { message: NewProject.Message },
   GotBoardPageMessage: { message: BoardPage.Message },
   GotBoardConfigPageMessage: { message: BoardConfigPage.Message },
   GotTaskPageMessage: { message: TaskPage.Message },

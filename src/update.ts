@@ -109,6 +109,7 @@ export const update = (model: Model, message: Message) =>
                 'BoardConfig',
                 'BoardTask',
                 'Task',
+                'Projects',
                 'NotFound',
                 route =>
                   Update.foldChildInit(

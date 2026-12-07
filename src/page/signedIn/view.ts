@@ -8,6 +8,7 @@ import {
   type SignedInRoute,
   boardsRouter,
   homeRouter,
+  projectsRouter,
   taskRouter,
 } from '../../route'
 import { notFoundView } from '../notFound'
@@ -16,6 +17,7 @@ import * as BoardConfigPage from './boardConfig'
 import { Message } from './message'
 import { Model } from './model'
 import * as Boards from './page/boards'
+import * as Projects from './page/projects'
 import * as TaskPage from './task'
 import styles from './view.module.css'
 
@@ -35,6 +37,12 @@ const navItems: ReadonlyArray<NavItem> = [
     href: boardsRouter(),
     routeTag: 'Boards',
     nestedRouteTags: ['Board', 'BoardConfig', 'BoardTask'],
+  },
+  {
+    label: 'Projects',
+    href: projectsRouter(),
+    routeTag: 'Projects',
+    nestedRouteTags: [],
   },
 ]
 
@@ -251,6 +259,7 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
                       { placement: 'Page', titleAttributes: [] },
                       h,
                     ),
+                  Projects: () => Projects.view(model, h),
                   NotFound: ({ path }) =>
                     notFoundView(path, homeRouter(), 'Go home', h),
                 }),

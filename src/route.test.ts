@@ -29,3 +29,9 @@ describe('board routes', () => {
     )
   })
 })
+
+describe('project routes', () => {
+  test('the Projects', () => {
+    expect(routeOf('/projects')).toEqual(AppRoute.Projects())
+  })
+})

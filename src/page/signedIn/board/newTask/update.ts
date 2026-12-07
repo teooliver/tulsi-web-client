@@ -1,13 +1,25 @@
-import { Match, String } from 'effect'
+import { Match, Option, String } from 'effect'
 import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
+
+import { Combobox } from '@foldkit/ui'
 
 import { type Api } from '../../../../api/client'
 import { type AccessToken } from '../../../../domain/session'
 import { Submission, isSubmitting } from '../../../../ui/submission'
-import { CreateTask, FocusAddTaskButton, FocusTitleInput } from './command'
+import {
+  CreateTask,
+  FetchProjects,
+  FocusAddTaskButton,
+  FocusTitleInput,
+} from './command'
 import { Message, OutMessage } from './message'
-import { Model } from './model'
+import {
+  Model,
+  ProjectChoices,
+  ProjectPicker,
+  initProjectPicker,
+} from './model'
 
 type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
 type OpenModel = typeof Model.Open.Type
@@ -18,14 +30,20 @@ const closedForm = (columnId: string): Update.Return<Model, Message> => ({
   commands: [FocusAddTaskButton({ columnId })],
 })
 
-const emptyForm = (columnId: string): Update.Return<Model, Message> => ({
+const emptyForm = (
+  columnId: string,
+  token: AccessToken,
+): Update.Return<Model, Message, Api> => ({
   model: Model.Open({
     columnId,
     title: '',
     description: '',
+    projectChoices: ProjectChoices.Loading(),
+    projectPicker: initProjectPicker(),
+    maybeProjectId: Option.none(),
     submission: Submission.Idle(),
   }),
-  commands: [FocusTitleInput()],
+  commands: [FocusTitleInput(), FetchProjects({ token })],
 })
 
 export const canSubmit = (open: OpenModel): boolean =>
@@ -46,6 +64,49 @@ const isSubmittingIn = (model: Model, columnId: string): boolean =>
   model.columnId === columnId &&
   isSubmitting(model.submission)
 
+// PROJECT PICKER
+
+const withMaybeProjectId = (
+  model: Model,
+  toMaybeProjectId: (
+    maybeProjectId: Option.Option<string>,
+  ) => Option.Option<string>,
+): Update.Return<Model, Message> => ({
+  model:
+    model._tag === 'Open'
+      ? modifyFields(model, { maybeProjectId: toMaybeProjectId })
+      : model,
+})
+
+/** Picking the chosen Project again clears it, so a Task can have none. */
+const foldProjectPickerOutMessage = Combobox.OutMessage.match<
+  Update.Step<Model, Message>,
+  Combobox.OutMessage<string>
+>({
+  Selected:
+    ({ value }) =>
+    stepModel =>
+      withMaybeProjectId(stepModel, maybeProjectId =>
+        Option.contains(maybeProjectId, value)
+          ? Option.none()
+          : Option.some(value),
+      ),
+  ClearedSelection: () => stepModel =>
+    withMaybeProjectId(stepModel, () => Option.none()),
+})
+
+const foldProjectPicker = Update.foldChild({
+  update: ProjectPicker.update,
+  read: (model: Model) =>
+    model._tag === 'Open' ? Option.some(model.projectPicker) : Option.none(),
+  write: (model: Model, nextProjectPicker: Combobox.Model): Model =>
+    model._tag === 'Open'
+      ? modifyFields(model, { projectPicker: () => nextProjectPicker })
+      : model,
+  toParentMessage: message => Message.GotProjectPickerMessage({ message }),
+  foldOutMessage: foldProjectPickerOutMessage,
+})
+
 // UPDATE
 
 /**
@@ -54,7 +115,7 @@ const isSubmittingIn = (model: Model, columnId: string): boolean =>
  */
 export const update = (model: Model, message: Message, token: AccessToken) =>
   Message.match<UpdateReturn>(message, {
-    ClickedAddTask: ({ columnId }) => emptyForm(columnId),
+    ClickedAddTask: ({ columnId }) => emptyForm(columnId, token),
 
     CancelledNewTask: () =>
       Match.value(model).pipe(
@@ -73,6 +134,35 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
         model: modifyFields(open, { description: () => value }),
       })),
 
+    GotProjectPickerMessage: ({ message: pickerMessage }) =>
+      foldProjectPicker(model, pickerMessage),
+
+    ClickedRetryFetchProjects: () =>
+      whenOpen(model, open => ({
+        model: modifyFields(open, {
+          projectChoices: () => ProjectChoices.Loading(),
+        }),
+        commands: [FetchProjects({ token })],
+      })),
+
+    SucceededFetchProjects: ({ projects }) =>
+      whenOpen(model, open => ({
+        model: modifyFields(open, {
+          projectChoices: () => ProjectChoices.Loaded({ projects }),
+        }),
+      })),
+
+    FailedFetchProjects: ({ error }) => {
+      if (error._tag === 'Unauthorized') {
+        return { model, outMessage: OutMessage.ExpiredSession() }
+      }
+      return whenOpen(model, open => ({
+        model: modifyFields(open, {
+          projectChoices: () => ProjectChoices.Failed({ error }),
+        }),
+      }))
+    },
+
     SubmittedForm: () =>
       whenOpen(model, open => {
         if (!canSubmit(open)) {
@@ -89,6 +179,7 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
               columnId: open.columnId,
               title: String.trim(open.title),
               description: String.isNonEmpty(description) ? description : null,
+              projectId: Option.getOrNull(open.maybeProjectId),
             }),
           ],
         }

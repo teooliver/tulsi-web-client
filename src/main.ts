@@ -68,6 +68,7 @@ export const init: Runtime.RoutingApplicationInit<
           'BoardConfig',
           'BoardTask',
           'Task',
+          'Projects',
           'NotFound',
           route => {
             const signedInBoot = bootSignedIn(route, session)

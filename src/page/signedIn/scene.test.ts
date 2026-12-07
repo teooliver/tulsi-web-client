@@ -20,12 +20,20 @@ import { Dialog } from '@foldkit/ui'
 
 import { ApiError } from '../../api/client'
 import { AppRoute } from '../../route'
-import { ada, adaSession, roadmap, writeSpec } from '../../testing/fixture'
-import { FetchBoards, NavigateToBoard } from './command'
+import {
+  ada,
+  adaSession,
+  launch,
+  roadmap,
+  writeSpec,
+} from '../../testing/fixture'
+import { FetchBoards, FetchProjects, NavigateToBoard } from './command'
 import { Message } from './message'
-import { BoardList, type Model, init } from './model'
+import { BoardList, type Model, ProjectList, init } from './model'
 import * as NewBoard from './newBoard'
 import { CreateBoard } from './newBoard/command'
+import * as NewProject from './newProject'
+import { CreateProject } from './newProject/command'
 import * as TaskPage from './task'
 import { changeRoute, update } from './update'
 import { view } from './view'
@@ -136,6 +144,119 @@ describe('new Board', () => {
       inside(
         role('dialog'),
         expect(role('alert')).toHaveText('Name is too long'),
+      ),
+    )
+  })
+})
+
+const onProjects = (projectList: ProjectList) =>
+  modifyFields(init(AppRoute.Projects(), adaSession), {
+    projectList: () => projectList,
+  })
+
+describe('projects page', () => {
+  test('the sidebar marks Projects as the current page', () => {
+    scene(
+      { update, view },
+      given(onProjects(ProjectList.Loading())),
+      expect(role('link', { name: 'Projects' })).toHaveAttr(
+        'aria-current',
+        'page',
+      ),
+      expect(role('link', { name: 'Boards' })).not.toHaveAttr('aria-current'),
+      expect(text('Loading Projects…')).toExist(),
+    )
+  })
+
+  test('lists each Project with its description', () => {
+    scene(
+      { update, view },
+      given(onProjects(ProjectList.Loaded({ projects: [launch] }))),
+      inside(
+        role('list', { name: 'Projects' }),
+        expect(role('heading', { name: 'Launch' })).toExist(),
+      ),
+      expect(text('Everything for the first release')).toExist(),
+    )
+  })
+
+  test('says so when there are no Projects', () => {
+    scene(
+      { update, view },
+      given(onProjects(ProjectList.Loaded({ projects: [] }))),
+      expect(text('You have no Projects yet.')).toExist(),
+    )
+  })
+
+  test('retries after a failed fetch', () => {
+    scene(
+      { update, view },
+      given(onProjects(ProjectList.Failed({ error: ApiError.ServerError() }))),
+      expect(role('alert')).toContainText('The Projects could not be loaded.'),
+      click(role('button', { name: 'Try again' })),
+      Command.resolve(
+        FetchProjects,
+        Message.SucceededFetchProjects({ projects: [launch] }),
+      ),
+      expect(role('heading', { name: 'Launch' })).toExist(),
+    )
+  })
+})
+
+describe('new Project', () => {
+  test('creates a Project from the Projects page and lists it', () => {
+    scene(
+      { update, view },
+      given(onProjects(ProjectList.Loaded({ projects: [] }))),
+      click(role('button', { name: 'New Project' })),
+      Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
+      Mount.resolve(
+        Dialog.AcquireResources,
+        Dialog.Message.SucceededAcquireResources(),
+      ),
+      expect(role('dialog', { name: 'New Project' })).toExist(),
+      expect(role('button', { name: 'Create Project' })).toBeDisabled(),
+      type(label('Name'), 'Launch'),
+      type(label('Description'), 'Everything for the first release'),
+      submit(role('form')),
+      Command.expectExact(CreateProject),
+      Command.resolve(
+        CreateProject,
+        NewProject.Message.SucceededCreateProject({ project: launch }),
+      ),
+      expect(role('dialog', { name: 'New Project' })).not.toExist(),
+      Mount.expectEnded(Dialog.AcquireResources),
+      Command.resolve(
+        Dialog.CloseDialog,
+        Dialog.Message.CompletedCloseDialog(),
+      ),
+      expect(role('heading', { name: 'Launch' })).toExist(),
+    )
+  })
+
+  test('shows why a Project could not be created', () => {
+    scene(
+      { update, view },
+      given(onProjects(ProjectList.Loaded({ projects: [] }))),
+      click(role('button', { name: 'New Project' })),
+      Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
+      Mount.resolve(
+        Dialog.AcquireResources,
+        Dialog.Message.SucceededAcquireResources(),
+      ),
+      type(label('Name'), 'Launch'),
+      submit(role('form')),
+      Command.resolve(
+        CreateProject,
+        NewProject.Message.FailedCreateProject({
+          error: ApiError.Conflict(),
+        }),
+      ),
+      inside(
+        role('dialog'),
+        expect(role('alert')).toHaveText(
+          'Something went wrong. Please try again.',
+        ),
       ),
     )
   })
