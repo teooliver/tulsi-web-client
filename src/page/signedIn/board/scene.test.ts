@@ -7,6 +7,7 @@ import {
   expect,
   expectAll,
   expectHandled,
+  focus,
   given,
   inside,
   keydown,
@@ -405,6 +406,26 @@ describe('board page', () => {
         expect(role('alert')).toHaveText('This Column no longer exists.'),
       ),
       expect(label('Title')).toHaveValue('Ship it'),
+    )
+  })
+
+  test('clicking into the Project field lists every Project', () => {
+    const beta = { ...launch, id: 'beta-project', name: 'Beta' }
+    scene(
+      { update, view },
+      given(loadedRoadmap),
+      click(role('button', { name: 'Add Task to To do' })),
+      Command.resolve(
+        FocusTitleInput,
+        NewTask.Message.CompletedFocusTitleInput(),
+      ),
+      fetchedProjects([launch, beta]),
+      mountedProjectPicker,
+      expect(role('option', { name: 'Launch' })).not.toExist(),
+      focus(label('Project (optional)')),
+      openedProjectPicker,
+      expect(role('option', { name: 'Launch' })).toExist(),
+      expect(role('option', { name: 'Beta' })).toExist(),
     )
   })
 
