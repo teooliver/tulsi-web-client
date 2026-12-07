@@ -7,6 +7,7 @@ import { Popover } from '@foldkit/ui'
 import { type Api, type ApiError } from '../../../api/client'
 import {
   type BoardColumn,
+  addTask,
   findBoardColumn,
   findTaskPlacement,
   moveTask,
@@ -15,6 +16,7 @@ import { type AccessToken } from '../../../domain/session'
 import { FetchBoard, MoveTask, NavigateToBoardTask } from './command'
 import { Message, OutMessage } from './message'
 import { BoardDetail, FailedMove, Model } from './model'
+import * as NewTask from './newTask'
 import * as TaskDrag from './taskDrag'
 
 type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
@@ -33,6 +35,7 @@ export const load = (
     boardDetail: () => BoardDetail.Loading({ boardId }),
     taskDrag: () => TaskDrag.init(),
     maybeFailedMove: () => Option.none(),
+    newTask: () => NewTask.init(),
   }),
   commands: [FetchBoard({ token, boardId })],
 })
@@ -183,6 +186,30 @@ const foldKeyboardControlsClose = Update.foldChildStep({
   foldOutMessage: foldKeyboardControlsOutMessage,
 })
 
+const foldNewTask = (token: AccessToken) =>
+  Update.foldChild({
+    update: (newTask: NewTask.Model, message: NewTask.Message) =>
+      NewTask.update(newTask, message, token),
+    read: (model: Model) => Option.some(model.newTask),
+    write: (model, nextNewTask) =>
+      modifyFields(model, { newTask: () => nextNewTask }),
+    toParentMessage: message => Message.GotNewTaskMessage({ message }),
+    foldOutMessage: NewTask.OutMessage.match<Update.Step<Model, Message>>({
+      CreatedTask:
+        ({ columnId, task }) =>
+        stepModel => ({
+          model: withBoardColumns(stepModel, boardColumns =>
+            addTask(boardColumns, columnId, task),
+          ),
+        }),
+      ExpiredSession: () => stepModel => ({ model: stepModel }),
+    }),
+    toParentOutMessage: NewTask.OutMessage.match<OutMessage | undefined>({
+      CreatedTask: () => undefined,
+      ExpiredSession: () => OutMessage.ExpiredSession(),
+    }),
+  })
+
 /** A 401 from any authorized request ends the Session. */
 const handleApiError = (
   model: Model,
@@ -247,6 +274,8 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
 
     GotKeyboardControlsMessage: ({ message }) =>
       foldKeyboardControls(model, message),
+
+    GotNewTaskMessage: ({ message }) => foldNewTask(token)(model, message),
 
     PressedKeyboardControlsShortcut: () =>
       model.keyboardControls.isOpen

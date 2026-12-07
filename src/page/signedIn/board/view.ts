@@ -11,6 +11,7 @@ import { boardConfigRouter, boardsRouter } from '../../../route'
 import { failedView, statusView } from '../../../ui/notice'
 import { Message } from './message'
 import { BoardDetail, type FailedMove, Model } from './model'
+import * as NewTask from './newTask'
 import * as TaskDrag from './taskDrag'
 import styles from './view.module.css'
 
@@ -79,12 +80,29 @@ const taskSlotView = (
 const taskCountLabel = (tasks: ReadonlyArray<Task>): string =>
   tasks.length === 1 ? '1 Task' : `${tasks.length} Tasks`
 
+const newTaskView = (
+  newTask: NewTask.Model,
+  boardColumn: BoardColumn,
+  h: HtmlBuilder<Message>,
+): Html =>
+  h.submodel({
+    slotId: `new-task-${boardColumn.column.id}`,
+    model: newTask,
+    view: NewTask.view,
+    viewInputs: {
+      columnId: boardColumn.column.id,
+      columnName: boardColumn.column.name,
+    },
+    toParentMessage: message => Message.GotNewTaskMessage({ message }),
+  })
+
 const columnView = (
-  taskDrag: TaskDrag.Model,
+  model: Model,
   boardColumns: ReadonlyArray<BoardColumn>,
   boardColumn: BoardColumn,
   h: HtmlBuilder<Message>,
 ): Html => {
+  const { taskDrag } = model
   const { column, tasks } = boardColumn
   const slots = TaskDrag.taskSlots(taskDrag, boardColumns, boardColumn)
 
@@ -118,6 +136,7 @@ const columnView = (
       Array.isReadonlyArrayEmpty(slots)
         ? h.p([h.Class(styles.noTasks)], ['No Tasks'])
         : h.empty,
+      newTaskView(model.newTask, boardColumn, h),
     ],
   )
 }
@@ -139,7 +158,7 @@ const noColumnsView = (board: Board, h: HtmlBuilder<Message>): Html =>
   )
 
 const columnsView = (
-  taskDrag: TaskDrag.Model,
+  model: Model,
   board: Board,
   boardColumns: ReadonlyArray<BoardColumn>,
   h: HtmlBuilder<Message>,
@@ -150,7 +169,7 @@ const columnsView = (
       h.ol(
         [h.Class(styles.columns), h.AriaLabel('Columns')],
         Array.map(sortedBoardColumns, boardColumn =>
-          columnView(taskDrag, boardColumns, boardColumn, h),
+          columnView(model, boardColumns, boardColumn, h),
         ),
       ),
   })
@@ -336,7 +355,7 @@ const loadedView = (
         onNone: () => h.empty,
         onSome: failedMove => failedMoveView(failedMove, h),
       }),
-      columnsView(model.taskDrag, board, boardColumns, h),
+      columnsView(model, board, boardColumns, h),
       TaskDrag.ghostView(
         model.taskDrag,
         boardColumns,

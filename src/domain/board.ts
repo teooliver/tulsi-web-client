@@ -226,3 +226,23 @@ export const moveTask = (
       }),
   })
 }
+
+/**
+ * Adds a new Task to the end of a Column, where the API lists it, since a
+ * Column's Tasks come oldest first. A Task already on the Board is left where
+ * it is, so the same Task is never shown twice.
+ */
+export const addTask = (
+  boardColumns: ReadonlyArray<BoardColumn>,
+  columnId: string,
+  task: Task,
+): ReadonlyArray<BoardColumn> =>
+  Option.isSome(findTaskPlacement(boardColumns, task.id))
+    ? boardColumns
+    : Array.map(boardColumns, boardColumn =>
+        boardColumn.column.id === columnId
+          ? modifyFields(boardColumn, {
+              tasks: tasks => Array.append(tasks, task),
+            })
+          : boardColumn,
+      )

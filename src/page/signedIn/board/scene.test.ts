@@ -13,7 +13,9 @@ import {
   label,
   role,
   scene,
+  submit,
   text,
+  type,
 } from 'foldkit/scene'
 import { modifyFields } from 'foldkit/struct'
 import { describe, test } from 'vitest'
@@ -21,6 +23,7 @@ import { describe, test } from 'vitest'
 import { Popover } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
+import { Task } from '../../../api/generated'
 import {
   adaSession,
   done,
@@ -28,9 +31,16 @@ import {
   roadmap,
   toDo,
 } from '../../../testing/fixture'
+import { Submission } from '../../../ui/submission'
 import { FetchBoard, NavigateToBoardTask } from './command'
 import { Message } from './message'
 import { BoardDetail, FailedMove, type Model, init } from './model'
+import * as NewTask from './newTask'
+import {
+  CreateTask,
+  FocusAddTaskButton,
+  FocusTitleInput,
+} from './newTask/command'
 import { update as boardUpdate } from './update'
 import { view } from './view'
 
@@ -232,6 +242,116 @@ describe('board page', () => {
         Message.SucceededFetchBoard({ board: roadmap, boardColumns: [toDo] }),
       ),
       expect(role('heading', { name: 'To do' })).toExist(),
+    )
+  })
+
+  test('adds a Task to the bottom of a Column', () => {
+    const shipIt = Task.make({
+      id: 'ship-it',
+      title: 'Ship it',
+      description: 'Release to everyone',
+      column_id: inProgress.column.id,
+      created_at: '2026-12-07T10:00:00Z',
+      updated_at: '2026-12-07T10:00:00Z',
+    })
+
+    scene(
+      { update, view },
+      given(loadedRoadmap),
+      click(role('button', { name: 'Add Task to In progress' })),
+      Command.resolve(
+        FocusTitleInput,
+        NewTask.Message.CompletedFocusTitleInput(),
+      ),
+      expect(role('form', { name: 'New Task in To do' })).not.toExist(),
+      inside(
+        role('form', { name: 'New Task in In progress' }),
+        type(label('Title'), 'Ship it'),
+        type(label('Description (optional)'), 'Release to everyone'),
+      ),
+      submit(role('form', { name: 'New Task in In progress' })),
+      Command.expectExact(
+        CreateTask({
+          token: adaSession.token,
+          columnId: inProgress.column.id,
+          title: 'Ship it',
+          description: 'Release to everyone',
+        }),
+      ),
+      Command.resolve(
+        CreateTask,
+        NewTask.Message.SucceededCreateTask({
+          columnId: inProgress.column.id,
+          task: shipIt,
+        }),
+      ),
+      Command.resolve(
+        FocusAddTaskButton,
+        NewTask.Message.CompletedFocusAddTaskButton(),
+      ),
+      inside(
+        role('listbox', { name: 'In progress' }),
+        expect(role('option', { name: /Ship it/ })).toExist(),
+      ),
+      expect(label('1 Task')).toExist(),
+      expect(role('form', { name: 'New Task in In progress' })).not.toExist(),
+      expect(role('button', { name: 'Add Task to In progress' })).toExist(),
+    )
+  })
+
+  test('a Task needs a title before it can be added', () => {
+    scene(
+      { update, view },
+      given(loadedRoadmap),
+      click(role('button', { name: 'Add Task to To do' })),
+      Command.resolve(
+        FocusTitleInput,
+        NewTask.Message.CompletedFocusTitleInput(),
+      ),
+      expect(role('button', { name: 'Add Task' })).toBeDisabled(),
+      type(label('Title'), 'Ship it'),
+      expect(role('button', { name: 'Add Task' })).toBeEnabled(),
+    )
+  })
+
+  test('Escape closes the New Task form', () => {
+    scene(
+      { update, view },
+      given(loadedRoadmap),
+      click(role('button', { name: 'Add Task to To do' })),
+      Command.resolve(
+        FocusTitleInput,
+        NewTask.Message.CompletedFocusTitleInput(),
+      ),
+      keydown(label('Title'), 'Escape'),
+      Command.resolve(
+        FocusAddTaskButton,
+        NewTask.Message.CompletedFocusAddTaskButton(),
+      ),
+      expect(role('form', { name: 'New Task in To do' })).not.toExist(),
+      expect(role('button', { name: 'Add Task to To do' })).toExist(),
+    )
+  })
+
+  test('says why a Task could not be added', () => {
+    scene(
+      { update, view },
+      given(
+        modifyFields(loadedRoadmap, {
+          newTask: () =>
+            NewTask.Model.Open({
+              columnId: toDo.column.id,
+              title: 'Ship it',
+              description: '',
+              submission: Submission.Failed({ error: ApiError.NotFound() }),
+            }),
+        }),
+      ),
+      inside(
+        role('form', { name: 'New Task in To do' }),
+        expect(role('alert')).toHaveText('This Column no longer exists.'),
+      ),
+      expect(label('Title')).toHaveValue('Ship it'),
     )
   })
 })

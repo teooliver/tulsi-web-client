@@ -6,6 +6,7 @@ import { Popover } from '@foldkit/ui'
 import { ApiError } from '../../../api/client'
 import { Board } from '../../../api/generated'
 import { BoardColumn } from '../../../domain/board'
+import * as NewTask from './newTask'
 import * as TaskDrag from './taskDrag'
 
 // MODEL
@@ -30,6 +31,7 @@ export const Model = Schema.Struct({
   taskDrag: TaskDrag.Model,
   maybeFailedMove: Schema.Option(FailedMove),
   keyboardControls: Popover.Model,
+  newTask: NewTask.Model,
 })
 export type Model = typeof Model.Type
 
@@ -41,4 +43,5 @@ export const init = (): Model =>
     taskDrag: TaskDrag.init(),
     maybeFailedMove: Option.none(),
     keyboardControls: Popover.init({ id: 'board-keyboard-controls' }),
+    newTask: NewTask.init(),
   })

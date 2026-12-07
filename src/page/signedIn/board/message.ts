@@ -6,6 +6,7 @@ import { Popover } from '@foldkit/ui'
 import { ApiError } from '../../../api/client'
 import { Board, Task } from '../../../api/generated'
 import { BoardColumn } from '../../../domain/board'
+import * as NewTask from './newTask'
 import * as TaskDrag from './taskDrag'
 
 // MESSAGE
@@ -22,6 +23,7 @@ export const Message = defineMessageUnion({
   FailedFetchBoard: { boardId: Schema.String, error: ApiError },
   GotTaskDragMessage: { message: TaskDrag.Message },
   GotKeyboardControlsMessage: { message: Popover.Message },
+  GotNewTaskMessage: { message: NewTask.Message },
   PressedKeyboardControlsShortcut: {},
   SucceededMoveTask: { task: Task },
   FailedMoveTask: {
