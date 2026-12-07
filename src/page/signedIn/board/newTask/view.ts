@@ -219,6 +219,7 @@ const projectPickerView = (
             ),
           }),
           inputPlaceholder: 'Search Projects',
+          openOnFocus: true,
           inputAttributes: childAttributes([h.Class(formStyles.input)]),
           inputWrapperAttributes: childAttributes([
             h.Class(styles.projectInputWrapper),
