@@ -2,6 +2,7 @@ import { Array, Option } from 'effect'
 import { modifyFields } from 'foldkit/struct'
 import { describe, expect, test } from 'vitest'
 
+import { Task } from '../api/generated'
 import {
   buildSidebar,
   done,
@@ -11,6 +12,7 @@ import {
 } from '../testing/fixture'
 import {
   type BoardColumn,
+  addTask,
   changedPositions,
   moveColumn,
   moveColumnTasks,
@@ -181,5 +183,25 @@ describe('moveColumnTasks', () => {
       ['Write the spec', 'Build the sidebar'],
       [],
     ])
+  })
+})
+
+describe('addTask', () => {
+  const shipIt = Task.make({ ...buildSidebar, id: 'ship-it', title: 'Ship it' })
+
+  test('adds the Task to the end of its Column', () => {
+    const added = addTask(boardColumns, toDo.column.id, shipIt)
+
+    expect(titlesIn(added)).toEqual([
+      ['Write the spec', 'Build the sidebar', 'Ship it'],
+      [],
+      [],
+    ])
+  })
+
+  test('leaves a Task that is already on the Board where it is', () => {
+    const added = addTask(boardColumns, inProgress.column.id, writeSpec)
+
+    expect(added).toEqual(boardColumns)
   })
 })
