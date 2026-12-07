@@ -1,8 +1,10 @@
 import { Schema } from 'effect'
 import { defineMessageUnion } from 'foldkit/message'
 
+import { Combobox } from '@foldkit/ui'
+
 import { ApiError } from '../../../../api/client'
-import { Task } from '../../../../api/generated'
+import { Project, Task } from '../../../../api/generated'
 
 // MESSAGE
 
@@ -11,7 +13,11 @@ export const Message = defineMessageUnion({
   CancelledNewTask: {},
   UpdatedTitle: { value: Schema.String },
   UpdatedDescription: { value: Schema.String },
+  GotProjectPickerMessage: { message: Combobox.Message },
+  ClickedRetryFetchProjects: {},
   SubmittedForm: {},
+  SucceededFetchProjects: { projects: Schema.Array(Project) },
+  FailedFetchProjects: { error: ApiError },
   SucceededCreateTask: { columnId: Schema.String, task: Task },
   FailedCreateTask: { columnId: Schema.String, error: ApiError },
   CompletedFocusTitleInput: {},

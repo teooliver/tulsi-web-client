@@ -4,12 +4,13 @@ import { defineTaggedUnion, taggedStruct } from 'foldkit/schema'
 import { Dialog } from '@foldkit/ui'
 
 import { ApiError } from '../../api/client'
-import { Board } from '../../api/generated'
+import { Board, Project } from '../../api/generated'
 import { Session } from '../../domain/session'
 import { SignedInRoute } from '../../route'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
 import * as NewBoard from './newBoard'
+import * as NewProject from './newProject'
 import * as TaskPage from './task'
 
 // MODEL
@@ -22,11 +23,21 @@ export const BoardList = defineTaggedUnion({
 })
 export type BoardList = typeof BoardList.Type
 
+export const ProjectList = defineTaggedUnion({
+  NotAsked: {},
+  Loading: {},
+  Failed: { error: ApiError },
+  Loaded: { projects: Schema.Array(Project) },
+})
+export type ProjectList = typeof ProjectList.Type
+
 export const Model = taggedStruct('SignedIn', {
   route: SignedInRoute,
   session: Session,
   boardList: BoardList,
   newBoard: NewBoard.Model,
+  projectList: ProjectList,
+  newProject: NewProject.Model,
   boardPage: BoardPage.Model,
   boardConfigPage: BoardConfigPage.Model,
   taskPage: TaskPage.Model,
@@ -42,6 +53,8 @@ export const init = (route: SignedInRoute, session: Session): Model =>
     session,
     boardList: BoardList.NotAsked(),
     newBoard: NewBoard.init(),
+    projectList: ProjectList.NotAsked(),
+    newProject: NewProject.init(),
     boardPage: BoardPage.init(),
     boardConfigPage: BoardConfigPage.init(),
     taskPage: TaskPage.init(),

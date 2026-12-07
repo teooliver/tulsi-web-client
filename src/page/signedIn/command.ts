@@ -41,6 +41,23 @@ export const FetchBoards = Command.define('FetchBoards', {
     ),
 })
 
+export const FetchProjects = Command.define('FetchProjects', {
+  args: { token: AccessToken },
+  messages: [Message.SucceededFetchProjects, Message.FailedFetchProjects],
+  execute: ({ token }) =>
+    Effect.gen(function* () {
+      const api = yield* Api
+      const projects = yield* api.authorized(token).listProjects(undefined)
+      return Message.SucceededFetchProjects({ projects })
+    }).pipe(
+      Effect.catch(error =>
+        Effect.map(toApiError(error), apiError =>
+          Message.FailedFetchProjects({ error: apiError }),
+        ),
+      ),
+    ),
+})
+
 export const NavigateToBoard = Command.define('NavigateToBoard', {
   args: { boardId: Schema.String },
   messages: [Message.CompletedNavigateToBoard],

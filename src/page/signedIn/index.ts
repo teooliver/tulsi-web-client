@@ -1,4 +1,4 @@
-export { BoardList, Model, init } from './model'
+export { BoardList, Model, ProjectList, init } from './model'
 export { Message, OutMessage } from './message'
 export { boot, changeRoute, update, verifySession } from './update'
 export { subscriptions } from './subscription'

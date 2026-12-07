@@ -10,11 +10,15 @@ import { init } from './main'
 import { Message } from './message'
 import { SignedIn } from './model'
 import { FetchBoard } from './page/signedIn/board/command'
-import { FetchBoards, FetchCurrentUser } from './page/signedIn/command'
+import {
+  FetchBoards,
+  FetchCurrentUser,
+  FetchProjects,
+} from './page/signedIn/command'
 import { Message as SignedInMessage } from './page/signedIn/message'
 import { FetchTask } from './page/signedIn/task/command'
 import { AppRoute } from './route'
-import { ada, adaSession, roadmap, writeSpec } from './testing/fixture'
+import { ada, adaSession, launch, roadmap, writeSpec } from './testing/fixture'
 import { update } from './update'
 
 const url = (pathname: string) => ({
@@ -54,6 +58,20 @@ describe('init', () => {
     expect(init_.commands?.map(command => command.name)).toEqual([
       FetchCurrentUser.name,
       FetchBoards.name,
+    ])
+  })
+
+  test('a restored Session on Projects verifies it and fetches the Projects', () => {
+    const init_ = init(
+      { maybeSession: Option.some(adaSession) },
+      url('/projects'),
+    )
+    expect(init_.model._tag === 'SignedIn' && init_.model.route).toEqual(
+      AppRoute.Projects(),
+    )
+    expect(init_.commands?.map(command => command.name)).toEqual([
+      FetchCurrentUser.name,
+      FetchProjects.name,
     ])
   })
 
@@ -130,6 +148,27 @@ describe('update', () => {
       model(model => {
         expect(model._tag === 'SignedIn' && model.boardList).toEqual(
           SignedIn.BoardList.Loaded({ boards: [] }),
+        )
+      }),
+    )
+  })
+
+  test('moving to Projects fetches the Projects', () => {
+    story(
+      update,
+      given(SignedIn.init(AppRoute.Home(), adaSession)),
+      message(Message.ChangedUrl({ url: url('/projects') })),
+      Command.expectExact(FetchProjects),
+      model(model => {
+        expect(model.route).toEqual(AppRoute.Projects())
+      }),
+      Command.resolve(
+        FetchProjects,
+        SignedInMessage.SucceededFetchProjects({ projects: [launch] }),
+      ),
+      model(model => {
+        expect(model._tag === 'SignedIn' && model.projectList).toEqual(
+          SignedIn.ProjectList.Loaded({ projects: [launch] }),
         )
       }),
     )

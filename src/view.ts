@@ -13,6 +13,7 @@ const title = (model: Model): string =>
       BoardConfig: () => 'Board config | Tulsi',
       BoardTask: () => 'Task | Tulsi',
       Task: () => 'Task | Tulsi',
+      Projects: () => 'Projects | Tulsi',
       SignIn: () => 'Sign in | Tulsi',
       Register: () => 'Register | Tulsi',
       NotFound: () => 'Page not found | Tulsi',

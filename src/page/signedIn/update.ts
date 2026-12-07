@@ -5,15 +5,21 @@ import { modifyFields } from 'foldkit/struct'
 import { Dialog } from '@foldkit/ui'
 
 import { type Api, type ApiError } from '../../api/client'
-import { type Board } from '../../api/generated'
+import { type Board, type Project } from '../../api/generated'
 import { type AccessToken, type Session } from '../../domain/session'
 import { type SignedInRoute } from '../../route'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
-import { FetchBoards, FetchCurrentUser, NavigateToBoard } from './command'
+import {
+  FetchBoards,
+  FetchCurrentUser,
+  FetchProjects,
+  NavigateToBoard,
+} from './command'
 import { Message, OutMessage } from './message'
-import { BoardList, Model, init } from './model'
+import { BoardList, Model, ProjectList, init } from './model'
 import * as NewBoard from './newBoard'
+import * as NewProject from './newProject'
 import * as TaskPage from './task'
 
 type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
@@ -64,6 +70,49 @@ const foldNewBoard = (token: AccessToken) =>
     ),
     toParentOutMessage: NewBoard.OutMessage.match<OutMessage | undefined>({
       CreatedBoard: () => undefined,
+      ExpiredSession: () => OutMessage.ExpiredSession(),
+    }),
+  })
+
+const fetchProjects = (model: Model): RouteReturn => ({
+  model: modifyFields(model, { projectList: () => ProjectList.Loading() }),
+  commands: [FetchProjects({ token: model.session.token })],
+})
+
+/**
+ * A created Project joins the shown Projects. Projects that are not shown yet
+ * are fetched, so the list includes it.
+ */
+const addCreatedProject =
+  (project: Project): Update.Step<Model, Message, Api> =>
+  model =>
+    Match.value(model.projectList).pipe(
+      Match.withReturnType<RouteReturn>(),
+      Match.tag('Loaded', ({ projects }) => ({
+        model: modifyFields(model, {
+          projectList: () =>
+            ProjectList.Loaded({ projects: Array.append(projects, project) }),
+        }),
+      })),
+      Match.orElse(() => fetchProjects(model)),
+    )
+
+const foldNewProject = (token: AccessToken) =>
+  Update.foldChild({
+    update: (newProject: NewProject.Model, message: NewProject.Message) =>
+      NewProject.update(newProject, message, token),
+    read: (model: Model) => Option.some(model.newProject),
+    write: (model, nextNewProject) =>
+      modifyFields(model, { newProject: () => nextNewProject }),
+    toParentMessage: message => Message.GotNewProjectMessage({ message }),
+    foldOutMessage: NewProject.OutMessage.match<
+      Update.Step<Model, Message, Api>
+    >({
+      CreatedProject: ({ project }) => addCreatedProject(project),
+      ExpiredSession: () => stepModel => ({ model: stepModel }),
+    }),
+    toParentOutMessage: NewProject.OutMessage.match<OutMessage | undefined>({
+      CreatedProject: () => undefined,
       ExpiredSession: () => OutMessage.ExpiredSession(),
     }),
   })
@@ -129,6 +178,7 @@ const loadRoute =
     Match.value(route).pipe(
       Match.withReturnType<RouteReturn>(),
       Match.tag('Boards', () => fetchBoards(model)),
+      Match.tag('Projects', () => fetchProjects(model)),
       Match.tag('Board', ({ boardId }) =>
         loadBoard(boardId, maybeFromRoute)(model),
       ),
@@ -303,6 +353,8 @@ export const update = (model: Model, message: Message) =>
 
     ClickedRetryFetchBoards: () => fetchBoards(model),
 
+    ClickedRetryFetchProjects: () => fetchProjects(model),
+
     SucceededFetchCurrentUser: ({ user }) => ({
       model: modifyFields(model, {
         session: session => modifyFields(session, { user: () => user }),
@@ -325,8 +377,24 @@ export const update = (model: Model, message: Message) =>
         }),
       })),
 
+    SucceededFetchProjects: ({ projects }) => ({
+      model: modifyFields(model, {
+        projectList: () => ProjectList.Loaded({ projects }),
+      }),
+    }),
+
+    FailedFetchProjects: ({ error }) =>
+      handleApiError(model, error, () => ({
+        model: modifyFields(model, {
+          projectList: () => ProjectList.Failed({ error }),
+        }),
+      })),
+
     GotNewBoardMessage: ({ message }) =>
       foldNewBoard(model.session.token)(model, message),
+
+    GotNewProjectMessage: ({ message }) =>
+      foldNewProject(model.session.token)(model, message),
 
     GotBoardPageMessage: ({ message }) =>
       foldBoardPage(model.session.token)(model, message),

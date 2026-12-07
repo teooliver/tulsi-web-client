@@ -20,7 +20,7 @@ import {
 import { modifyFields } from 'foldkit/struct'
 import { describe, test } from 'vitest'
 
-import { Popover } from '@foldkit/ui'
+import { Combobox, Popover } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
 import { Task } from '../../../api/generated'
@@ -28,8 +28,10 @@ import {
   adaSession,
   done,
   inProgress,
+  launch,
   roadmap,
   toDo,
+  writeSpec,
 } from '../../../testing/fixture'
 import { Submission } from '../../../ui/submission'
 import { FetchBoard, NavigateToBoardTask } from './command'
@@ -38,9 +40,11 @@ import { BoardDetail, FailedMove, type Model, init } from './model'
 import * as NewTask from './newTask'
 import {
   CreateTask,
+  FetchProjects,
   FocusAddTaskButton,
   FocusTitleInput,
 } from './newTask/command'
+import { ProjectChoices, initProjectPicker } from './newTask/model'
 import { update as boardUpdate } from './update'
 import { view } from './view'
 
@@ -52,6 +56,29 @@ const withBoardDetail = (boardDetail: BoardDetail): Model =>
 
 const loadedRoadmap = withBoardDetail(
   BoardDetail.Loaded({ board: roadmap, boardColumns: [toDo, inProgress] }),
+)
+
+const fetchedProjects = (projects: ReadonlyArray<typeof launch>) =>
+  Command.resolve(
+    FetchProjects,
+    NewTask.Message.SucceededFetchProjects({ projects }),
+  )
+
+const mountedProjectPicker = Mount.resolve(
+  Combobox.AttachComboboxPreventBlur,
+  Combobox.Message.CompletedAttachComboboxPreventBlur(),
+)
+
+const openedProjectPicker = Mount.resolveAll(
+  [
+    Combobox.PortalComboboxBackdrop,
+    Combobox.Message.CompletedPortalComboboxBackdrop(),
+  ],
+  [Combobox.AnchorCombobox, Combobox.Message.CompletedAnchorCombobox()],
+)
+
+const unmountedProjectPicker = Mount.expectEnded(
+  Combobox.AttachComboboxPreventBlur,
 )
 
 describe('board page', () => {
@@ -263,12 +290,26 @@ describe('board page', () => {
         FocusTitleInput,
         NewTask.Message.CompletedFocusTitleInput(),
       ),
+      fetchedProjects([launch]),
+      mountedProjectPicker,
       expect(role('form', { name: 'New Task in To do' })).not.toExist(),
       inside(
         role('form', { name: 'New Task in In progress' }),
         type(label('Title'), 'Ship it'),
         type(label('Description (optional)'), 'Release to everyone'),
+        type(label('Project (optional)'), 'lau'),
       ),
+      openedProjectPicker,
+      click(role('option', { name: 'Launch' })),
+      Command.resolve(
+        Combobox.FocusInput,
+        Combobox.Message.CompletedFocusInput(),
+      ),
+      Mount.expectEnded(
+        Combobox.PortalComboboxBackdrop,
+        Combobox.AnchorCombobox,
+      ),
+      expect(label('Project (optional)')).toHaveValue('Launch'),
       submit(role('form', { name: 'New Task in In progress' })),
       Command.expectExact(
         CreateTask({
@@ -276,6 +317,7 @@ describe('board page', () => {
           columnId: inProgress.column.id,
           title: 'Ship it',
           description: 'Release to everyone',
+          projectId: launch.id,
         }),
       ),
       Command.resolve(
@@ -293,6 +335,7 @@ describe('board page', () => {
         role('listbox', { name: 'In progress' }),
         expect(role('option', { name: /Ship it/ })).toExist(),
       ),
+      unmountedProjectPicker,
       expect(label('1 Task')).toExist(),
       expect(role('form', { name: 'New Task in In progress' })).not.toExist(),
       expect(role('button', { name: 'Add Task to In progress' })).toExist(),
@@ -308,12 +351,17 @@ describe('board page', () => {
         FocusTitleInput,
         NewTask.Message.CompletedFocusTitleInput(),
       ),
+      fetchedProjects([launch]),
+      mountedProjectPicker,
       expect(role('button', { name: 'Add Task' })).toBeDisabled(),
       type(label('Title'), 'Ship it'),
       expect(role('button', { name: 'Add Task' })).toBeEnabled(),
     )
   })
 
+  // NOTE: no Projects, so the Project picker never renders here. With foldkit
+  // 0.170.0, a second scene in one file whose Combobox mounts and unmounts
+  // reports one more ended `AttachComboboxPreventBlur` than it rendered.
   test('Escape closes the New Task form', () => {
     scene(
       { update, view },
@@ -323,6 +371,7 @@ describe('board page', () => {
         FocusTitleInput,
         NewTask.Message.CompletedFocusTitleInput(),
       ),
+      fetchedProjects([]),
       keydown(label('Title'), 'Escape'),
       Command.resolve(
         FocusAddTaskButton,
@@ -343,15 +392,85 @@ describe('board page', () => {
               columnId: toDo.column.id,
               title: 'Ship it',
               description: '',
+              projectChoices: ProjectChoices.Loaded({ projects: [launch] }),
+              projectPicker: initProjectPicker(),
+              maybeProjectId: Option.none(),
               submission: Submission.Failed({ error: ApiError.NotFound() }),
             }),
         }),
       ),
+      mountedProjectPicker,
       inside(
         role('form', { name: 'New Task in To do' }),
         expect(role('alert')).toHaveText('This Column no longer exists.'),
       ),
       expect(label('Title')).toHaveValue('Ship it'),
+    )
+  })
+
+  test('a Task can be added without a Project', () => {
+    scene(
+      { update, view },
+      given(loadedRoadmap),
+      click(role('button', { name: 'Add Task to To do' })),
+      Command.resolve(
+        FocusTitleInput,
+        NewTask.Message.CompletedFocusTitleInput(),
+      ),
+      fetchedProjects([]),
+      inside(
+        role('form', { name: 'New Task in To do' }),
+        expect(text('There are no Projects yet.')).toExist(),
+        type(label('Title'), 'Ship it'),
+      ),
+      submit(role('form', { name: 'New Task in To do' })),
+      Command.expectExact(
+        CreateTask({
+          token: adaSession.token,
+          columnId: toDo.column.id,
+          title: 'Ship it',
+          description: null,
+          projectId: null,
+        }),
+      ),
+      Command.resolve(
+        CreateTask,
+        NewTask.Message.SucceededCreateTask({
+          columnId: toDo.column.id,
+          task: writeSpec,
+        }),
+      ),
+      Command.resolve(
+        FocusAddTaskButton,
+        NewTask.Message.CompletedFocusAddTaskButton(),
+      ),
+    )
+  })
+
+  test('Projects that could not be loaded can be loaded again', () => {
+    scene(
+      { update, view },
+      given(loadedRoadmap),
+      click(role('button', { name: 'Add Task to To do' })),
+      Command.resolve(
+        FocusTitleInput,
+        NewTask.Message.CompletedFocusTitleInput(),
+      ),
+      expect(text('Loading Projects…')).toExist(),
+      Command.resolve(
+        FetchProjects,
+        NewTask.Message.FailedFetchProjects({ error: ApiError.ServerError() }),
+      ),
+      inside(
+        role('form', { name: 'New Task in To do' }),
+        expect(role('alert')).toContainText(
+          'The Projects could not be loaded.',
+        ),
+        click(role('button', { name: 'Try again' })),
+      ),
+      fetchedProjects([launch]),
+      mountedProjectPicker,
+      expect(label('Project (optional)')).toExist(),
     )
   })
 })
