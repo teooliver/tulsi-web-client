@@ -1,4 +1,4 @@
-import { Array, Match, Option } from 'effect'
+import { Array, Option } from 'effect'
 import { Submodel } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
@@ -18,7 +18,7 @@ import {
   submitButtonView,
   textFieldView,
 } from '../../../ui/form'
-import { failedView, statusView } from '../../../ui/notice'
+import { loadFailedView, statusView } from '../../../ui/notice'
 import {
   type ErrorTextOverrides,
   Submission,
@@ -548,18 +548,14 @@ const loadedView = (
   )
 
 const boardFailedView = (error: ApiError, h: HtmlBuilder<Message>): Html =>
-  Match.value(error).pipe(
-    Match.withReturnType<Html>(),
-    Match.tag('NotFound', () => statusView('This Board does not exist.', h)),
-    Match.orElse(() =>
-      failedView(
-        {
-          text: 'The Board config could not be loaded.',
-          onRetry: Message.ClickedRetryFetchBoard(),
-        },
-        h,
-      ),
-    ),
+  loadFailedView(
+    error,
+    {
+      notFoundText: 'This Board does not exist.',
+      failedText: 'The Board config could not be loaded.',
+      onRetry: Message.ClickedRetryFetchBoard(),
+    },
+    h,
   )
 
 export const view = Submodel.defineView<Model, Message>((model, h) =>

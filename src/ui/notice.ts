@@ -2,6 +2,7 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { Button } from '@foldkit/ui'
 
+import { type ApiError } from '../api/client'
 import styles from './notice.module.css'
 
 /** A quiet line of text for loading and empty states. */
@@ -37,3 +38,22 @@ export const failedView = <Message>(
       ),
     ],
   )
+
+type LoadFailedConfig<Message> = Readonly<{
+  notFoundText: string
+  failedText: string
+  onRetry: Message
+}>
+
+/**
+ * Why something could not be loaded: a quiet line when it does not exist,
+ * otherwise an alert with a button to try again.
+ */
+export const loadFailedView = <Message>(
+  error: ApiError,
+  config: LoadFailedConfig<Message>,
+  h: HtmlBuilder<Message>,
+): Html =>
+  error._tag === 'NotFound'
+    ? statusView(config.notFoundText, h)
+    : failedView({ text: config.failedText, onRetry: config.onRetry }, h)

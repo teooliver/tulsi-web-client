@@ -18,7 +18,7 @@ import {
   type HistoryNames,
   describeHistoryEvent,
 } from '../../../domain/taskHistory'
-import { failedView, statusView } from '../../../ui/notice'
+import { failedView, loadFailedView, statusView } from '../../../ui/notice'
 import { Message } from './message'
 import {
   ActionsMenu,
@@ -347,18 +347,14 @@ const loadedView = (
 }
 
 const taskFailedView = (error: ApiError, h: HtmlBuilder<Message>): Html =>
-  Match.value(error).pipe(
-    Match.withReturnType<Html>(),
-    Match.tag('NotFound', () => statusView('This Task does not exist.', h)),
-    Match.orElse(() =>
-      failedView(
-        {
-          text: 'The Task could not be loaded.',
-          onRetry: Message.ClickedRetryFetchTask(),
-        },
-        h,
-      ),
-    ),
+  loadFailedView(
+    error,
+    {
+      notFoundText: 'This Task does not exist.',
+      failedText: 'The Task could not be loaded.',
+      onRetry: Message.ClickedRetryFetchTask(),
+    },
+    h,
   )
 
 /** A heading for the states without a Task, so a dialog always has a name. */
