@@ -1,3 +1,4 @@
+import { Equal, Option, flow } from 'effect'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { Button, Input, Textarea } from '@foldkit/ui'
@@ -6,6 +7,22 @@ import styles from './form.module.css'
 
 export { styles as formStyles }
 
+/** Sends `onEscape` when Escape is pressed in the field, if it is given. */
+const escapeAttributes = <Message>(
+  onEscape: Message | undefined,
+  h: HtmlBuilder<Message>,
+) =>
+  onEscape === undefined
+    ? []
+    : [
+        h.OnKeyDownPreventDefault(
+          flow(
+            Option.liftPredicate(Equal.equals('Escape')),
+            Option.map(() => onEscape),
+          ),
+        ),
+      ]
+
 type TextFieldConfig<Message> = Readonly<{
   id: string
   label: string
@@ -13,6 +30,7 @@ type TextFieldConfig<Message> = Readonly<{
   autocomplete: string
   value: string
   onInput: (value: string) => Message
+  onEscape?: Message
 }>
 
 export const textFieldView = <Message>(
@@ -38,6 +56,7 @@ export const textFieldView = <Message>(
               ...attributes.input,
               h.Autocomplete(config.autocomplete),
               h.Class(styles.input),
+              ...escapeAttributes(config.onEscape, h),
             ]),
           ],
         ),
@@ -51,6 +70,7 @@ type TextareaFieldConfig<Message> = Readonly<{
   value: string
   rows: number
   onInput: (value: string) => Message
+  onEscape?: Message
 }>
 
 export const textareaFieldView = <Message>(
@@ -75,6 +95,7 @@ export const textareaFieldView = <Message>(
             h.textarea([
               ...attributes.textarea,
               h.Class(`${styles.input} ${styles.textarea}`),
+              ...escapeAttributes(config.onEscape, h),
             ]),
           ],
         ),

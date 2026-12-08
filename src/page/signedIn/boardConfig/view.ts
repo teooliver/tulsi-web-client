@@ -1,8 +1,8 @@
-import { Array, Equal, Match, Option, flow } from 'effect'
+import { Array, Match, Option } from 'effect'
 import { Submodel } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
-import { Button, Input, Select } from '@foldkit/ui'
+import { Button, Select } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
 import { type Board } from '../../../api/generated'
@@ -12,7 +12,12 @@ import {
   byPosition,
 } from '../../../domain/board'
 import { boardRouter } from '../../../route'
-import { formErrorView, formStyles, submitButtonView } from '../../../ui/form'
+import {
+  formErrorView,
+  formStyles,
+  submitButtonView,
+  textFieldView,
+} from '../../../ui/form'
 import { failedView, statusView } from '../../../ui/notice'
 import {
   type ErrorTextOverrides,
@@ -58,12 +63,6 @@ const destinationOfValue = (value: string): TaskDestination =>
   value === OFF_BOARD_VALUE
     ? TaskDestination.OffBoard()
     : TaskDestination.Column({ columnId: value })
-
-const escapeTo = (message: Message) =>
-  flow(
-    Option.liftPredicate(Equal.equals('Escape')),
-    Option.map(() => message),
-  )
 
 // ROW ACTIONS
 
@@ -185,30 +184,15 @@ const renameFormView = (
         Idle: () => h.empty,
         Submitting: () => h.empty,
       }),
-      Input.view(
+      textFieldView(
         {
           id: RENAME_INPUT_ID,
-          name: RENAME_INPUT_ID,
+          label: 'New name',
+          type: 'text',
+          autocomplete: 'off',
           value: renaming.name,
           onInput: value => Message.UpdatedColumnName({ value }),
-          toView: attributes =>
-            h.div(
-              [h.Class(formStyles.field)],
-              [
-                h.label(
-                  [...attributes.label, h.Class(formStyles.label)],
-                  ['New name'],
-                ),
-                h.input([
-                  ...attributes.input,
-                  h.Autocomplete('off'),
-                  h.Class(formStyles.input),
-                  h.OnKeyDownPreventDefault(
-                    escapeTo(Message.CancelledRenameColumn()),
-                  ),
-                ]),
-              ],
-            ),
+          onEscape: Message.CancelledRenameColumn(),
         },
         h,
       ),

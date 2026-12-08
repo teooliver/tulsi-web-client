@@ -1,10 +1,13 @@
-import { Equal, Option, flow } from 'effect'
 import { Submodel } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
-import { Button, Input } from '@foldkit/ui'
+import { Button } from '@foldkit/ui'
 
-import { formStyles, submitButtonView } from '../../../../ui/form'
+import {
+  formStyles,
+  submitButtonView,
+  textFieldView,
+} from '../../../../ui/form'
 import {
   type ErrorTextOverrides,
   isSubmitting,
@@ -36,33 +39,15 @@ const addColumnButtonView = (h: HtmlBuilder<Message>): Html =>
   )
 
 const nameFieldView = (open: OpenModel, h: HtmlBuilder<Message>): Html =>
-  Input.view(
+  textFieldView(
     {
       id: NAME_INPUT_ID,
-      name: NAME_INPUT_ID,
+      label: 'Column name',
+      type: 'text',
+      autocomplete: 'off',
       value: open.name,
       onInput: value => Message.UpdatedName({ value }),
-      toView: attributes =>
-        h.div(
-          [h.Class(formStyles.field)],
-          [
-            h.label(
-              [...attributes.label, h.Class(formStyles.label)],
-              ['Column name'],
-            ),
-            h.input([
-              ...attributes.input,
-              h.Autocomplete('off'),
-              h.Class(formStyles.input),
-              h.OnKeyDownPreventDefault(
-                flow(
-                  Option.liftPredicate(Equal.equals('Escape')),
-                  Option.map(() => Message.CancelledNewColumn()),
-                ),
-              ),
-            ]),
-          ],
-        ),
+      onEscape: Message.CancelledNewColumn(),
     },
     h,
   )

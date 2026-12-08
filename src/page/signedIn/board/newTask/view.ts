@@ -1,11 +1,16 @@
-import { Array, Equal, Option, String, flow, pipe } from 'effect'
+import { Array, Option, String, pipe } from 'effect'
 import { Submodel } from 'foldkit'
 import { Html, HtmlBuilder, childAttributes } from 'foldkit/html'
 
-import { Button, Combobox, Input, Textarea } from '@foldkit/ui'
+import { Button, Combobox } from '@foldkit/ui'
 
 import { type Project } from '../../../../api/generated'
-import { formStyles, submitButtonView } from '../../../../ui/form'
+import {
+  formStyles,
+  submitButtonView,
+  textFieldView,
+  textareaFieldView,
+} from '../../../../ui/form'
 import {
   type ErrorTextOverrides,
   isSubmitting,
@@ -35,11 +40,6 @@ const errorTexts: ErrorTextOverrides = {
   NotFound: () => 'This Column no longer exists.',
 }
 
-const cancelOnEscape = flow(
-  Option.liftPredicate(Equal.equals('Escape')),
-  Option.map(() => Message.CancelledNewTask()),
-)
-
 const addTaskButtonView = (inputs: ViewInputs, h: HtmlBuilder<Message>): Html =>
   Button.view(
     {
@@ -59,55 +59,28 @@ const addTaskButtonView = (inputs: ViewInputs, h: HtmlBuilder<Message>): Html =>
   )
 
 const titleFieldView = (open: OpenModel, h: HtmlBuilder<Message>): Html =>
-  Input.view(
+  textFieldView(
     {
       id: TITLE_INPUT_ID,
-      name: TITLE_INPUT_ID,
+      label: 'Title',
+      type: 'text',
+      autocomplete: 'off',
       value: open.title,
       onInput: value => Message.UpdatedTitle({ value }),
-      toView: attributes =>
-        h.div(
-          [h.Class(formStyles.field)],
-          [
-            h.label(
-              [...attributes.label, h.Class(formStyles.label)],
-              ['Title'],
-            ),
-            h.input([
-              ...attributes.input,
-              h.Autocomplete('off'),
-              h.Class(formStyles.input),
-              h.OnKeyDownPreventDefault(cancelOnEscape),
-            ]),
-          ],
-        ),
+      onEscape: Message.CancelledNewTask(),
     },
     h,
   )
 
 const descriptionFieldView = (open: OpenModel, h: HtmlBuilder<Message>): Html =>
-  Textarea.view(
+  textareaFieldView(
     {
       id: DESCRIPTION_INPUT_ID,
-      name: DESCRIPTION_INPUT_ID,
+      label: 'Description (optional)',
       value: open.description,
       rows: 3,
       onInput: value => Message.UpdatedDescription({ value }),
-      toView: attributes =>
-        h.div(
-          [h.Class(formStyles.field)],
-          [
-            h.label(
-              [...attributes.label, h.Class(formStyles.label)],
-              ['Description (optional)'],
-            ),
-            h.textarea([
-              ...attributes.textarea,
-              h.Class(`${formStyles.input} ${formStyles.textarea}`),
-              h.OnKeyDownPreventDefault(cancelOnEscape),
-            ]),
-          ],
-        ),
+      onEscape: Message.CancelledNewTask(),
     },
     h,
   )
