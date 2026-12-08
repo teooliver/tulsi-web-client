@@ -57,10 +57,15 @@ See `docs/adr/0001-api-client-generation.md` for why it works this way.
   - `toApiError`, which maps every failure into the `ApiError` union
     (`Unauthorized | NotFound | Conflict | BadRequest | ServerError |
 NetworkError | InvalidResponse`).
-- API calls are Commands: yield `Api`, call the generated function, and
-  `Effect.catch` through `toApiError` into a `Failed*({ error: ApiError })`
-  Message. An update whose Commands use `Api` declares it as the Resources
-  type argument (`Update.Return<Model, Message, Api>`).
+  - `rejectedTokens`, the stream of access tokens the API rejected with a 401
+    (see Session below).
+- API calls are Commands: yield `authorizedApi(token)` (or `Api` and its
+  `anonymous` client for sign in and register), call the generated functions,
+  and end with `.pipe(catchApiError(error => Message.FailedX({ error })))`.
+  Inside an Effect that combines several calls, `Effect.catch(failWithApiError)`
+  keeps each failure as an `ApiError`. An update whose Commands use `Api`
+  declares it as the Resources type argument (`Update.Return<Model, Message,
+Api>`).
 - Page Models use the generated Schemas (e.g. `User`, `Task`) directly. Write
   our own domain Schema only where the API shape or names diverge from the
   glossary.
@@ -74,9 +79,13 @@ NetworkError | InvalidResponse`).
   logs never show it. Passwords typed into forms are `Redacted` too.
 - The Session is read from localStorage at startup (Flags in `src/main.ts`) and
   written or cleared only by the `SaveSession` / `ClearSession` Commands.
-- A restored Session is checked with `/auth/me`. A 401 from any authorized
-  request should reach the root as an OutMessage that signs the User out (see
-  `ExpiredSession` in `src/page/signedIn`). A 401 from sign in is a form error.
+- A 401 from any authorized request signs the User out, and Submodels do not
+  handle it themselves: to them `Unauthorized` is an ordinary failure. The
+  client reports the rejected token on `rejectedTokens`, a root Subscription
+  turns it into `ExpiredSession { token }`, and the root update signs out only
+  if it is the current Session's token. A restored Session is checked with
+  `/auth/me`, which goes through the same path. A 401 from sign in is a form
+  error. See `docs/adr/0004-session-expiry-through-the-api-client.md`.
 
 ## Styling
 
