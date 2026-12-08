@@ -3,6 +3,7 @@ import { defineMessageUnion } from 'foldkit/message'
 import { UrlRequest } from 'foldkit/navigation'
 import { Url } from 'foldkit/url'
 
+import { AccessToken } from './domain/session'
 import { SignedIn, SignedOut } from './page'
 
 export const Message = defineMessageUnion({
@@ -17,5 +18,6 @@ export const Message = defineMessageUnion({
   CompletedLogError: {},
   GotSignedOutMessage: { message: SignedOut.Message },
   GotSignedInMessage: { message: SignedIn.Message },
+  ExpiredSession: { token: AccessToken },
 })
 export type Message = typeof Message.Type

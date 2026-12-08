@@ -1,12 +1,5 @@
 import { Array, Option } from 'effect'
-import {
-  Command,
-  expectOutMessage,
-  given,
-  message,
-  model,
-  story,
-} from 'foldkit/story'
+import { Command, given, message, model, story } from 'foldkit/story'
 import { modifyFields } from 'foldkit/struct'
 import { describe, expect, test } from 'vitest'
 
@@ -21,7 +14,7 @@ import {
   writeSpec,
 } from '../../../testing/fixture'
 import { FetchBoard, MoveTask } from './command'
-import { Message, OutMessage } from './message'
+import { Message } from './message'
 import { BoardDetail, FailedMove, type Model, init } from './model'
 import * as TaskDrag from './taskDrag'
 import { update as boardUpdate, load } from './update'
@@ -149,20 +142,6 @@ describe('loading a Board', () => {
       }),
     )
   })
-
-  test('a rejected Session expires the Session', () => {
-    story(
-      update,
-      given(loadingRoadmap),
-      message(
-        Message.FailedFetchBoard({
-          boardId: roadmap.id,
-          error: ApiError.Unauthorized(),
-        }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
-    )
-  })
 })
 
 describe('moving a Task', () => {
@@ -248,24 +227,6 @@ describe('moving a Task', () => {
       model(model => {
         expect(model.maybeFailedMove).toEqual(Option.none())
       }),
-    )
-  })
-
-  test('a Move rejected for an expired Session expires the Session', () => {
-    story(
-      update,
-      given(loadedRoadmap),
-      ...dragWriteSpecTo(inProgress.column.id, 0),
-      Command.resolve(
-        MoveTask,
-        Message.FailedMoveTask({
-          taskId: writeSpec.id,
-          fromColumnId: toDo.column.id,
-          fromIndex: 0,
-          error: ApiError.Unauthorized(),
-        }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
     )
   })
 })

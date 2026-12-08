@@ -40,10 +40,3 @@ export const Message = defineMessageUnion({
   FailedDeleteColumn: { columnId: Schema.String, error: ApiError },
 })
 export type Message = typeof Message.Type
-
-// OUT MESSAGE
-
-export const OutMessage = defineMessageUnion({
-  ExpiredSession: {},
-})
-export type OutMessage = typeof OutMessage.Type

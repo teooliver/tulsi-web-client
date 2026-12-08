@@ -21,6 +21,5 @@ export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
   CreatedColumn: { column: Column },
-  ExpiredSession: {},
 })
 export type OutMessage = typeof OutMessage.Type

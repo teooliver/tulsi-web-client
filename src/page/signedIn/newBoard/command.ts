@@ -1,7 +1,7 @@
 import { Effect, Schema, String } from 'effect'
 import { Command } from 'foldkit'
 
-import { Api, toApiError } from '../../../api/client'
+import { authorizedApi, catchApiError } from '../../../api/client'
 import { AccessToken } from '../../../domain/session'
 import { Message } from './message'
 
@@ -11,19 +11,13 @@ export const CreateBoard = Command.define('CreateBoard', {
   messages: [Message.SucceededCreateBoard, Message.FailedCreateBoard],
   execute: ({ token, name, description }) =>
     Effect.gen(function* () {
-      const api = yield* Api
-      const board = yield* api.authorized(token).createBoard({
+      const api = yield* authorizedApi(token)
+      const board = yield* api.createBoard({
         payload: {
           name,
           description: String.isEmpty(description) ? null : description,
         },
       })
       return Message.SucceededCreateBoard({ board })
-    }).pipe(
-      Effect.catch(error =>
-        Effect.map(toApiError(error), apiError =>
-          Message.FailedCreateBoard({ error: apiError }),
-        ),
-      ),
-    ),
+    }).pipe(catchApiError(error => Message.FailedCreateBoard({ error }))),
 })

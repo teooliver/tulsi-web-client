@@ -1,14 +1,17 @@
 import { Array, Effect, Option, Schema } from 'effect'
 import { Command } from 'foldkit'
 
-import { Api, type ApiClient, ApiError, toApiError } from '../../../api/client'
+import {
+  type ApiClient,
+  ApiError,
+  authorizedApi,
+  catchApiError,
+  failWithApiError,
+} from '../../../api/client'
 import { AccessToken } from '../../../domain/session'
 import { HistoryNames } from '../../../domain/taskHistory'
 import { Message } from './message'
 import { TaskDetails } from './model'
-
-const failWithApiError = (error: unknown): Effect.Effect<never, ApiError> =>
-  Effect.flatMap(toApiError(error), Effect.fail)
 
 /** Looks up something a Task refers to. A missing one is absent, not a failure. */
 const lookUp = <A, E>(
@@ -30,24 +33,19 @@ export const FetchTask = Command.define('FetchTask', {
   messages: [Message.SucceededFetchTask, Message.FailedFetchTask],
   execute: ({ token, taskId }) =>
     Effect.gen(function* () {
-      const api = yield* Api
-      const authorizedApi = api.authorized(token)
-      const task = yield* authorizedApi
+      const api = yield* authorizedApi(token)
+      const task = yield* api
         .getTask(taskId, undefined)
         .pipe(Effect.catch(failWithApiError))
       const [labels, maybeAuthor, maybeAssignee, maybeProject] =
         yield* Effect.all(
           [
-            authorizedApi
+            api
               .listTaskLabels(task.id, undefined)
               .pipe(Effect.catch(failWithApiError)),
-            lookUp(task.author, id => authorizedApi.getUser(id, undefined)),
-            lookUp(task.assigned_to, id =>
-              authorizedApi.getUser(id, undefined),
-            ),
-            lookUp(task.project_id, id =>
-              authorizedApi.getProject(id, undefined),
-            ),
+            lookUp(task.author, id => api.getUser(id, undefined)),
+            lookUp(task.assigned_to, id => api.getUser(id, undefined)),
+            lookUp(task.project_id, id => api.getProject(id, undefined)),
           ],
           { concurrency: 'unbounded' },
         )
@@ -60,11 +58,7 @@ export const FetchTask = Command.define('FetchTask', {
           maybeProject,
         }),
       })
-    }).pipe(
-      Effect.catch(error =>
-        Effect.succeed(Message.FailedFetchTask({ taskId, error })),
-      ),
-    ),
+    }).pipe(catchApiError(error => Message.FailedFetchTask({ taskId, error }))),
 })
 
 // HISTORY
@@ -81,16 +75,16 @@ type AuthorizedApi = ReturnType<ApiClient['authorized']>
  * Every User, Project and Column, so History Events can name what their ids
  * refer to. The API only lists Columns per Board, so this lists every Board's.
  */
-const fetchHistoryNames = (authorizedApi: AuthorizedApi) =>
+const fetchHistoryNames = (api: AuthorizedApi) =>
   Effect.all(
     {
-      users: authorizedApi.listUsers(undefined),
-      projects: authorizedApi.listProjects(undefined),
-      columns: authorizedApi.listBoards(undefined).pipe(
+      users: api.listUsers(undefined),
+      projects: api.listProjects(undefined),
+      columns: api.listBoards(undefined).pipe(
         Effect.flatMap(boards =>
           Effect.forEach(
             boards,
-            board => authorizedApi.listBoardColumns(board.id, undefined),
+            board => api.listBoardColumns(board.id, undefined),
             { concurrency: BOARD_COLUMNS_CONCURRENCY },
           ),
         ),
@@ -100,12 +94,8 @@ const fetchHistoryNames = (authorizedApi: AuthorizedApi) =>
     { concurrency: 'unbounded' },
   ).pipe(Effect.map(historyNames => HistoryNames.make(historyNames)))
 
-const fetchHistoryPage = (
-  authorizedApi: AuthorizedApi,
-  taskId: string,
-  offset: number,
-) =>
-  authorizedApi.getTaskHistory(taskId, {
+const fetchHistoryPage = (api: AuthorizedApi, taskId: string, offset: number) =>
+  api.getTaskHistory(taskId, {
     params: { limit: HISTORY_PAGE_SIZE, offset },
   })
 
@@ -114,12 +104,11 @@ export const FetchHistory = Command.define('FetchHistory', {
   messages: [Message.SucceededFetchHistory, Message.FailedFetchHistory],
   execute: ({ token, taskId }) =>
     Effect.gen(function* () {
-      const api = yield* Api
-      const authorizedApi = api.authorized(token)
+      const api = yield* authorizedApi(token)
       const { historyEvents, historyNames } = yield* Effect.all(
         {
-          historyEvents: fetchHistoryPage(authorizedApi, taskId, 0),
-          historyNames: fetchHistoryNames(authorizedApi),
+          historyEvents: fetchHistoryPage(api, taskId, 0),
+          historyNames: fetchHistoryNames(api),
         },
         { concurrency: 'unbounded' },
       )
@@ -129,11 +118,7 @@ export const FetchHistory = Command.define('FetchHistory', {
         historyNames,
       })
     }).pipe(
-      Effect.catch(error =>
-        Effect.map(toApiError(error), apiError =>
-          Message.FailedFetchHistory({ taskId, error: apiError }),
-        ),
-      ),
+      catchApiError(error => Message.FailedFetchHistory({ taskId, error })),
     ),
 })
 
@@ -145,18 +130,12 @@ export const FetchOlderHistory = Command.define('FetchOlderHistory', {
   ],
   execute: ({ token, taskId, offset }) =>
     Effect.gen(function* () {
-      const api = yield* Api
-      const historyEvents = yield* fetchHistoryPage(
-        api.authorized(token),
-        taskId,
-        offset,
-      )
+      const api = yield* authorizedApi(token)
+      const historyEvents = yield* fetchHistoryPage(api, taskId, offset)
       return Message.SucceededFetchOlderHistory({ taskId, historyEvents })
     }).pipe(
-      Effect.catch(error =>
-        Effect.map(toApiError(error), apiError =>
-          Message.FailedFetchOlderHistory({ taskId, error: apiError }),
-        ),
+      catchApiError(error =>
+        Message.FailedFetchOlderHistory({ taskId, error }),
       ),
     ),
 })

@@ -89,9 +89,6 @@ export const update = (model: Model, message: Message, placement: Placement) =>
     },
 
     FailedCreateColumn: ({ error }) => {
-      if (error._tag === 'Unauthorized') {
-        return { model, outMessage: OutMessage.ExpiredSession() }
-      }
       return whenOpen(model, open => ({
         model: modifyFields(open, {
           submission: submission => recordFailure(submission, error),

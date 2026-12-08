@@ -30,10 +30,3 @@ export const Message = defineMessageUnion({
   FailedFetchOlderHistory: { taskId: Schema.String, error: ApiError },
 })
 export type Message = typeof Message.Type
-
-// OUT MESSAGE
-
-export const OutMessage = defineMessageUnion({
-  ExpiredSession: {},
-})
-export type OutMessage = typeof OutMessage.Type

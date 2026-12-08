@@ -1,7 +1,7 @@
 import { Effect, Schema } from 'effect'
 import { Command, Dom } from 'foldkit'
 
-import { Api, toApiError } from '../../../../api/client'
+import { authorizedApi, catchApiError } from '../../../../api/client'
 import { AccessToken } from '../../../../domain/session'
 import { Message } from './message'
 import { TITLE_INPUT_ID, addTaskButtonId } from './model'
@@ -17,8 +17,8 @@ export const CreateTask = Command.define('CreateTask', {
   messages: [Message.SucceededCreateTask, Message.FailedCreateTask],
   execute: ({ token, columnId, title, description, projectId }) =>
     Effect.gen(function* () {
-      const api = yield* Api
-      const task = yield* api.authorized(token).createTask({
+      const api = yield* authorizedApi(token)
+      const task = yield* api.createTask({
         payload: {
           title,
           description,
@@ -28,11 +28,7 @@ export const CreateTask = Command.define('CreateTask', {
       })
       return Message.SucceededCreateTask({ columnId, task })
     }).pipe(
-      Effect.catch(error =>
-        Effect.map(toApiError(error), apiError =>
-          Message.FailedCreateTask({ columnId, error: apiError }),
-        ),
-      ),
+      catchApiError(error => Message.FailedCreateTask({ columnId, error })),
     ),
 })
 
@@ -41,16 +37,10 @@ export const FetchProjects = Command.define('FetchProjects', {
   messages: [Message.SucceededFetchProjects, Message.FailedFetchProjects],
   execute: ({ token }) =>
     Effect.gen(function* () {
-      const api = yield* Api
-      const projects = yield* api.authorized(token).listProjects(undefined)
+      const api = yield* authorizedApi(token)
+      const projects = yield* api.listProjects(undefined)
       return Message.SucceededFetchProjects({ projects })
-    }).pipe(
-      Effect.catch(error =>
-        Effect.map(toApiError(error), apiError =>
-          Message.FailedFetchProjects({ error: apiError }),
-        ),
-      ),
-    ),
+    }).pipe(catchApiError(error => Message.FailedFetchProjects({ error }))),
 })
 
 export const FocusAddTaskButton = Command.define('FocusAddTaskButton', {

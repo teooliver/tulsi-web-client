@@ -1,7 +1,7 @@
 import { Effect, Schema, String } from 'effect'
 import { Command } from 'foldkit'
 
-import { Api, toApiError } from '../../../api/client'
+import { authorizedApi, catchApiError } from '../../../api/client'
 import { AccessToken } from '../../../domain/session'
 import { Message } from './message'
 
@@ -11,19 +11,13 @@ export const CreateProject = Command.define('CreateProject', {
   messages: [Message.SucceededCreateProject, Message.FailedCreateProject],
   execute: ({ token, name, description }) =>
     Effect.gen(function* () {
-      const api = yield* Api
-      const project = yield* api.authorized(token).createProject({
+      const api = yield* authorizedApi(token)
+      const project = yield* api.createProject({
         payload: {
           name,
           description: String.isEmpty(description) ? null : description,
         },
       })
       return Message.SucceededCreateProject({ project })
-    }).pipe(
-      Effect.catch(error =>
-        Effect.map(toApiError(error), apiError =>
-          Message.FailedCreateProject({ error: apiError }),
-        ),
-      ),
-    ),
+    }).pipe(catchApiError(error => Message.FailedCreateProject({ error }))),
 })

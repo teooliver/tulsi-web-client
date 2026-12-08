@@ -84,9 +84,6 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
     },
 
     FailedCreateBoard: ({ error }) => {
-      if (error._tag === 'Unauthorized') {
-        return { model, outMessage: OutMessage.ExpiredSession() }
-      }
       return {
         model: modifyFields(model, {
           submission: submission => recordFailure(submission, error),

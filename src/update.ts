@@ -14,7 +14,7 @@ import {
   RedirectToSignIn,
   SaveSession,
 } from './command'
-import { type Session } from './domain/session'
+import { type Session, isSameAccessToken } from './domain/session'
 import { Message } from './message'
 import { Model, SignedIn, SignedOut } from './model'
 import { AppRoute, urlToAppRoute } from './route'
@@ -61,7 +61,6 @@ const foldSignedIn = Update.foldChild({
   toParentMessage: message => Message.GotSignedInMessage({ message }),
   foldOutMessage: SignedIn.OutMessage.match<Update.Step<Model, Message, Api>>({
     RequestedSignOut: () => signOut,
-    ExpiredSession: () => signOut,
   }),
 })
 
@@ -141,6 +140,15 @@ export const update = (model: Model, message: Message) =>
 
     GotSignedOutMessage: ({ message }) => foldSignedOut(model, message),
     GotSignedInMessage: ({ message }) => foldSignedIn(model, message),
+
+    ExpiredSession: ({ token }) =>
+      Match.value(model).pipe(
+        withUpdateReturn,
+        Match.tag('SignedIn', ({ session }) =>
+          isSameAccessToken(session.token, token) ? signOut() : { model },
+        ),
+        Match.orElse(() => ({ model })),
+      ),
 
     CompletedNavigateInternal: () => ({ model }),
     CompletedLoadExternal: () => ({ model }),

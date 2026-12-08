@@ -2,7 +2,6 @@ import { Array, Option } from 'effect'
 import {
   Command,
   expectNoOutMessage,
-  expectOutMessage,
   given,
   message,
   model,
@@ -32,7 +31,7 @@ import {
   FetchTask,
   HISTORY_PAGE_SIZE,
 } from './command'
-import { Message, OutMessage } from './message'
+import { Message } from './message'
 import {
   HistoryDetail,
   type Model,
@@ -140,20 +139,6 @@ describe('task page', () => {
       model(model => {
         expect(model.taskDetail._tag).toBe('Loaded')
       }),
-    )
-  })
-
-  test('a rejected Session while fetching expires the Session', () => {
-    story(
-      update,
-      given(loadingWriteSpec),
-      message(
-        Message.FailedFetchTask({
-          taskId: writeSpec.id,
-          error: ApiError.Unauthorized(),
-        }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
     )
   })
 })
@@ -411,20 +396,6 @@ describe('task history', () => {
           HistoryDetail.Loading({ taskId: writeSpec.id }),
         )
       }),
-    )
-  })
-
-  test('a rejected Session while fetching History expires the Session', () => {
-    story(
-      update,
-      given(loadingHistory),
-      message(
-        Message.FailedFetchHistory({
-          taskId: writeSpec.id,
-          error: ApiError.Unauthorized(),
-        }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
     )
   })
 })

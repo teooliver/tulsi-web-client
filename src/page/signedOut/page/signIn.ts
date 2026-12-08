@@ -3,7 +3,7 @@ import { Command, Submodel, type Update } from 'foldkit'
 import { defineMessageUnion } from 'foldkit/message'
 import { modifyFields } from 'foldkit/struct'
 
-import { Api, ApiError, toApiError } from '../../../api/client'
+import { Api, ApiError, catchApiError } from '../../../api/client'
 import { Password, emptyPassword, makePassword } from '../../../domain/password'
 import { Session, makeSession } from '../../../domain/session'
 import { registerRouter } from '../../../route'
@@ -62,13 +62,7 @@ export const SignIn = Command.define('SignIn', {
         payload: { email, password: Redacted.value(password) },
       })
       return Message.SucceededSignIn({ session: makeSession(response) })
-    }).pipe(
-      Effect.catch(error =>
-        Effect.map(toApiError(error), apiError =>
-          Message.FailedSignIn({ error: apiError }),
-        ),
-      ),
-    ),
+    }).pipe(catchApiError(error => Message.FailedSignIn({ error }))),
 })
 
 // UPDATE

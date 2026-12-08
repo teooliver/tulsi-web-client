@@ -23,6 +23,5 @@ export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
   CreatedBoard: { board: Board },
-  ExpiredSession: {},
 })
 export type OutMessage = typeof OutMessage.Type

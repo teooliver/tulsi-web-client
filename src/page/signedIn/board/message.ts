@@ -34,10 +34,3 @@ export const Message = defineMessageUnion({
   },
 })
 export type Message = typeof Message.Type
-
-// OUT MESSAGE
-
-export const OutMessage = defineMessageUnion({
-  ExpiredSession: {},
-})
-export type OutMessage = typeof OutMessage.Type

@@ -37,6 +37,5 @@ export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
   RequestedSignOut: {},
-  ExpiredSession: {},
 })
 export type OutMessage = typeof OutMessage.Type
