@@ -8,6 +8,7 @@ import { type Api, type ApiError } from '../../api/client'
 import { type Board, type Project } from '../../api/generated'
 import { type AccessToken, type Session } from '../../domain/session'
 import { type SignedInRoute } from '../../route'
+import { overlayFolds } from '../../ui/overlay'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
 import {
@@ -213,63 +214,29 @@ const loadRoute =
 
 // TASK DIALOG
 
-const readTaskDialog = (model: Model) => Option.some(model.taskDialog)
-const writeTaskDialog = (model: Model, nextTaskDialog: Dialog.Model): Model =>
-  modifyFields(model, { taskDialog: () => nextTaskDialog })
-const toGotTaskDialogMessage = (message: Dialog.Message): Message =>
-  Message.GotTaskDialogMessage({ message })
+/** A person closed the dialog, so the URL goes back to the Board. */
+const navigateToShownBoard: Update.Step<Model, Message> = stepModel =>
+  Match.value(stepModel.route).pipe(
+    Match.withReturnType<Update.Return<Model, Message>>(),
+    Match.tag('BoardTask', ({ boardId }) => ({
+      model: stepModel,
+      commands: [NavigateToBoard({ boardId })],
+    })),
+    Match.orElse(() => ({ model: stepModel })),
+  )
 
-/** The route opened or closed the dialog, so there is nothing more to do. */
-const foldRoutedTaskDialogOutMessage = Dialog.OutMessage.match<
-  Update.Step<Model, Message>
->({
-  Opened: () => stepModel => ({ model: stepModel }),
-  Closed: () => stepModel => ({ model: stepModel }),
-})
-
-const foldTaskDialogOpen = Update.foldChildStep({
-  update: Dialog.open,
-  read: readTaskDialog,
-  write: writeTaskDialog,
-  toParentMessage: toGotTaskDialogMessage,
-  foldOutMessage: foldRoutedTaskDialogOutMessage,
-})
-
-const foldTaskDialogClose = Update.foldChildStep({
-  update: Dialog.close,
-  read: readTaskDialog,
-  write: writeTaskDialog,
-  toParentMessage: toGotTaskDialogMessage,
-  foldOutMessage: foldRoutedTaskDialogOutMessage,
+const foldTaskDialogs = overlayFolds(Dialog, {
+  read: (model: Model) => model.taskDialog,
+  write: (model: Model, nextTaskDialog: Dialog.Model): Model =>
+    modifyFields(model, { taskDialog: () => nextTaskDialog }),
+  toParentMessage: (message: Dialog.Message): Message =>
+    Message.GotTaskDialogMessage({ message }),
+  onClosed: navigateToShownBoard,
 })
 
 /** The Task dialog is open exactly while the route is a Task on its Board. */
 const syncTaskDialog = (route: SignedInRoute): Update.Step<Model, Message> =>
-  route._tag === 'BoardTask' ? foldTaskDialogOpen : foldTaskDialogClose
-
-/** A person closed the dialog, so the URL goes back to the Board. */
-const foldTaskDialogOutMessage = Dialog.OutMessage.match<
-  Update.Step<Model, Message>
->({
-  Opened: () => stepModel => ({ model: stepModel }),
-  Closed: () => stepModel =>
-    Match.value(stepModel.route).pipe(
-      Match.withReturnType<Update.Return<Model, Message>>(),
-      Match.tag('BoardTask', ({ boardId }) => ({
-        model: stepModel,
-        commands: [NavigateToBoard({ boardId })],
-      })),
-      Match.orElse(() => ({ model: stepModel })),
-    ),
-})
-
-const foldTaskDialog = Update.foldChild({
-  update: Dialog.update,
-  read: readTaskDialog,
-  write: writeTaskDialog,
-  toParentMessage: toGotTaskDialogMessage,
-  foldOutMessage: foldTaskDialogOutMessage,
-})
+  route._tag === 'BoardTask' ? foldTaskDialogs.open : foldTaskDialogs.close
 
 const enterRoute = (
   model: Model,
@@ -405,7 +372,7 @@ export const update = (model: Model, message: Message) =>
     GotTaskPageMessage: ({ message }) =>
       foldTaskPage(model.session.token)(model, message),
 
-    GotTaskDialogMessage: ({ message }) => foldTaskDialog(model, message),
+    GotTaskDialogMessage: ({ message }) => foldTaskDialogs.fold(model, message),
 
     CompletedNavigateToBoard: () => ({ model }),
   })
