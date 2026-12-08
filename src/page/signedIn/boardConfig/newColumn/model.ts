@@ -1,7 +1,7 @@
 import { Schema } from 'effect'
 import { defineTaggedUnion } from 'foldkit/schema'
 
-import { Submission } from '../../../../ui/submission'
+import { Submission, canSubmitWith } from '../../../../ui/submission'
 
 // MODEL
 
@@ -16,3 +16,7 @@ export type Model = typeof Model.Type
 // INIT
 
 export const init = (): Model => Model.Closed()
+
+/** The form can be sent once it has a name and is not already sending. */
+export const canSubmit = (open: typeof Model.Open.Type): boolean =>
+  canSubmitWith(open.submission, [open.name])

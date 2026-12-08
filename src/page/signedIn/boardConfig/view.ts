@@ -1,8 +1,8 @@
-import { Array, Equal, Match, Option, flow } from 'effect'
+import { Array, Match, Option } from 'effect'
 import { Submodel } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
-import { Button, Input, Select } from '@foldkit/ui'
+import { Button, Select } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
 import { type Board } from '../../../api/generated'
@@ -12,13 +12,18 @@ import {
   byPosition,
 } from '../../../domain/board'
 import { boardRouter } from '../../../route'
-import { formErrorView, formStyles, submitButtonView } from '../../../ui/form'
+import {
+  formErrorView,
+  formStyles,
+  submitButtonView,
+  textFieldView,
+} from '../../../ui/form'
 import { failedView, statusView } from '../../../ui/notice'
 import {
-  NETWORK_ERROR,
+  type ErrorTextOverrides,
   Submission,
-  UNEXPECTED_ERROR,
   isSubmitting,
+  submissionErrorText,
 } from '../../../ui/submission'
 import { BoardDetail } from '../board'
 import { Message } from './message'
@@ -30,9 +35,10 @@ import {
   Model,
   RENAME_INPUT_ID,
   TaskDestination,
+  canSubmitRename,
 } from './model'
 import * as NewColumn from './newColumn'
-import { actionColumnId, canSubmitRename } from './update'
+import { actionColumnId } from './update'
 import styles from './view.module.css'
 
 // HELPERS
@@ -43,16 +49,9 @@ const DESTINATION_SELECT_ID = 'task-destination'
 const taskCountText = (tasks: ReadonlyArray<unknown>): string =>
   tasks.length === 1 ? '1 Task' : `${tasks.length} Tasks`
 
-const errorText = (error: ApiError): string =>
-  ApiError.match(error, {
-    BadRequest: ({ message }) => message,
-    NetworkError: () => NETWORK_ERROR,
-    Unauthorized: () => UNEXPECTED_ERROR,
-    NotFound: () => 'This Column no longer exists.',
-    Conflict: () => UNEXPECTED_ERROR,
-    ServerError: () => UNEXPECTED_ERROR,
-    InvalidResponse: () => UNEXPECTED_ERROR,
-  })
+const errorTexts: ErrorTextOverrides = {
+  NotFound: () => 'This Column no longer exists.',
+}
 
 const destinationValue = (destination: TaskDestination): string =>
   TaskDestination.match(destination, {
@@ -64,12 +63,6 @@ const destinationOfValue = (value: string): TaskDestination =>
   value === OFF_BOARD_VALUE
     ? TaskDestination.OffBoard()
     : TaskDestination.Column({ columnId: value })
-
-const escapeTo = (message: Message) =>
-  flow(
-    Option.liftPredicate(Equal.equals('Escape')),
-    Option.map(() => message),
-  )
 
 // ROW ACTIONS
 
@@ -185,36 +178,21 @@ const renameFormView = (
       Submission.match(renaming.submission, {
         Failed: ({ error }) =>
           formErrorView(
-            `The Column could not be renamed. ${errorText(error)}`,
+            `The Column could not be renamed. ${submissionErrorText(error, errorTexts)}`,
             h,
           ),
         Idle: () => h.empty,
         Submitting: () => h.empty,
       }),
-      Input.view(
+      textFieldView(
         {
           id: RENAME_INPUT_ID,
-          name: RENAME_INPUT_ID,
+          label: 'New name',
+          type: 'text',
+          autocomplete: 'off',
           value: renaming.name,
           onInput: value => Message.UpdatedColumnName({ value }),
-          toView: attributes =>
-            h.div(
-              [h.Class(formStyles.field)],
-              [
-                h.label(
-                  [...attributes.label, h.Class(formStyles.label)],
-                  ['New name'],
-                ),
-                h.input([
-                  ...attributes.input,
-                  h.Autocomplete('off'),
-                  h.Class(formStyles.input),
-                  h.OnKeyDownPreventDefault(
-                    escapeTo(Message.CancelledRenameColumn()),
-                  ),
-                ]),
-              ],
-            ),
+          onEscape: Message.CancelledRenameColumn(),
         },
         h,
       ),

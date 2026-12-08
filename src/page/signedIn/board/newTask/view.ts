@@ -1,21 +1,20 @@
-import { Array, Equal, Option, String, flow, pipe } from 'effect'
+import { Array, Option, String, pipe } from 'effect'
 import { Submodel } from 'foldkit'
 import { Html, HtmlBuilder, childAttributes } from 'foldkit/html'
 
-import { Button, Combobox, Input, Textarea } from '@foldkit/ui'
+import { Button, Combobox } from '@foldkit/ui'
 
-import { ApiError } from '../../../../api/client'
 import { type Project } from '../../../../api/generated'
 import {
-  formErrorView,
   formStyles,
   submitButtonView,
+  textFieldView,
+  textareaFieldView,
 } from '../../../../ui/form'
 import {
-  NETWORK_ERROR,
-  Submission,
-  UNEXPECTED_ERROR,
+  type ErrorTextOverrides,
   isSubmitting,
+  submissionErrorView,
 } from '../../../../ui/submission'
 import { Message } from './message'
 import {
@@ -26,8 +25,8 @@ import {
   ProjectPicker,
   TITLE_INPUT_ID,
   addTaskButtonId,
+  canSubmit,
 } from './model'
-import { canSubmit } from './update'
 import styles from './view.module.css'
 
 // VIEW
@@ -37,21 +36,9 @@ type OpenModel = typeof Model.Open.Type
 /** The Column whose New Task button or form this is. */
 export type ViewInputs = Readonly<{ columnId: string; columnName: string }>
 
-const errorMessage = (error: ApiError): string =>
-  ApiError.match(error, {
-    BadRequest: ({ message }) => message,
-    NetworkError: () => NETWORK_ERROR,
-    Unauthorized: () => UNEXPECTED_ERROR,
-    NotFound: () => 'This Column no longer exists.',
-    Conflict: () => UNEXPECTED_ERROR,
-    ServerError: () => UNEXPECTED_ERROR,
-    InvalidResponse: () => UNEXPECTED_ERROR,
-  })
-
-const cancelOnEscape = flow(
-  Option.liftPredicate(Equal.equals('Escape')),
-  Option.map(() => Message.CancelledNewTask()),
-)
+const errorTexts: ErrorTextOverrides = {
+  NotFound: () => 'This Column no longer exists.',
+}
 
 const addTaskButtonView = (inputs: ViewInputs, h: HtmlBuilder<Message>): Html =>
   Button.view(
@@ -72,55 +59,28 @@ const addTaskButtonView = (inputs: ViewInputs, h: HtmlBuilder<Message>): Html =>
   )
 
 const titleFieldView = (open: OpenModel, h: HtmlBuilder<Message>): Html =>
-  Input.view(
+  textFieldView(
     {
       id: TITLE_INPUT_ID,
-      name: TITLE_INPUT_ID,
+      label: 'Title',
+      type: 'text',
+      autocomplete: 'off',
       value: open.title,
       onInput: value => Message.UpdatedTitle({ value }),
-      toView: attributes =>
-        h.div(
-          [h.Class(formStyles.field)],
-          [
-            h.label(
-              [...attributes.label, h.Class(formStyles.label)],
-              ['Title'],
-            ),
-            h.input([
-              ...attributes.input,
-              h.Autocomplete('off'),
-              h.Class(formStyles.input),
-              h.OnKeyDownPreventDefault(cancelOnEscape),
-            ]),
-          ],
-        ),
+      onEscape: Message.CancelledNewTask(),
     },
     h,
   )
 
 const descriptionFieldView = (open: OpenModel, h: HtmlBuilder<Message>): Html =>
-  Textarea.view(
+  textareaFieldView(
     {
       id: DESCRIPTION_INPUT_ID,
-      name: DESCRIPTION_INPUT_ID,
+      label: 'Description (optional)',
       value: open.description,
       rows: 3,
       onInput: value => Message.UpdatedDescription({ value }),
-      toView: attributes =>
-        h.div(
-          [h.Class(formStyles.field)],
-          [
-            h.label(
-              [...attributes.label, h.Class(formStyles.label)],
-              ['Description (optional)'],
-            ),
-            h.textarea([
-              ...attributes.textarea,
-              h.Class(`${formStyles.input} ${formStyles.textarea}`),
-              h.OnKeyDownPreventDefault(cancelOnEscape),
-            ]),
-          ],
-        ),
+      onEscape: Message.CancelledNewTask(),
     },
     h,
   )
@@ -295,11 +255,7 @@ const formView = (
       h.OnSubmit(Message.SubmittedForm()),
     ],
     [
-      Submission.match(open.submission, {
-        Failed: ({ error }) => formErrorView(errorMessage(error), h),
-        Idle: () => h.empty,
-        Submitting: () => h.empty,
-      }),
+      submissionErrorView(open.submission, h, errorTexts),
       titleFieldView(open, h),
       descriptionFieldView(open, h),
       projectFieldView(open, h),

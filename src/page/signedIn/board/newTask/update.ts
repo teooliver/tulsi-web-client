@@ -6,7 +6,11 @@ import { Combobox } from '@foldkit/ui'
 
 import { type Api } from '../../../../api/client'
 import { type AccessToken } from '../../../../domain/session'
-import { Submission, isSubmitting } from '../../../../ui/submission'
+import {
+  Submission,
+  isSubmitting,
+  recordFailure,
+} from '../../../../ui/submission'
 import {
   CreateTask,
   FetchProjects,
@@ -18,6 +22,7 @@ import {
   Model,
   ProjectChoices,
   ProjectPicker,
+  canSubmit,
   initProjectPicker,
 } from './model'
 
@@ -45,9 +50,6 @@ const emptyForm = (
   }),
   commands: [FocusTitleInput(), FetchProjects({ token })],
 })
-
-export const canSubmit = (open: OpenModel): boolean =>
-  String.isNonEmpty(String.trim(open.title)) && !isSubmitting(open.submission)
 
 const whenOpen = (
   model: Model,
@@ -198,10 +200,10 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
         return { model, outMessage: OutMessage.ExpiredSession() }
       }
       return whenOpen(model, open =>
-        isSubmittingIn(open, columnId)
+        open.columnId === columnId
           ? {
               model: modifyFields(open, {
-                submission: () => Submission.Failed({ error }),
+                submission: submission => recordFailure(submission, error),
               }),
             }
           : { model },

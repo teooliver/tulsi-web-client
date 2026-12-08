@@ -15,7 +15,7 @@ import {
   nextColumnPosition,
 } from '../../../domain/board'
 import { type AccessToken } from '../../../domain/session'
-import { Submission, isSubmitting } from '../../../ui/submission'
+import { Submission, isSubmitting, recordFailure } from '../../../ui/submission'
 import { BoardDetail } from '../board'
 import {
   DeleteColumn,
@@ -32,6 +32,7 @@ import {
   FailedChange,
   type Model,
   TaskDestination,
+  canSubmitRename,
 } from './model'
 import * as NewColumn from './newColumn'
 
@@ -209,10 +210,6 @@ const withRenaming = (
     Match.tag('Renaming', onRenaming),
     Match.orElse(() => ({ model })),
   )
-
-export const canSubmitRename = (renaming: Renaming): boolean =>
-  String.isNonEmpty(String.trim(renaming.name)) &&
-  !isSubmitting(renaming.submission)
 
 const submitRename = (
   model: Model,
@@ -485,12 +482,13 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
     FailedRenameColumn: ({ columnId, error }) =>
       handleApiError(model, error, () =>
         withRenaming(model, renaming =>
-          renaming.columnId === columnId && isSubmitting(renaming.submission)
+          renaming.columnId === columnId
             ? {
                 model: modifyFields(model, {
                   columnAction: () =>
                     modifyFields(renaming, {
-                      submission: () => Submission.Failed({ error }),
+                      submission: submission =>
+                        recordFailure(submission, error),
                     }),
                 }),
               }

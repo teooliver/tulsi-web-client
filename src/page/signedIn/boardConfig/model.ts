@@ -1,7 +1,7 @@
 import { Option, Schema } from 'effect'
 import { defineTaggedUnion } from 'foldkit/schema'
 
-import { Submission } from '../../../ui/submission'
+import { Submission, canSubmitWith } from '../../../ui/submission'
 import { BoardDetail } from '../board'
 import * as NewColumn from './newColumn'
 
@@ -29,6 +29,11 @@ export const ColumnAction = defineTaggedUnion({
   Deleting: { columnId: Schema.String, destination: TaskDestination },
 })
 export type ColumnAction = typeof ColumnAction.Type
+
+/** A rename can be sent once it has a name and is not already sending. */
+export const canSubmitRename = (
+  renaming: typeof ColumnAction.Renaming.Type,
+): boolean => canSubmitWith(renaming.submission, [renaming.name])
 
 export const ColumnOrder = defineTaggedUnion({
   Saved: {},

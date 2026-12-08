@@ -7,17 +7,14 @@ import { Api, ApiError, toApiError } from '../../../api/client'
 import { Password, emptyPassword, makePassword } from '../../../domain/password'
 import { Session, makeSession } from '../../../domain/session'
 import { registerRouter } from '../../../route'
+import { formStyles, submitButtonView, textFieldView } from '../../../ui/form'
 import {
-  formErrorView,
-  formStyles,
-  submitButtonView,
-  textFieldView,
-} from '../../../ui/form'
-import {
-  NETWORK_ERROR,
+  type ErrorTextOverrides,
   Submission,
-  UNEXPECTED_ERROR,
+  canSubmitWith,
   isSubmitting,
+  recordFailure,
+  submissionErrorView,
 } from '../../../ui/submission'
 
 // MODEL
@@ -76,10 +73,10 @@ export const SignIn = Command.define('SignIn', {
 
 // UPDATE
 
+/** The password is never trimmed: spaces in it are the User's to keep. */
 const canSubmit = (model: Model): boolean =>
-  String.isNonEmpty(String.trim(model.email)) &&
-  String.isNonEmpty(Redacted.value(model.password)) &&
-  !isSubmitting(model.submission)
+  canSubmitWith(model.submission, [model.email]) &&
+  String.isNonEmpty(Redacted.value(model.password))
 
 export type UpdateReturn = Update.ReturnWithOutMessage<
   Model,
@@ -119,23 +116,16 @@ export const update = (model: Model, message: Message) =>
 
     FailedSignIn: ({ error }) => ({
       model: modifyFields(model, {
-        submission: () => Submission.Failed({ error }),
+        submission: submission => recordFailure(submission, error),
       }),
     }),
   })
 
 // VIEW
 
-const errorMessage = (error: ApiError): string =>
-  ApiError.match(error, {
-    Unauthorized: () => 'Incorrect email or password.',
-    BadRequest: ({ message }) => message,
-    NetworkError: () => NETWORK_ERROR,
-    NotFound: () => UNEXPECTED_ERROR,
-    Conflict: () => UNEXPECTED_ERROR,
-    ServerError: () => UNEXPECTED_ERROR,
-    InvalidResponse: () => UNEXPECTED_ERROR,
-  })
+const errorTexts: ErrorTextOverrides = {
+  Unauthorized: () => 'Incorrect email or password.',
+}
 
 export const view = Submodel.defineView<Model, Message>((model, h) =>
   h.section(
@@ -145,11 +135,7 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
       h.form(
         [h.Class(formStyles.form), h.OnSubmit(Message.SubmittedForm())],
         [
-          Submission.match(model.submission, {
-            Failed: ({ error }) => formErrorView(errorMessage(error), h),
-            Idle: () => h.empty,
-            Submitting: () => h.empty,
-          }),
+          submissionErrorView(model.submission, h, errorTexts),
           textFieldView(
             {
               id: 'email',
