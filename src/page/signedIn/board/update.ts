@@ -13,6 +13,7 @@ import {
   moveTask,
 } from '../../../domain/board'
 import { type AccessToken } from '../../../domain/session'
+import { overlayFolds } from '../../../ui/overlay'
 import { FetchBoard, MoveTask, NavigateToBoardTask } from './command'
 import { Message, OutMessage } from './message'
 import { BoardDetail, FailedMove, Model } from './model'
@@ -152,38 +153,12 @@ const foldTaskDrag = (token: AccessToken) =>
     ),
   })
 
-const foldKeyboardControlsOutMessage = Popover.OutMessage.match<
-  Update.Step<Model, Message>
->({
-  Opened: () => stepModel => ({ model: stepModel }),
-  Closed: () => stepModel => ({ model: stepModel }),
-})
-
-const foldKeyboardControls = Update.foldChild({
-  update: Popover.update,
-  read: (model: Model) => Option.some(model.keyboardControls),
-  write: (model, nextKeyboardControls) =>
+const foldKeyboardControls = overlayFolds(Popover, {
+  read: (model: Model) => model.keyboardControls,
+  write: (model: Model, nextKeyboardControls: Popover.Model): Model =>
     modifyFields(model, { keyboardControls: () => nextKeyboardControls }),
-  toParentMessage: message => Message.GotKeyboardControlsMessage({ message }),
-  foldOutMessage: foldKeyboardControlsOutMessage,
-})
-
-const foldKeyboardControlsOpen = Update.foldChildStep({
-  update: Popover.open,
-  read: (model: Model) => Option.some(model.keyboardControls),
-  write: (model, nextKeyboardControls) =>
-    modifyFields(model, { keyboardControls: () => nextKeyboardControls }),
-  toParentMessage: message => Message.GotKeyboardControlsMessage({ message }),
-  foldOutMessage: foldKeyboardControlsOutMessage,
-})
-
-const foldKeyboardControlsClose = Update.foldChildStep({
-  update: Popover.close,
-  read: (model: Model) => Option.some(model.keyboardControls),
-  write: (model, nextKeyboardControls) =>
-    modifyFields(model, { keyboardControls: () => nextKeyboardControls }),
-  toParentMessage: message => Message.GotKeyboardControlsMessage({ message }),
-  foldOutMessage: foldKeyboardControlsOutMessage,
+  toParentMessage: (message: Popover.Message): Message =>
+    Message.GotKeyboardControlsMessage({ message }),
 })
 
 const foldNewTask = (token: AccessToken) =>
@@ -273,14 +248,14 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
     GotTaskDragMessage: ({ message }) => foldTaskDrag(token)(model, message),
 
     GotKeyboardControlsMessage: ({ message }) =>
-      foldKeyboardControls(model, message),
+      foldKeyboardControls.fold(model, message),
 
     GotNewTaskMessage: ({ message }) => foldNewTask(token)(model, message),
 
     PressedKeyboardControlsShortcut: () =>
       model.keyboardControls.isOpen
-        ? foldKeyboardControlsClose(model)
-        : foldKeyboardControlsOpen(model),
+        ? foldKeyboardControls.close(model)
+        : foldKeyboardControls.open(model),
 
     SucceededMoveTask: () => ({ model }),
 
