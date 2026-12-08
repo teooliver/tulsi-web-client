@@ -1,11 +1,12 @@
 import { Array, String } from 'effect'
+import { AsyncData } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { type Board } from '../../../api/generated'
 import { boardRouter } from '../../../route'
 import { failedView, statusView } from '../../../ui/notice'
 import { Message } from '../message'
-import { BoardList, type Model } from '../model'
+import { type Model } from '../model'
 import * as NewBoard from '../newBoard'
 import styles from './boards.module.css'
 
@@ -57,10 +58,10 @@ export const view = (model: Model, h: HtmlBuilder<Message>): Html =>
           }),
         ],
       ),
-      BoardList.match(model.boardList, {
-        NotAsked: () => h.empty,
-        Loading: () => statusView('Loading Boards…', h),
-        Failed: () =>
+      AsyncData.matchDataSplitEmpty(model.boardList, {
+        onIdle: () => h.empty,
+        onLoading: () => statusView('Loading Boards…', h),
+        onFailure: () =>
           failedView(
             {
               text: 'The Boards could not be loaded.',
@@ -68,7 +69,7 @@ export const view = (model: Model, h: HtmlBuilder<Message>): Html =>
             },
             h,
           ),
-        Loaded: ({ boards }) => boardsView(boards, h),
+        onData: data => boardsView(data, h),
       }),
     ],
   )

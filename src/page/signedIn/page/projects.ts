@@ -1,10 +1,11 @@
 import { Array, String } from 'effect'
+import { AsyncData } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { type Project } from '../../../api/generated'
 import { failedView, statusView } from '../../../ui/notice'
 import { Message } from '../message'
-import { type Model, ProjectList } from '../model'
+import { type Model } from '../model'
 import * as NewProject from '../newProject'
 import styles from './projects.module.css'
 
@@ -52,10 +53,10 @@ export const view = (model: Model, h: HtmlBuilder<Message>): Html =>
           }),
         ],
       ),
-      ProjectList.match(model.projectList, {
-        NotAsked: () => h.empty,
-        Loading: () => statusView('Loading Projects…', h),
-        Failed: () =>
+      AsyncData.matchDataSplitEmpty(model.projectList, {
+        onIdle: () => h.empty,
+        onLoading: () => statusView('Loading Projects…', h),
+        onFailure: () =>
           failedView(
             {
               text: 'The Projects could not be loaded.',
@@ -63,7 +64,7 @@ export const view = (model: Model, h: HtmlBuilder<Message>): Html =>
             },
             h,
           ),
-        Loaded: ({ projects }) => projectsView(projects, h),
+        onData: data => projectsView(data, h),
       }),
     ],
   )

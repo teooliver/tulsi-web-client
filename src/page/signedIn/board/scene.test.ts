@@ -393,7 +393,7 @@ describe('board page', () => {
               columnId: toDo.column.id,
               title: 'Ship it',
               description: '',
-              projectChoices: ProjectChoices.Loaded({ projects: [launch] }),
+              projectChoices: ProjectChoices.Success({ data: [launch] }),
               projectPicker: initProjectPicker(),
               maybeProjectId: Option.none(),
               submission: Submission.Failed({ error: ApiError.NotFound() }),

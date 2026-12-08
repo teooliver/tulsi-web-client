@@ -1,5 +1,5 @@
 import { Array, Option, String, pipe } from 'effect'
-import { Submodel } from 'foldkit'
+import { AsyncData, Submodel } from 'foldkit'
 import { Html, HtmlBuilder, childAttributes } from 'foldkit/html'
 
 import { Button, Combobox } from '@foldkit/ui'
@@ -21,7 +21,6 @@ import {
   DESCRIPTION_INPUT_ID,
   Model,
   PROJECT_PICKER_ID,
-  ProjectChoices,
   ProjectPicker,
   TITLE_INPUT_ID,
   addTaskButtonId,
@@ -210,9 +209,9 @@ const projectPickerView = (
 }
 
 const projectFieldView = (open: OpenModel, h: HtmlBuilder<Message>): Html =>
-  ProjectChoices.match(open.projectChoices, {
-    Loading: () => projectNoteView('Loading Projects…', h),
-    Failed: () =>
+  AsyncData.matchData(open.projectChoices, {
+    onEmpty: () => projectNoteView('Loading Projects…', h),
+    onFailure: () =>
       h.div(
         [h.Class(formStyles.field)],
         [
@@ -236,7 +235,7 @@ const projectFieldView = (open: OpenModel, h: HtmlBuilder<Message>): Html =>
           ),
         ],
       ),
-    Loaded: ({ projects }) =>
+    onData: projects =>
       Array.match(projects, {
         onEmpty: () => projectNoteView('There are no Projects yet.', h),
         onNonEmpty: projects => projectPickerView(open, projects, h),

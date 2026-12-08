@@ -150,14 +150,14 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
     SucceededFetchProjects: ({ projects }) =>
       whenOpen(model, open => ({
         model: modifyFields(open, {
-          projectChoices: () => ProjectChoices.Loaded({ projects }),
+          projectChoices: () => ProjectChoices.Success({ data: projects }),
         }),
       })),
 
     FailedFetchProjects: ({ error }) => {
       return whenOpen(model, open => ({
         model: modifyFields(open, {
-          projectChoices: () => ProjectChoices.Failed({ error }),
+          projectChoices: () => ProjectChoices.Failure({ error }),
         }),
       }))
     },

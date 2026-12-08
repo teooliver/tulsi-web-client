@@ -60,7 +60,7 @@ describe('boards page', () => {
   test('lists each Board with its description', () => {
     scene(
       { update, view },
-      given(onBoards(BoardList.Loaded({ boards: [roadmap] }))),
+      given(onBoards(BoardList.Success({ data: [roadmap] }))),
       expect(role('link', { name: /Roadmap/ })).toHaveAttr(
         'href',
         `/boards/${roadmap.id}`,
@@ -72,7 +72,7 @@ describe('boards page', () => {
   test('says so when there are no Boards', () => {
     scene(
       { update, view },
-      given(onBoards(BoardList.Loaded({ boards: [] }))),
+      given(onBoards(BoardList.Success({ data: [] }))),
       expect(text('You have no Boards yet.')).toExist(),
     )
   })
@@ -80,7 +80,7 @@ describe('boards page', () => {
   test('retries after a failed fetch', () => {
     scene(
       { update, view },
-      given(onBoards(BoardList.Failed({ error: ApiError.ServerError() }))),
+      given(onBoards(BoardList.Failure({ error: ApiError.ServerError() }))),
       expect(role('alert')).toContainText('The Boards could not be loaded.'),
       click(role('button', { name: 'Try again' })),
       Command.resolve(
@@ -96,7 +96,7 @@ describe('new Board', () => {
   test('creates a Board from the Boards page and lists it', () => {
     scene(
       { update, view },
-      given(onBoards(BoardList.Loaded({ boards: [] }))),
+      given(onBoards(BoardList.Success({ data: [] }))),
       click(role('button', { name: 'New Board' })),
       Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
       Mount.resolve(
@@ -126,7 +126,7 @@ describe('new Board', () => {
   test('shows why a Board could not be created', () => {
     scene(
       { update, view },
-      given(onBoards(BoardList.Loaded({ boards: [] }))),
+      given(onBoards(BoardList.Success({ data: [] }))),
       click(role('button', { name: 'New Board' })),
       Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
       Mount.resolve(
@@ -171,7 +171,7 @@ describe('projects page', () => {
   test('lists each Project with its description', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Loaded({ projects: [launch] }))),
+      given(onProjects(ProjectList.Success({ data: [launch] }))),
       inside(
         role('list', { name: 'Projects' }),
         expect(role('heading', { name: 'Launch' })).toExist(),
@@ -183,7 +183,7 @@ describe('projects page', () => {
   test('says so when there are no Projects', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Loaded({ projects: [] }))),
+      given(onProjects(ProjectList.Success({ data: [] }))),
       expect(text('You have no Projects yet.')).toExist(),
     )
   })
@@ -191,7 +191,7 @@ describe('projects page', () => {
   test('retries after a failed fetch', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Failed({ error: ApiError.ServerError() }))),
+      given(onProjects(ProjectList.Failure({ error: ApiError.ServerError() }))),
       expect(role('alert')).toContainText('The Projects could not be loaded.'),
       click(role('button', { name: 'Try again' })),
       Command.resolve(
@@ -207,7 +207,7 @@ describe('new Project', () => {
   test('creates a Project from the Projects page and lists it', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Loaded({ projects: [] }))),
+      given(onProjects(ProjectList.Success({ data: [] }))),
       click(role('button', { name: 'New Project' })),
       Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
       Mount.resolve(
@@ -237,7 +237,7 @@ describe('new Project', () => {
   test('shows why a Project could not be created', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Loaded({ projects: [] }))),
+      given(onProjects(ProjectList.Success({ data: [] }))),
       click(role('button', { name: 'New Project' })),
       Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
       Mount.resolve(

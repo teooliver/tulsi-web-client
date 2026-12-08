@@ -64,7 +64,7 @@ describe('boards', () => {
       given(loadingBoards),
       message(Message.SucceededFetchBoards({ boards: [roadmap] })),
       model(model => {
-        expect(model.boardList).toEqual(BoardList.Loaded({ boards: [roadmap] }))
+        expect(model.boardList).toEqual(BoardList.Success({ data: [roadmap] }))
       }),
       expectNoOutMessage(),
     )
@@ -77,7 +77,7 @@ describe('boards', () => {
       message(Message.FailedFetchBoards({ error: ApiError.NetworkError() })),
       model(model => {
         expect(model.boardList).toEqual(
-          BoardList.Failed({ error: ApiError.NetworkError() }),
+          BoardList.Failure({ error: ApiError.NetworkError() }),
         )
       }),
       message(Message.ClickedRetryFetchBoards()),
@@ -90,7 +90,7 @@ describe('boards', () => {
         Message.SucceededFetchBoards({ boards: [] }),
       ),
       model(model => {
-        expect(model.boardList).toEqual(BoardList.Loaded({ boards: [] }))
+        expect(model.boardList).toEqual(BoardList.Success({ data: [] }))
       }),
     )
   })
@@ -106,12 +106,12 @@ describe('new Board', () => {
       update,
       given(
         modifyFields(init(AppRoute.Boards(), adaSession), {
-          boardList: () => BoardList.Loaded({ boards: [] }),
+          boardList: () => BoardList.Success({ data: [] }),
         }),
       ),
       message(createdRoadmap),
       model(model => {
-        expect(model.boardList).toEqual(BoardList.Loaded({ boards: [roadmap] }))
+        expect(model.boardList).toEqual(BoardList.Success({ data: [roadmap] }))
       }),
       expectNoOutMessage(),
     )

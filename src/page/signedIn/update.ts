@@ -1,5 +1,5 @@
 import { Array, Match, Option } from 'effect'
-import { Update } from 'foldkit'
+import { AsyncData, Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
 import { Dialog } from '@foldkit/ui'
@@ -44,16 +44,13 @@ const fetchBoards = (model: Model): RouteReturn => ({
 const addCreatedBoard =
   (board: Board): Update.Step<Model, Message, Api> =>
   model =>
-    Match.value(model.boardList).pipe(
-      Match.withReturnType<RouteReturn>(),
-      Match.tag('Loaded', ({ boards }) => ({
-        model: modifyFields(model, {
-          boardList: () =>
-            BoardList.Loaded({ boards: Array.append(boards, board) }),
-        }),
-      })),
-      Match.orElse(() => fetchBoards(model)),
-    )
+    AsyncData.hasData(model.boardList)
+      ? {
+          model: modifyFields(model, {
+            boardList: AsyncData.map(Array.append(board)),
+          }),
+        }
+      : fetchBoards(model)
 
 const foldNewBoard = (token: AccessToken) =>
   Update.foldChild({
@@ -82,16 +79,13 @@ const fetchProjects = (model: Model): RouteReturn => ({
 const addCreatedProject =
   (project: Project): Update.Step<Model, Message, Api> =>
   model =>
-    Match.value(model.projectList).pipe(
-      Match.withReturnType<RouteReturn>(),
-      Match.tag('Loaded', ({ projects }) => ({
-        model: modifyFields(model, {
-          projectList: () =>
-            ProjectList.Loaded({ projects: Array.append(projects, project) }),
-        }),
-      })),
-      Match.orElse(() => fetchProjects(model)),
-    )
+    AsyncData.hasData(model.projectList)
+      ? {
+          model: modifyFields(model, {
+            projectList: AsyncData.map(Array.append(project)),
+          }),
+        }
+      : fetchProjects(model)
 
 const foldNewProject = (token: AccessToken) =>
   Update.foldChild({
@@ -298,25 +292,25 @@ export const update = (model: Model, message: Message) =>
 
     SucceededFetchBoards: ({ boards }) => ({
       model: modifyFields(model, {
-        boardList: () => BoardList.Loaded({ boards }),
+        boardList: () => BoardList.Success({ data: boards }),
       }),
     }),
 
     FailedFetchBoards: ({ error }) => ({
       model: modifyFields(model, {
-        boardList: () => BoardList.Failed({ error }),
+        boardList: () => BoardList.Failure({ error }),
       }),
     }),
 
     SucceededFetchProjects: ({ projects }) => ({
       model: modifyFields(model, {
-        projectList: () => ProjectList.Loaded({ projects }),
+        projectList: () => ProjectList.Success({ data: projects }),
       }),
     }),
 
     FailedFetchProjects: ({ error }) => ({
       model: modifyFields(model, {
-        projectList: () => ProjectList.Failed({ error }),
+        projectList: () => ProjectList.Failure({ error }),
       }),
     }),
 
