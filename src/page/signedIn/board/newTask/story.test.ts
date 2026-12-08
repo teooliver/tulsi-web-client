@@ -262,20 +262,6 @@ describe('new Task', () => {
     )
   })
 
-  test('a rejected Session expires the Session', () => {
-    story(
-      update,
-      given(submittingInToDo),
-      message(
-        Message.FailedCreateTask({
-          columnId: toDo.column.id,
-          error: ApiError.Unauthorized(),
-        }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
-    )
-  })
-
   test('cancelling closes the form', () => {
     story(
       update,
@@ -412,15 +398,6 @@ describe('new Task', () => {
       model(model => {
         expect(model._tag === 'Open' && model.title).toBe('Write the spec')
       }),
-    )
-  })
-
-  test('a rejected Session while fetching Projects expires the Session', () => {
-    story(
-      update,
-      given(openIn(toDo.column.id, '')),
-      message(Message.FailedFetchProjects({ error: ApiError.Unauthorized() })),
-      expectOutMessage(OutMessage.ExpiredSession()),
     )
   })
 

@@ -155,9 +155,6 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
       })),
 
     FailedFetchProjects: ({ error }) => {
-      if (error._tag === 'Unauthorized') {
-        return { model, outMessage: OutMessage.ExpiredSession() }
-      }
       return whenOpen(model, open => ({
         model: modifyFields(open, {
           projectChoices: () => ProjectChoices.Failed({ error }),
@@ -196,9 +193,6 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
     },
 
     FailedCreateTask: ({ columnId, error }) => {
-      if (error._tag === 'Unauthorized') {
-        return { model, outMessage: OutMessage.ExpiredSession() }
-      }
       return whenOpen(model, open =>
         open.columnId === columnId
           ? {

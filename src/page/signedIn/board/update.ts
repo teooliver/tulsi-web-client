@@ -4,7 +4,7 @@ import { modifyFields } from 'foldkit/struct'
 
 import { Popover } from '@foldkit/ui'
 
-import { type Api, type ApiError } from '../../../api/client'
+import { type Api } from '../../../api/client'
 import {
   type BoardColumn,
   addTask,
@@ -15,12 +15,12 @@ import {
 import { type AccessToken } from '../../../domain/session'
 import { overlayFolds } from '../../../ui/overlay'
 import { FetchBoard, MoveTask, NavigateToBoardTask } from './command'
-import { Message, OutMessage } from './message'
+import { Message } from './message'
 import { BoardDetail, FailedMove, Model } from './model'
 import * as NewTask from './newTask'
 import * as TaskDrag from './taskDrag'
 
-type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
+type UpdateReturn = Update.Return<Model, Message, Api>
 type LoadReturn = Update.Return<Model, Message, Api>
 type DroppedTask = typeof TaskDrag.OutMessage.DroppedTask.Type
 
@@ -177,28 +177,8 @@ const foldNewTask = (token: AccessToken) =>
             addTask(boardColumns, columnId, task),
           ),
         }),
-      ExpiredSession: () => stepModel => ({ model: stepModel }),
-    }),
-    toParentOutMessage: NewTask.OutMessage.match<OutMessage | undefined>({
-      CreatedTask: () => undefined,
-      ExpiredSession: () => OutMessage.ExpiredSession(),
     }),
   })
-
-/** A 401 from any authorized request ends the Session. */
-const handleApiError = (
-  model: Model,
-  error: ApiError,
-  onOtherError: () => UpdateReturn,
-): UpdateReturn =>
-  Match.value(error).pipe(
-    Match.withReturnType<UpdateReturn>(),
-    Match.tag('Unauthorized', () => ({
-      model,
-      outMessage: OutMessage.ExpiredSession(),
-    })),
-    Match.orElse(onOtherError),
-  )
 
 export const update = (model: Model, message: Message, token: AccessToken) =>
   Message.match<UpdateReturn>(message, {
@@ -235,15 +215,13 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
         : { model },
 
     FailedFetchBoard: ({ boardId, error }) =>
-      handleApiError(model, error, () =>
-        isLoadingBoard(model, boardId)
-          ? {
-              model: modifyFields(model, {
-                boardDetail: () => BoardDetail.Failed({ boardId, error }),
-              }),
-            }
-          : { model },
-      ),
+      isLoadingBoard(model, boardId)
+        ? {
+            model: modifyFields(model, {
+              boardDetail: () => BoardDetail.Failed({ boardId, error }),
+            }),
+          }
+        : { model },
 
     GotTaskDragMessage: ({ message }) => foldTaskDrag(token)(model, message),
 
@@ -259,13 +237,12 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
 
     SucceededMoveTask: () => ({ model }),
 
-    FailedMoveTask: ({ taskId, fromColumnId, fromIndex, error }) =>
-      handleApiError(model, error, () => ({
-        model: undoMove(model, taskId, fromColumnId, fromIndex),
-        commands: [
-          Command.mapMessage(TaskDrag.focusTask(taskId), message =>
-            Message.GotTaskDragMessage({ message }),
-          ),
-        ],
-      })),
+    FailedMoveTask: ({ taskId, fromColumnId, fromIndex }) => ({
+      model: undoMove(model, taskId, fromColumnId, fromIndex),
+      commands: [
+        Command.mapMessage(TaskDrag.focusTask(taskId), message =>
+          Message.GotTaskDragMessage({ message }),
+        ),
+      ],
+    }),
   })

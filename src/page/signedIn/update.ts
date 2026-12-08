@@ -4,7 +4,7 @@ import { modifyFields } from 'foldkit/struct'
 
 import { Dialog } from '@foldkit/ui'
 
-import { type Api, type ApiError } from '../../api/client'
+import { type Api } from '../../api/client'
 import { type Board, type Project } from '../../api/generated'
 import { type AccessToken, type Session } from '../../domain/session'
 import { type SignedInRoute } from '../../route'
@@ -66,13 +66,8 @@ const foldNewBoard = (token: AccessToken) =>
     foldOutMessage: NewBoard.OutMessage.match<Update.Step<Model, Message, Api>>(
       {
         CreatedBoard: ({ board }) => addCreatedBoard(board),
-        ExpiredSession: () => stepModel => ({ model: stepModel }),
       },
     ),
-    toParentOutMessage: NewBoard.OutMessage.match<OutMessage | undefined>({
-      CreatedBoard: () => undefined,
-      ExpiredSession: () => OutMessage.ExpiredSession(),
-    }),
   })
 
 const fetchProjects = (model: Model): RouteReturn => ({
@@ -110,11 +105,6 @@ const foldNewProject = (token: AccessToken) =>
       Update.Step<Model, Message, Api>
     >({
       CreatedProject: ({ project }) => addCreatedProject(project),
-      ExpiredSession: () => stepModel => ({ model: stepModel }),
-    }),
-    toParentOutMessage: NewProject.OutMessage.match<OutMessage | undefined>({
-      CreatedProject: () => undefined,
-      ExpiredSession: () => OutMessage.ExpiredSession(),
     }),
   })
 
@@ -263,9 +253,6 @@ const foldTaskPage = (token: AccessToken) =>
     write: (model, nextTaskPage) =>
       modifyFields(model, { taskPage: () => nextTaskPage }),
     toParentMessage: message => Message.GotTaskPageMessage({ message }),
-    toParentOutMessage: TaskPage.OutMessage.match<OutMessage>({
-      ExpiredSession: () => OutMessage.ExpiredSession(),
-    }),
   })
 
 const foldBoardPage = (token: AccessToken) =>
@@ -276,9 +263,6 @@ const foldBoardPage = (token: AccessToken) =>
     write: (model, nextBoardPage) =>
       modifyFields(model, { boardPage: () => nextBoardPage }),
     toParentMessage: message => Message.GotBoardPageMessage({ message }),
-    toParentOutMessage: BoardPage.OutMessage.match<OutMessage>({
-      ExpiredSession: () => OutMessage.ExpiredSession(),
-    }),
   })
 
 const foldBoardConfigPage = (token: AccessToken) =>
@@ -291,25 +275,7 @@ const foldBoardConfigPage = (token: AccessToken) =>
     write: (model, nextBoardConfigPage) =>
       modifyFields(model, { boardConfigPage: () => nextBoardConfigPage }),
     toParentMessage: message => Message.GotBoardConfigPageMessage({ message }),
-    toParentOutMessage: BoardConfigPage.OutMessage.match<OutMessage>({
-      ExpiredSession: () => OutMessage.ExpiredSession(),
-    }),
   })
-
-/** A 401 from any authorized request ends the Session. */
-const handleApiError = (
-  model: Model,
-  error: ApiError,
-  onOtherError: () => UpdateReturn,
-): UpdateReturn =>
-  Match.value(error).pipe(
-    Match.withReturnType<UpdateReturn>(),
-    Match.tag('Unauthorized', () => ({
-      model,
-      outMessage: OutMessage.ExpiredSession(),
-    })),
-    Match.orElse(onOtherError),
-  )
 
 export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
@@ -328,8 +294,7 @@ export const update = (model: Model, message: Message) =>
       }),
     }),
 
-    FailedFetchCurrentUser: ({ error }) =>
-      handleApiError(model, error, () => ({ model })),
+    FailedFetchCurrentUser: () => ({ model }),
 
     SucceededFetchBoards: ({ boards }) => ({
       model: modifyFields(model, {
@@ -337,12 +302,11 @@ export const update = (model: Model, message: Message) =>
       }),
     }),
 
-    FailedFetchBoards: ({ error }) =>
-      handleApiError(model, error, () => ({
-        model: modifyFields(model, {
-          boardList: () => BoardList.Failed({ error }),
-        }),
-      })),
+    FailedFetchBoards: ({ error }) => ({
+      model: modifyFields(model, {
+        boardList: () => BoardList.Failed({ error }),
+      }),
+    }),
 
     SucceededFetchProjects: ({ projects }) => ({
       model: modifyFields(model, {
@@ -350,12 +314,11 @@ export const update = (model: Model, message: Message) =>
       }),
     }),
 
-    FailedFetchProjects: ({ error }) =>
-      handleApiError(model, error, () => ({
-        model: modifyFields(model, {
-          projectList: () => ProjectList.Failed({ error }),
-        }),
-      })),
+    FailedFetchProjects: ({ error }) => ({
+      model: modifyFields(model, {
+        projectList: () => ProjectList.Failed({ error }),
+      }),
+    }),
 
     GotNewBoardMessage: ({ message }) =>
       foldNewBoard(model.session.token)(model, message),

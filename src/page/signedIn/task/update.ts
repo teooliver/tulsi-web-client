@@ -2,7 +2,7 @@ import { Array, Match, Option } from 'effect'
 import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
-import { type Api, type ApiError } from '../../../api/client'
+import { type Api } from '../../../api/client'
 import { type TaskHistory as HistoryEvent } from '../../../api/generated'
 import { type AccessToken } from '../../../domain/session'
 import {
@@ -11,7 +11,7 @@ import {
   FetchTask,
   HISTORY_PAGE_SIZE,
 } from './command'
-import { Message, OutMessage } from './message'
+import { Message } from './message'
 import {
   ActionsMenu,
   HistoryDetail,
@@ -20,7 +20,7 @@ import {
   TaskDetail,
 } from './model'
 
-type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
+type UpdateReturn = Update.Return<Model, Message, Api>
 type LoadReturn = Update.Return<Model, Message, Api>
 
 // LOAD
@@ -118,21 +118,6 @@ const withLoadedHistory = (
     Match.orElse(() => model),
   )
 
-/** A 401 from any authorized request ends the Session. */
-const handleApiError = (
-  model: Model,
-  error: ApiError,
-  onOtherError: () => UpdateReturn,
-): UpdateReturn =>
-  Match.value(error).pipe(
-    Match.withReturnType<UpdateReturn>(),
-    Match.tag('Unauthorized', () => ({
-      model,
-      outMessage: OutMessage.ExpiredSession(),
-    })),
-    Match.orElse(onOtherError),
-  )
-
 // ACTIONS MENU
 
 const loadedTaskId = (model: Model): Option.Option<string> =>
@@ -197,15 +182,13 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
         : { model },
 
     FailedFetchTask: ({ taskId, error }) =>
-      handleApiError(model, error, () =>
-        isLoadingTask(model, taskId)
-          ? {
-              model: modifyFields(model, {
-                taskDetail: () => TaskDetail.Failed({ taskId, error }),
-              }),
-            }
-          : { model },
-      ),
+      isLoadingTask(model, taskId)
+        ? {
+            model: modifyFields(model, {
+              taskDetail: () => TaskDetail.Failed({ taskId, error }),
+            }),
+          }
+        : { model },
 
     ClickedRetryFetchHistory: () =>
       Match.value(model.historyDetail).pipe(
@@ -230,15 +213,13 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
         : { model },
 
     FailedFetchHistory: ({ taskId, error }) =>
-      handleApiError(model, error, () =>
-        isLoadingHistory(model, taskId)
-          ? {
-              model: modifyFields(model, {
-                historyDetail: () => HistoryDetail.Failed({ taskId, error }),
-              }),
-            }
-          : { model },
-      ),
+      isLoadingHistory(model, taskId)
+        ? {
+            model: modifyFields(model, {
+              historyDetail: () => HistoryDetail.Failed({ taskId, error }),
+            }),
+          }
+        : { model },
 
     ClickedShowOlderHistory: () =>
       Match.value(model.historyDetail).pipe(
@@ -279,14 +260,13 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
       ),
     }),
 
-    FailedFetchOlderHistory: ({ taskId, error }) =>
-      handleApiError(model, error, () => ({
-        model: withLoadedHistory(model, taskId, loaded =>
-          loaded.olderHistory._tag === 'Loading'
-            ? modifyFields(loaded, {
-                olderHistory: () => OlderHistory.Failed({ error }),
-              })
-            : loaded,
-        ),
-      })),
+    FailedFetchOlderHistory: ({ taskId, error }) => ({
+      model: withLoadedHistory(model, taskId, loaded =>
+        loaded.olderHistory._tag === 'Loading'
+          ? modifyFields(loaded, {
+              olderHistory: () => OlderHistory.Failed({ error }),
+            })
+          : loaded,
+      ),
+    }),
   })

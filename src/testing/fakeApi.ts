@@ -31,5 +31,5 @@ export const fakeApi = (routes: Readonly<Record<string, FakeRoute>>) => {
       )
     },
   )
-  return Layer.succeed(Api, makeApiClient(httpClient, BASE_URL))
+  return Layer.effect(Api, makeApiClient(httpClient, BASE_URL))
 }

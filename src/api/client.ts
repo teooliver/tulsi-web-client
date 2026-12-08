@@ -1,4 +1,14 @@
-import { Context, Effect, Layer, Match, Option, Redacted, Schema } from 'effect'
+import {
+  Context,
+  Effect,
+  Layer,
+  Match,
+  Option,
+  PubSub,
+  Redacted,
+  Schema,
+  Stream,
+} from 'effect'
 import {
   HttpClient,
   HttpClientError,
@@ -96,34 +106,49 @@ export const toApiError = (error: unknown): Effect.Effect<ApiError> => {
 
 // CLIENT
 
+const UNAUTHORIZED_STATUS = 401
+
 export type ApiClient = Readonly<{
   anonymous: TulsiApi
   authorized: (token: Redacted.Redacted<string>) => TulsiApi
+  /** Each access token the API rejected with a 401, as it happens. */
+  rejectedTokens: Stream.Stream<Redacted.Redacted<string>>
 }>
 
 export const makeApiClient = (
   httpClient: HttpClient.HttpClient,
   baseUrl: string,
-): ApiClient => {
-  const base = httpClient.pipe(
-    HttpClient.mapRequest(HttpClientRequest.prependUrl(baseUrl)),
-    HttpClient.mapRequest(HttpClientRequest.acceptJson),
-  )
-  return {
-    anonymous: make(base),
-    authorized: token =>
-      make(
-        base.pipe(HttpClient.mapRequest(HttpClientRequest.bearerToken(token))),
-      ),
-  }
-}
+): Effect.Effect<ApiClient> =>
+  Effect.map(PubSub.unbounded<Redacted.Redacted<string>>(), rejected => {
+    const base = httpClient.pipe(
+      HttpClient.mapRequest(HttpClientRequest.prependUrl(baseUrl)),
+      HttpClient.mapRequest(HttpClientRequest.acceptJson),
+    )
+    const reportRejected =
+      (token: Redacted.Redacted<string>) =>
+      (response: HttpClientResponse.HttpClientResponse) =>
+        response.status === UNAUTHORIZED_STATUS
+          ? PubSub.publish(rejected, token)
+          : Effect.void
+    return {
+      anonymous: make(base),
+      authorized: token =>
+        make(
+          base.pipe(
+            HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
+            HttpClient.tap(reportRejected(token)),
+          ),
+        ),
+      rejectedTokens: Stream.fromPubSub(rejected),
+    }
+  })
 
 export class Api extends Context.Service<Api, ApiClient>()('Api') {
   static readonly layer = Layer.effect(
     this,
     Effect.gen(function* () {
       const httpClient = yield* HttpClient.HttpClient
-      return makeApiClient(httpClient, API_URL)
+      return yield* makeApiClient(httpClient, API_URL)
     }),
   ).pipe(Layer.provide(Http.layer))
 }

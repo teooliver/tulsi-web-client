@@ -2,7 +2,7 @@ import { Array, Match, Option, String } from 'effect'
 import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
-import { type Api, type ApiError } from '../../../api/client'
+import { type Api } from '../../../api/client'
 import { type Board, type Column } from '../../../api/generated'
 import {
   BoardColumn,
@@ -25,7 +25,7 @@ import {
   RenameColumn,
   SaveColumnOrder,
 } from './command'
-import { Message, OutMessage } from './message'
+import { Message } from './message'
 import {
   ColumnAction,
   ColumnOrder,
@@ -36,7 +36,7 @@ import {
 } from './model'
 import * as NewColumn from './newColumn'
 
-type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
+type UpdateReturn = Update.Return<Model, Message, Api>
 type LoadReturn = Update.Return<Model, Message, Api>
 type LoadedBoard = Readonly<{
   board: Board
@@ -348,28 +348,8 @@ const foldNewColumn = (placement: NewColumn.Placement) =>
       CreatedColumn:
         ({ column }) =>
         stepModel => ({ model: addCreatedColumn(stepModel, column) }),
-      ExpiredSession: () => stepModel => ({ model: stepModel }),
-    }),
-    toParentOutMessage: NewColumn.OutMessage.match<OutMessage | undefined>({
-      CreatedColumn: () => undefined,
-      ExpiredSession: () => OutMessage.ExpiredSession(),
     }),
   })
-
-/** A 401 from any authorized request ends the Session. */
-const handleApiError = (
-  model: Model,
-  error: ApiError,
-  onOtherError: () => UpdateReturn,
-): UpdateReturn =>
-  Match.value(error).pipe(
-    Match.withReturnType<UpdateReturn>(),
-    Match.tag('Unauthorized', () => ({
-      model,
-      outMessage: OutMessage.ExpiredSession(),
-    })),
-    Match.orElse(onOtherError),
-  )
 
 // UPDATE
 
@@ -392,15 +372,13 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
         : { model },
 
     FailedFetchBoard: ({ boardId, error }) =>
-      handleApiError(model, error, () =>
-        isLoadingBoard(model, boardId)
-          ? {
-              model: modifyFields(model, {
-                boardDetail: () => BoardDetail.Failed({ boardId, error }),
-              }),
-            }
-          : { model },
-      ),
+      isLoadingBoard(model, boardId)
+        ? {
+            model: modifyFields(model, {
+              boardDetail: () => BoardDetail.Failed({ boardId, error }),
+            }),
+          }
+        : { model },
 
     GotNewColumnMessage: ({ message }) =>
       Option.match(loadedBoard(model), {
@@ -424,10 +402,8 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
       model: modifyFields(model, { columnOrder: () => ColumnOrder.Saved() }),
     }),
 
-    FailedSaveColumnOrder: ({ error }) =>
-      handleApiError(model, error, () =>
-        reloadAfter(model, FailedChange.Reorder(), token),
-      ),
+    FailedSaveColumnOrder: () =>
+      reloadAfter(model, FailedChange.Reorder(), token),
 
     ClickedRenameColumn: ({ columnId }) =>
       isDeletingAColumn(model)
@@ -480,20 +456,17 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
     }),
 
     FailedRenameColumn: ({ columnId, error }) =>
-      handleApiError(model, error, () =>
-        withRenaming(model, renaming =>
-          renaming.columnId === columnId
-            ? {
-                model: modifyFields(model, {
-                  columnAction: () =>
-                    modifyFields(renaming, {
-                      submission: submission =>
-                        recordFailure(submission, error),
-                    }),
-                }),
-              }
-            : { model },
-        ),
+      withRenaming(model, renaming =>
+        renaming.columnId === columnId
+          ? {
+              model: modifyFields(model, {
+                columnAction: () =>
+                  modifyFields(renaming, {
+                    submission: submission => recordFailure(submission, error),
+                  }),
+              }),
+            }
+          : { model },
       ),
 
     ClickedDeleteColumn: ({ columnId }) =>
@@ -539,12 +512,11 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
       model: removeDeletedColumn(model, columnId, destination),
     }),
 
-    FailedDeleteColumn: ({ columnId, error }) =>
-      handleApiError(model, error, () => {
-        const columnName = Option.match(findColumn(model, columnId), {
-          onNone: () => 'The Column',
-          onSome: ({ column }) => `"${column.name}"`,
-        })
-        return reloadAfter(model, FailedChange.Delete({ columnName }), token)
-      }),
+    FailedDeleteColumn: ({ columnId }) => {
+      const columnName = Option.match(findColumn(model, columnId), {
+        onNone: () => 'The Column',
+        onSome: ({ column }) => `"${column.name}"`,
+      })
+      return reloadAfter(model, FailedChange.Delete({ columnName }), token)
+    },
   })

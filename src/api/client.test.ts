@@ -1,4 +1,4 @@
-import { Effect, Redacted } from 'effect'
+import { Effect, Fiber, Option, Redacted, Stream } from 'effect'
 import {
   HttpClient,
   HttpClientError,
@@ -7,7 +7,13 @@ import {
 } from 'effect/http'
 import { describe, expect, test } from 'vitest'
 
-import { ApiError, catchApiError, makeApiClient, toApiError } from './client'
+import {
+  type ApiClient,
+  ApiError,
+  catchApiError,
+  makeApiClient,
+  toApiError,
+} from './client'
 
 const BASE_URL = 'http://api.test'
 
@@ -25,7 +31,7 @@ const respondWith = (status: number, body?: unknown) => {
       ),
     )
   })
-  return { api: makeApiClient(httpClient, BASE_URL), requests }
+  return { api: Effect.runSync(makeApiClient(httpClient, BASE_URL)), requests }
 }
 
 const user = {
@@ -66,6 +72,59 @@ describe('makeApiClient', () => {
     )
 
     expect(requests[0]?.headers['authorization']).toBe('Bearer jwt')
+  })
+})
+
+/** Waits briefly for a rejected token, longer than any fake response takes. */
+const REJECTION_WAIT = '50 millis'
+
+const rejectedTokenAfter = <A, E>(api: ApiClient, call: Effect.Effect<A, E>) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const rejected = yield* api.rejectedTokens.pipe(
+          Stream.runHead,
+          Effect.timeoutOption(REJECTION_WAIT),
+          Effect.map(Option.flatten),
+          Effect.forkScoped,
+        )
+        yield* Effect.yieldNow
+        yield* Effect.ignore(call)
+        return yield* Fiber.join(rejected)
+      }),
+    ),
+  )
+
+describe('rejectedTokens', () => {
+  test('a 401 to an authorized request reports its access token', async () => {
+    const { api } = respondWith(401, { error: 'Invalid token' })
+    const token = Redacted.make('jwt')
+
+    const maybeRejected = await rejectedTokenAfter(
+      api,
+      api.authorized(token).listTasks(undefined),
+    )
+
+    expect(Option.map(maybeRejected, Redacted.value)).toEqual(
+      Option.some('jwt'),
+    )
+  })
+
+  test('a 401 to sign in reports nothing', async () => {
+    const { api } = respondWith(401, { error: 'Invalid credentials' })
+    expect(await rejectedTokenAfter(api, api.anonymous.login(signIn))).toEqual(
+      Option.none(),
+    )
+  })
+
+  test('other failures report nothing', async () => {
+    const { api } = respondWith(500)
+    expect(
+      await rejectedTokenAfter(
+        api,
+        api.authorized(Redacted.make('jwt')).listTasks(undefined),
+      ),
+    ).toEqual(Option.none())
   })
 })
 
@@ -146,7 +205,7 @@ describe('toApiError', () => {
         }),
       ),
     )
-    const api = makeApiClient(httpClient, BASE_URL)
+    const api = Effect.runSync(makeApiClient(httpClient, BASE_URL))
     expect(await failureOf(api.anonymous.login(signIn))).toEqual(
       ApiError.NetworkError(),
     )

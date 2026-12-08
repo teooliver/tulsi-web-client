@@ -6,9 +6,10 @@ import { Dialog } from '@foldkit/ui'
 
 import { ApiError } from './api/client'
 import { ClearSession, RedirectToHome, RedirectToSignIn } from './command'
+import { makeAccessToken } from './domain/session'
 import { init } from './main'
 import { Message } from './message'
-import { SignedIn } from './model'
+import { SignedIn, SignedOut } from './model'
 import { FetchBoard } from './page/signedIn/board/command'
 import {
   FetchBoards,
@@ -174,17 +175,11 @@ describe('update', () => {
     )
   })
 
-  test('a rejected Session signs the User out', () => {
+  test('a rejected access token of the current Session signs the User out', () => {
     story(
       update,
       given(SignedIn.init(AppRoute.Home(), adaSession)),
-      message(
-        Message.GotSignedInMessage({
-          message: SignedInMessage.FailedFetchCurrentUser({
-            error: ApiError.Unauthorized(),
-          }),
-        }),
-      ),
+      message(Message.ExpiredSession({ token: adaSession.token })),
       Command.expectExact(ClearSession, RedirectToSignIn),
       model(model => {
         expect(model._tag).toBe('SignedOut')
@@ -194,6 +189,34 @@ describe('update', () => {
         [ClearSession, Message.SucceededClearSession()],
         [RedirectToSignIn, Message.CompletedNavigateInternal()],
       ),
+    )
+  })
+
+  test('a rejected access token from an earlier Session is ignored', () => {
+    const signedIn = SignedIn.init(AppRoute.Home(), adaSession)
+    story(
+      update,
+      given(signedIn),
+      message(
+        Message.ExpiredSession({ token: makeAccessToken('earlier-token') }),
+      ),
+      Command.expectNone(),
+      model(model => {
+        expect(model).toEqual(signedIn)
+      }),
+    )
+  })
+
+  test('a rejected access token while signed out is ignored', () => {
+    const signedOut = SignedOut.init(AppRoute.SignIn())
+    story(
+      update,
+      given(signedOut),
+      message(Message.ExpiredSession({ token: adaSession.token })),
+      Command.expectNone(),
+      model(model => {
+        expect(model).toEqual(signedOut)
+      }),
     )
   })
 

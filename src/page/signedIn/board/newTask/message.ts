@@ -29,6 +29,5 @@ export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
   CreatedTask: { columnId: Schema.String, task: Task },
-  ExpiredSession: {},
 })
 export type OutMessage = typeof OutMessage.Type

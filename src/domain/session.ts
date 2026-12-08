@@ -13,6 +13,12 @@ export type AccessToken = typeof AccessToken.Type
 export const makeAccessToken = (token: string): AccessToken =>
   Redacted.make(token, { label: ACCESS_TOKEN_LABEL })
 
+/** Whether two access tokens are the same token. */
+export const isSameAccessToken = (
+  token: AccessToken,
+  otherToken: AccessToken,
+): boolean => Redacted.value(token) === Redacted.value(otherToken)
+
 export const Session = Schema.Struct({ token: AccessToken, user: User })
 export type Session = typeof Session.Type
 

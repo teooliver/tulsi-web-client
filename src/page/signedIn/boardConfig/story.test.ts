@@ -1,12 +1,5 @@
 import { Array, Option } from 'effect'
-import {
-  Command,
-  expectOutMessage,
-  given,
-  message,
-  model,
-  story,
-} from 'foldkit/story'
+import { Command, given, message, model, story } from 'foldkit/story'
 import { modifyFields } from 'foldkit/struct'
 import { describe, expect, test } from 'vitest'
 
@@ -21,7 +14,7 @@ import {
 import { Submission } from '../../../ui/submission'
 import { BoardDetail } from '../board'
 import { FetchBoardConfig, SaveColumnOrder } from './command'
-import { Message, OutMessage } from './message'
+import { Message } from './message'
 import {
   ColumnAction,
   ColumnOrder,
@@ -117,21 +110,6 @@ describe('reordering', () => {
     )
   })
 
-  test('a rejected Session while saving the order expires the Session', () => {
-    story(
-      update,
-      given(
-        modifyFields(roadmapConfig, {
-          columnOrder: () => ColumnOrder.Saving(),
-        }),
-      ),
-      message(
-        Message.FailedSaveColumnOrder({ error: ApiError.Unauthorized() }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
-    )
-  })
-
   test('a move saves only the Positions that changed', () => {
     story(
       update,
@@ -202,28 +180,6 @@ describe('renaming', () => {
       Command.expectNone(),
     )
   })
-
-  test('a rejected Session while renaming expires the Session', () => {
-    story(
-      update,
-      given(
-        withColumnAction(
-          ColumnAction.Renaming({
-            columnId: toDo.column.id,
-            name: 'Backlog',
-            submission: Submission.Submitting(),
-          }),
-        ),
-      ),
-      message(
-        Message.FailedRenameColumn({
-          columnId: toDo.column.id,
-          error: ApiError.Unauthorized(),
-        }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
-    )
-  })
 })
 
 describe('deleting', () => {
@@ -279,38 +235,9 @@ describe('deleting', () => {
       ),
     )
   })
-
-  test('a rejected Session while deleting expires the Session', () => {
-    story(
-      update,
-      given(deletingToDo),
-      message(
-        Message.FailedDeleteColumn({
-          columnId: toDo.column.id,
-          error: ApiError.Unauthorized(),
-        }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
-    )
-  })
 })
 
 describe('board config', () => {
-  test('a rejected Session while adding a Column expires the Session', () => {
-    story(
-      update,
-      given(roadmapConfig),
-      message(
-        Message.GotNewColumnMessage({
-          message: NewColumn.Message.FailedCreateColumn({
-            error: ApiError.Unauthorized(),
-          }),
-        }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
-    )
-  })
-
   test('a Column created for another Board is not shown on this one', () => {
     story(
       update,

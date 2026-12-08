@@ -111,20 +111,6 @@ describe('new Board', () => {
     )
   })
 
-  test('a rejected Session expires the Session', () => {
-    story(
-      update,
-      given(opened),
-      message(Message.UpdatedName({ value: 'Roadmap' })),
-      message(Message.SubmittedForm()),
-      Command.resolve(
-        CreateBoard,
-        Message.FailedCreateBoard({ error: ApiError.Unauthorized() }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
-    )
-  })
-
   test('a Board created while no form is submitting leaves the form alone', () => {
     story(
       update,

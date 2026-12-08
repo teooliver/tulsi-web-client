@@ -102,15 +102,6 @@ describe('new Column', () => {
     )
   })
 
-  test('a rejected Session expires the Session', () => {
-    story(
-      update,
-      given(submitting),
-      message(Message.FailedCreateColumn({ error: ApiError.Unauthorized() })),
-      expectOutMessage(OutMessage.ExpiredSession()),
-    )
-  })
-
   test('cancelling closes the form', () => {
     story(
       update,

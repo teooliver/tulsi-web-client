@@ -115,20 +115,6 @@ describe('new Project', () => {
     )
   })
 
-  test('a rejected Session expires the Session', () => {
-    story(
-      update,
-      given(opened),
-      message(Message.UpdatedName({ value: 'Launch' })),
-      message(Message.SubmittedForm()),
-      Command.resolve(
-        CreateProject,
-        Message.FailedCreateProject({ error: ApiError.Unauthorized() }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
-    )
-  })
-
   test('a Project created while no form is submitting leaves the form alone', () => {
     story(
       update,

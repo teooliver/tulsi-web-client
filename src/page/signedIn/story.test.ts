@@ -1,7 +1,6 @@
 import {
   Command,
   expectNoOutMessage,
-  expectOutMessage,
   given,
   message,
   model,
@@ -19,7 +18,7 @@ import * as BoardPage from './board'
 import { FetchBoard } from './board/command'
 import { FetchBoardConfig } from './boardConfig/command'
 import { FetchBoards, NavigateToBoard } from './command'
-import { Message, OutMessage } from './message'
+import { Message } from './message'
 import { BoardList, init } from './model'
 import * as NewBoard from './newBoard'
 import * as TaskPage from './task'
@@ -95,15 +94,6 @@ describe('boards', () => {
       }),
     )
   })
-
-  test('a rejected Session while fetching expires the Session', () => {
-    story(
-      update,
-      given(loadingBoards),
-      message(Message.FailedFetchBoards({ error: ApiError.Unauthorized() })),
-      expectOutMessage(OutMessage.ExpiredSession()),
-    )
-  })
 })
 
 describe('new Board', () => {
@@ -137,21 +127,6 @@ describe('new Board', () => {
         FetchBoards,
         Message.SucceededFetchBoards({ boards: [roadmap] }),
       ),
-    )
-  })
-
-  test('a rejected Session while creating expires the Session', () => {
-    story(
-      update,
-      given(loadingBoards),
-      message(
-        Message.GotNewBoardMessage({
-          message: NewBoard.Message.FailedCreateBoard({
-            error: ApiError.Unauthorized(),
-          }),
-        }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
     )
   })
 })
@@ -275,22 +250,6 @@ describe('task', () => {
         Dialog.Message.CompletedCloseDialog(),
       ),
       Command.resolve(NavigateToBoard, Message.CompletedNavigateToBoard()),
-    )
-  })
-
-  test('a rejected Session while fetching the Task expires the Session', () => {
-    story(
-      update,
-      given(changeRoute(init(onRoadmap, adaSession), onWriteSpec).model),
-      message(
-        Message.GotTaskPageMessage({
-          message: TaskPage.Message.FailedFetchTask({
-            taskId: writeSpec.id,
-            error: ApiError.Unauthorized(),
-          }),
-        }),
-      ),
-      expectOutMessage(OutMessage.ExpiredSession()),
     )
   })
 })
