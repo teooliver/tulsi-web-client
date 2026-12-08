@@ -7,7 +7,7 @@ import {
 } from 'effect/http'
 import { describe, expect, test } from 'vitest'
 
-import { ApiError, makeApiClient, toApiError } from './client'
+import { ApiError, catchApiError, makeApiClient, toApiError } from './client'
 
 const BASE_URL = 'http://api.test'
 
@@ -150,5 +150,31 @@ describe('toApiError', () => {
     expect(await failureOf(api.anonymous.login(signIn))).toEqual(
       ApiError.NetworkError(),
     )
+  })
+
+  test('an ApiError passes through unchanged', async () => {
+    const notFound = ApiError.NotFound()
+    expect(await Effect.runPromise(toApiError(notFound))).toBe(notFound)
+  })
+})
+
+describe('catchApiError', () => {
+  test('turns a failed call into the failed Message', async () => {
+    const { api } = respondWith(404)
+    const command = api.anonymous
+      .login(signIn)
+      .pipe(catchApiError(error => ({ failedWith: error })))
+    expect(await Effect.runPromise(command)).toEqual({
+      failedWith: ApiError.NotFound(),
+    })
+  })
+
+  test('keeps an ApiError raised inside a combined call', async () => {
+    const command = Effect.fail(ApiError.Conflict()).pipe(
+      catchApiError(error => ({ failedWith: error })),
+    )
+    expect(await Effect.runPromise(command)).toEqual({
+      failedWith: ApiError.Conflict(),
+    })
   })
 })

@@ -66,8 +66,14 @@ const hasResponse = (
   error.response !== null &&
   'status' in error.response
 
-/** Maps any failure from a generated API call into an ApiError. */
+const isApiError = Schema.is(ApiError)
+
+/** Maps any failure from a generated API call into an ApiError. An ApiError
+ * passes through unchanged. */
 export const toApiError = (error: unknown): Effect.Effect<ApiError> => {
+  if (isApiError(error)) {
+    return Effect.succeed(error)
+  }
   if (HttpClientError.isHttpClientError(error)) {
     return Option.match(Option.fromNullishOr(error.response), {
       onNone: () =>
@@ -121,3 +127,29 @@ export class Api extends Context.Service<Api, ApiClient>()('Api') {
     }),
   ).pipe(Layer.provide(Http.layer))
 }
+
+// COMMANDS
+
+/** The client for requests made as the signed-in User. */
+export const authorizedApi = (
+  token: Redacted.Redacted<string>,
+): Effect.Effect<TulsiApi, never, Api> =>
+  Effect.map(Api, api => api.authorized(token))
+
+/** Turns a failed call's error into an ApiError, keeping it as a failure. Use
+ * it inside an Effect that combines several calls. */
+export const failWithApiError = (
+  error: unknown,
+): Effect.Effect<never, ApiError> =>
+  Effect.flatMap(toApiError(error), Effect.fail)
+
+/** Ends a Command's Effect: any failure becomes the Message built from its
+ * ApiError, so the Command never fails. */
+export const catchApiError =
+  <FailedMessage>(toFailedMessage: (error: ApiError) => FailedMessage) =>
+  <A, E, R>(
+    effect: Effect.Effect<A, E, R>,
+  ): Effect.Effect<A | FailedMessage, never, R> =>
+    Effect.catch(effect, error =>
+      Effect.map(toApiError(error), toFailedMessage),
+    )

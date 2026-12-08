@@ -3,7 +3,7 @@ import { Command } from 'foldkit'
 import { pushUrl } from 'foldkit/navigation'
 
 import { fetchBoardWithColumns } from '../../../api/board'
-import { Api, toApiError } from '../../../api/client'
+import { authorizedApi, catchApiError, toApiError } from '../../../api/client'
 import { AccessToken } from '../../../domain/session'
 import { boardTaskRouter } from '../../../route'
 import { Message } from './message'
@@ -16,9 +16,7 @@ export const FetchBoard = Command.define('FetchBoard', {
       Effect.map(({ board, boardColumns }) =>
         Message.SucceededFetchBoard({ board, boardColumns }),
       ),
-      Effect.catch(error =>
-        Effect.succeed(Message.FailedFetchBoard({ boardId, error })),
-      ),
+      catchApiError(error => Message.FailedFetchBoard({ boardId, error })),
     ),
 })
 
@@ -33,8 +31,8 @@ export const MoveTask = Command.define('MoveTask', {
   messages: [Message.SucceededMoveTask, Message.FailedMoveTask],
   execute: ({ token, taskId, fromColumnId, fromIndex, toColumnId }) =>
     Effect.gen(function* () {
-      const api = yield* Api
-      const task = yield* api.authorized(token).moveTaskToColumn(taskId, {
+      const api = yield* authorizedApi(token)
+      const task = yield* api.moveTaskToColumn(taskId, {
         payload: { column_id: toColumnId },
       })
       return Message.SucceededMoveTask({ task })

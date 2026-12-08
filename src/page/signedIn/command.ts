@@ -2,7 +2,7 @@ import { Effect, Schema } from 'effect'
 import { Command } from 'foldkit'
 import { pushUrl } from 'foldkit/navigation'
 
-import { Api, toApiError } from '../../api/client'
+import { authorizedApi, catchApiError } from '../../api/client'
 import { AccessToken } from '../../domain/session'
 import { boardRouter } from '../../route'
 import { Message } from './message'
@@ -12,16 +12,10 @@ export const FetchCurrentUser = Command.define('FetchCurrentUser', {
   messages: [Message.SucceededFetchCurrentUser, Message.FailedFetchCurrentUser],
   execute: ({ token }) =>
     Effect.gen(function* () {
-      const api = yield* Api
-      const user = yield* api.authorized(token).me(undefined)
+      const api = yield* authorizedApi(token)
+      const user = yield* api.me(undefined)
       return Message.SucceededFetchCurrentUser({ user })
-    }).pipe(
-      Effect.catch(error =>
-        Effect.map(toApiError(error), apiError =>
-          Message.FailedFetchCurrentUser({ error: apiError }),
-        ),
-      ),
-    ),
+    }).pipe(catchApiError(error => Message.FailedFetchCurrentUser({ error }))),
 })
 
 export const FetchBoards = Command.define('FetchBoards', {
@@ -29,16 +23,10 @@ export const FetchBoards = Command.define('FetchBoards', {
   messages: [Message.SucceededFetchBoards, Message.FailedFetchBoards],
   execute: ({ token }) =>
     Effect.gen(function* () {
-      const api = yield* Api
-      const boards = yield* api.authorized(token).listBoards(undefined)
+      const api = yield* authorizedApi(token)
+      const boards = yield* api.listBoards(undefined)
       return Message.SucceededFetchBoards({ boards })
-    }).pipe(
-      Effect.catch(error =>
-        Effect.map(toApiError(error), apiError =>
-          Message.FailedFetchBoards({ error: apiError }),
-        ),
-      ),
-    ),
+    }).pipe(catchApiError(error => Message.FailedFetchBoards({ error }))),
 })
 
 export const FetchProjects = Command.define('FetchProjects', {
@@ -46,16 +34,10 @@ export const FetchProjects = Command.define('FetchProjects', {
   messages: [Message.SucceededFetchProjects, Message.FailedFetchProjects],
   execute: ({ token }) =>
     Effect.gen(function* () {
-      const api = yield* Api
-      const projects = yield* api.authorized(token).listProjects(undefined)
+      const api = yield* authorizedApi(token)
+      const projects = yield* api.listProjects(undefined)
       return Message.SucceededFetchProjects({ projects })
-    }).pipe(
-      Effect.catch(error =>
-        Effect.map(toApiError(error), apiError =>
-          Message.FailedFetchProjects({ error: apiError }),
-        ),
-      ),
-    ),
+    }).pipe(catchApiError(error => Message.FailedFetchProjects({ error }))),
 })
 
 export const NavigateToBoard = Command.define('NavigateToBoard', {

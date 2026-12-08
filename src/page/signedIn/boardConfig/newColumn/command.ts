@@ -1,7 +1,7 @@
 import { Effect, Schema } from 'effect'
 import { Command, Dom } from 'foldkit'
 
-import { Api, toApiError } from '../../../../api/client'
+import { authorizedApi, catchApiError } from '../../../../api/client'
 import { AccessToken } from '../../../../domain/session'
 import { Message } from './message'
 import { NAME_INPUT_ID } from './model'
@@ -16,18 +16,12 @@ export const CreateColumn = Command.define('CreateColumn', {
   messages: [Message.SucceededCreateColumn, Message.FailedCreateColumn],
   execute: ({ token, boardId, name, position }) =>
     Effect.gen(function* () {
-      const api = yield* Api
-      const column = yield* api.authorized(token).createColumn(boardId, {
+      const api = yield* authorizedApi(token)
+      const column = yield* api.createColumn(boardId, {
         payload: { name, position },
       })
       return Message.SucceededCreateColumn({ column })
-    }).pipe(
-      Effect.catch(error =>
-        Effect.map(toApiError(error), apiError =>
-          Message.FailedCreateColumn({ error: apiError }),
-        ),
-      ),
-    ),
+    }).pipe(catchApiError(error => Message.FailedCreateColumn({ error }))),
 })
 
 export const FocusNameInput = Command.define('FocusNameInput', {
