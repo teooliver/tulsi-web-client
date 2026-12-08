@@ -1,5 +1,5 @@
 import { Array, Option, String } from 'effect'
-import { Submodel } from 'foldkit'
+import { AsyncData, Submodel } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { Button, Popover } from '@foldkit/ui'
@@ -10,7 +10,7 @@ import { type BoardColumn, byPosition } from '../../../domain/board'
 import { boardConfigRouter, boardsRouter } from '../../../route'
 import { loadFailedView, statusView } from '../../../ui/notice'
 import { Message } from './message'
-import { BoardDetail, type FailedMove, Model } from './model'
+import { type FailedMove, Model } from './model'
 import * as NewTask from './newTask'
 import * as TaskDrag from './taskDrag'
 import styles from './view.module.css'
@@ -381,11 +381,11 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
     [],
     [
       h.a([h.Href(boardsRouter()), h.Class(styles.backLink)], ['← All Boards']),
-      BoardDetail.match(model.boardDetail, {
-        NotAsked: () => h.empty,
-        Loading: () => statusView('Loading Board…', h),
-        Failed: ({ error }) => boardFailedView(error, h),
-        Loaded: ({ board, boardColumns }) =>
+      AsyncData.matchDataSplitEmpty(model.boardDetail.data, {
+        onIdle: () => h.empty,
+        onLoading: () => statusView('Loading Board…', h),
+        onFailure: error => boardFailedView(error, h),
+        onData: ({ board, boardColumns }) =>
           loadedView(model, board, boardColumns, h),
       }),
     ],

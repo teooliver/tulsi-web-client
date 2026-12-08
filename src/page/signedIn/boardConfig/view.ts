@@ -1,5 +1,5 @@
 import { Array, Option } from 'effect'
-import { Submodel } from 'foldkit'
+import { AsyncData, Submodel } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { Button, Select } from '@foldkit/ui'
@@ -25,7 +25,6 @@ import {
   isSubmitting,
   submissionErrorText,
 } from '../../../ui/submission'
-import { BoardDetail } from '../board'
 import { Message } from './message'
 import {
   CANCEL_DELETE_COLUMN_ID,
@@ -566,11 +565,11 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
         onNone: () => h.empty,
         onSome: failedChange => failedChangeView(failedChange, h),
       }),
-      BoardDetail.match(model.boardDetail, {
-        NotAsked: () => h.empty,
-        Loading: () => statusView('Loading Board config…', h),
-        Failed: ({ error }) => boardFailedView(error, h),
-        Loaded: ({ board, boardColumns }) =>
+      AsyncData.matchDataSplitEmpty(model.boardDetail.data, {
+        onIdle: () => h.empty,
+        onLoading: () => statusView('Loading Board config…', h),
+        onFailure: error => boardFailedView(error, h),
+        onData: ({ board, boardColumns }) =>
           loadedView(model, board, boardColumns, h),
       }),
     ],

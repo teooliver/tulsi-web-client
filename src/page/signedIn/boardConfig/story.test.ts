@@ -11,8 +11,8 @@ import {
   roadmap,
   toDo,
 } from '../../../testing/fixture'
+import * as RemoteData from '../../../ui/remoteData'
 import { Submission } from '../../../ui/submission'
-import { BoardDetail } from '../board'
 import { FetchBoardConfig, SaveColumnOrder } from './command'
 import { Message } from './message'
 import {
@@ -31,7 +31,10 @@ const update = (model: Model, message: Message) =>
 
 const roadmapConfig = modifyFields(init(), {
   boardDetail: () =>
-    BoardDetail.Loaded({ board: roadmap, boardColumns: [toDo, inProgress] }),
+    RemoteData.loaded(roadmap.id, {
+      board: roadmap,
+      boardColumns: [toDo, inProgress],
+    }),
 })
 
 const withColumnAction = (columnAction: ColumnAction): Model =>
@@ -45,9 +48,11 @@ const deletingToDo = withColumnAction(
 )
 
 const columnIds = (model: Model) =>
-  model.boardDetail._tag === 'Loaded'
-    ? Array.map(model.boardDetail.boardColumns, ({ column }) => column.id)
-    : []
+  Option.match(RemoteData.getData(model.boardDetail), {
+    onNone: () => [],
+    onSome: ({ boardColumns }) =>
+      Array.map(boardColumns, ({ column }) => column.id),
+  })
 
 describe('reordering', () => {
   test('a Column cannot move again until the new order is saved', () => {
@@ -95,9 +100,7 @@ describe('reordering', () => {
       ),
       message(Message.FailedSaveColumnOrder({ error: ApiError.ServerError() })),
       model(model => {
-        expect(model.boardDetail).toEqual(
-          BoardDetail.Loading({ boardId: roadmap.id }),
-        )
+        expect(model.boardDetail).toEqual(RemoteData.load(roadmap.id))
         expect(model.maybeFailedChange).toEqual(
           Option.some(FailedChange.Reorder()),
         )
@@ -116,7 +119,7 @@ describe('reordering', () => {
       given(
         modifyFields(roadmapConfig, {
           boardDetail: () =>
-            BoardDetail.Loaded({
+            RemoteData.loaded(roadmap.id, {
               board: roadmap,
               boardColumns: [toDo, inProgress, done],
             }),
@@ -186,7 +189,7 @@ describe('deleting', () => {
   test('a Column with no neighbour lets its Tasks leave the Board by default', () => {
     const onlyToDo = modifyFields(init(), {
       boardDetail: () =>
-        BoardDetail.Loaded({ board: roadmap, boardColumns: [toDo] }),
+        RemoteData.loaded(roadmap.id, { board: roadmap, boardColumns: [toDo] }),
     })
     const deleteClick = update(
       onlyToDo,
@@ -265,9 +268,7 @@ describe('board config', () => {
         Message.SucceededFetchBoard({ board: roadmap, boardColumns: [toDo] }),
       ),
       model(model => {
-        expect(model.boardDetail).toEqual(
-          BoardDetail.Loading({ boardId: 'another-board' }),
-        )
+        expect(model.boardDetail).toEqual(RemoteData.load('another-board'))
       }),
     )
   })

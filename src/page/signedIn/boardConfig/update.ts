@@ -1,9 +1,9 @@
-import { Array, Match, Option, String } from 'effect'
+import { Array, Match, Option, Result, String } from 'effect'
 import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
 import { type Api } from '../../../api/client'
-import { type Board, type Column } from '../../../api/generated'
+import { type Column } from '../../../api/generated'
 import {
   BoardColumn,
   type ColumnDirection,
@@ -15,8 +15,9 @@ import {
   nextColumnPosition,
 } from '../../../domain/board'
 import { type AccessToken } from '../../../domain/session'
+import * as RemoteData from '../../../ui/remoteData'
 import { Submission, isSubmitting, recordFailure } from '../../../ui/submission'
-import { BoardDetail } from '../board'
+import { type LoadedBoard } from '../board'
 import {
   DeleteColumn,
   FetchBoardConfig,
@@ -38,10 +39,6 @@ import * as NewColumn from './newColumn'
 
 type UpdateReturn = Update.Return<Model, Message, Api>
 type LoadReturn = Update.Return<Model, Message, Api>
-type LoadedBoard = Readonly<{
-  board: Board
-  boardColumns: ReadonlyArray<BoardColumn>
-}>
 type Renaming = typeof ColumnAction.Renaming.Type
 
 // LOAD
@@ -53,7 +50,7 @@ export const load = (
   token: AccessToken,
 ): LoadReturn => ({
   model: modifyFields(model, {
-    boardDetail: () => BoardDetail.Loading({ boardId }),
+    boardDetail: () => RemoteData.load(boardId),
     newColumn: () => NewColumn.init(),
     columnAction: () => ColumnAction.Idle(),
     columnOrder: () => ColumnOrder.Saved(),
@@ -81,17 +78,8 @@ const reloadAfter = (
       ]),
   })
 
-const isLoadingBoard = (model: Model, boardId: string): boolean =>
-  model.boardDetail._tag === 'Loading' && model.boardDetail.boardId === boardId
-
 const loadedBoard = (model: Model): Option.Option<LoadedBoard> =>
-  Match.value(model.boardDetail).pipe(
-    Match.withReturnType<Option.Option<LoadedBoard>>(),
-    Match.tag('Loaded', ({ board, boardColumns }) =>
-      Option.some({ board, boardColumns }),
-    ),
-    Match.orElse(() => Option.none()),
-  )
+  RemoteData.getData(model.boardDetail)
 
 const findColumn = (
   model: Model,
@@ -109,33 +97,20 @@ const withBoardColumns = (
     boardColumns: ReadonlyArray<BoardColumn>,
   ) => ReadonlyArray<BoardColumn>,
 ): Model =>
-  Match.value(model.boardDetail).pipe(
-    Match.withReturnType<Model>(),
-    Match.tag('Loaded', ({ board, boardColumns }) =>
-      modifyFields(model, {
-        boardDetail: () =>
-          BoardDetail.Loaded({
-            board,
-            boardColumns: toNextBoardColumns(boardColumns),
-          }),
-      }),
-    ),
-    Match.orElse(() => model),
-  )
+  modifyFields(model, {
+    boardDetail: boardDetail =>
+      RemoteData.mapData(boardDetail, loaded =>
+        modifyFields(loaded, { boardColumns: toNextBoardColumns }),
+      ),
+  })
 
 /** A created Column joins the end of its Board, if that Board is shown. */
 const addCreatedColumn = (model: Model, column: Column): Model =>
-  Match.value(model.boardDetail).pipe(
-    Match.withReturnType<Model>(),
-    Match.tag('Loaded', ({ board }) =>
-      board.id === column.board_id
-        ? withBoardColumns(model, boardColumns =>
-            Array.append(boardColumns, BoardColumn.make({ column, tasks: [] })),
-          )
-        : model,
-    ),
-    Match.orElse(() => model),
-  )
+  Option.exists(loadedBoard(model), ({ board }) => board.id === column.board_id)
+    ? withBoardColumns(model, boardColumns =>
+        Array.append(boardColumns, BoardColumn.make({ column, tasks: [] })),
+      )
+    : model
 
 /** The Column an action is about. None while no Column is being changed. */
 export const actionColumnId = (
@@ -356,29 +331,28 @@ const foldNewColumn = (placement: NewColumn.Placement) =>
 export const update = (model: Model, message: Message, token: AccessToken) =>
   Message.match<UpdateReturn>(message, {
     ClickedRetryFetchBoard: () =>
-      Match.value(model.boardDetail).pipe(
-        Match.withReturnType<UpdateReturn>(),
-        Match.tag('Failed', ({ boardId }) => load(model, boardId, token)),
-        Match.orElse(() => ({ model })),
-      ),
+      Option.match(RemoteData.failedKey(model.boardDetail), {
+        onNone: (): UpdateReturn => ({ model }),
+        onSome: boardId => load(model, boardId, token),
+      }),
 
-    SucceededFetchBoard: ({ board, boardColumns }) =>
-      isLoadingBoard(model, board.id)
-        ? {
-            model: modifyFields(model, {
-              boardDetail: () => BoardDetail.Loaded({ board, boardColumns }),
-            }),
-          }
-        : { model },
+    SucceededFetchBoard: ({ board, boardColumns }) => ({
+      model: modifyFields(model, {
+        boardDetail: boardDetail =>
+          RemoteData.settleFor(
+            boardDetail,
+            board.id,
+            Result.succeed({ board, boardColumns }),
+          ),
+      }),
+    }),
 
-    FailedFetchBoard: ({ boardId, error }) =>
-      isLoadingBoard(model, boardId)
-        ? {
-            model: modifyFields(model, {
-              boardDetail: () => BoardDetail.Failed({ boardId, error }),
-            }),
-          }
-        : { model },
+    FailedFetchBoard: ({ boardId, error }) => ({
+      model: modifyFields(model, {
+        boardDetail: boardDetail =>
+          RemoteData.settleFor(boardDetail, boardId, Result.fail(error)),
+      }),
+    }),
 
     GotNewColumnMessage: ({ message }) =>
       Option.match(loadedBoard(model), {

@@ -25,6 +25,7 @@ import {
   roadmap,
   toDo,
 } from '../../../testing/fixture'
+import * as RemoteData from '../../../ui/remoteData'
 import { BoardDetail } from '../board'
 import {
   DeleteColumn,
@@ -48,7 +49,10 @@ const withBoardDetail = (boardDetail: BoardDetail): Model =>
   modifyFields(init(), { boardDetail: () => boardDetail })
 
 const roadmapConfig = withBoardDetail(
-  BoardDetail.Loaded({ board: roadmap, boardColumns: [inProgress, toDo] }),
+  RemoteData.loaded(roadmap.id, {
+    board: roadmap,
+    boardColumns: [inProgress, toDo],
+  }),
 )
 
 describe('board config', () => {
@@ -106,7 +110,7 @@ describe('board config', () => {
       { update, view },
       given(
         withBoardDetail(
-          BoardDetail.Loaded({ board: roadmap, boardColumns: [] }),
+          RemoteData.loaded(roadmap.id, { board: roadmap, boardColumns: [] }),
         ),
       ),
       expect(text('This Board has no Columns yet.')).toExist(),
@@ -141,12 +145,7 @@ describe('board config', () => {
     scene(
       { update, view },
       given(
-        withBoardDetail(
-          BoardDetail.Failed({
-            boardId: roadmap.id,
-            error: ApiError.ServerError(),
-          }),
-        ),
+        withBoardDetail(RemoteData.failed(roadmap.id, ApiError.ServerError())),
       ),
       expect(role('alert')).toContainText(
         'The Board config could not be loaded.',

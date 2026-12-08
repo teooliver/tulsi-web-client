@@ -14,7 +14,7 @@ import { Dialog } from '@foldkit/ui'
 import { ApiError } from '../../api/client'
 import { AppRoute } from '../../route'
 import { adaSession, roadmap, writeSpec } from '../../testing/fixture'
-import * as BoardPage from './board'
+import * as RemoteData from '../../ui/remoteData'
 import { FetchBoard } from './board/command'
 import { FetchBoardConfig } from './boardConfig/command'
 import { FetchBoards, NavigateToBoard } from './command'
@@ -138,7 +138,7 @@ describe('board config', () => {
       AppRoute.BoardConfig({ boardId: roadmap.id }),
     )
     expect(changeRoute_.model.boardConfigPage.boardDetail).toEqual(
-      BoardPage.BoardDetail.Loading({ boardId: roadmap.id }),
+      RemoteData.load(roadmap.id),
     )
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoardConfig.name,
@@ -163,7 +163,7 @@ describe('board', () => {
       AppRoute.Board({ boardId: roadmap.id }),
     )
     expect(changeRoute_.model.boardPage.boardDetail).toEqual(
-      BoardPage.BoardDetail.Loading({ boardId: roadmap.id }),
+      RemoteData.load(roadmap.id),
     )
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoard.name,

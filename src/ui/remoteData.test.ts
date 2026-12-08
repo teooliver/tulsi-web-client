@@ -3,7 +3,15 @@ import { AsyncData } from 'foldkit'
 import { describe, expect, test } from 'vitest'
 
 import { ApiError } from '../api/client'
-import { idle, isLoadingFor, load, mapData, settleFor } from './remoteData'
+import {
+  failedKey,
+  getData,
+  idle,
+  isLoadingFor,
+  load,
+  mapData,
+  settleFor,
+} from './remoteData'
 
 describe('ForKey', () => {
   test('starts with nothing loaded', () => {
@@ -57,5 +65,25 @@ describe('ForKey', () => {
       maybeKey: Option.some('board-1'),
       data: AsyncData.Success({ data: 4 }),
     })
+  })
+
+  test('failedKey is the key of a failed load only', () => {
+    const failed = settleFor(
+      load<number>('board-1'),
+      'board-1',
+      Result.fail(ApiError.ServerError()),
+    )
+    expect(failedKey(failed)).toEqual(Option.some('board-1'))
+    expect(failedKey(load<number>('board-1'))).toEqual(Option.none())
+  })
+
+  test('getData is the loaded data, if any', () => {
+    const loaded = settleFor(
+      load<number>('board-1'),
+      'board-1',
+      Result.succeed(3),
+    )
+    expect(getData(loaded)).toEqual(Option.some(3))
+    expect(getData(load<number>('board-1'))).toEqual(Option.none())
   })
 })

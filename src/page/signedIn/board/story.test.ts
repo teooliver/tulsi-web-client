@@ -1,4 +1,5 @@
 import { Array, Option } from 'effect'
+import { AsyncData } from 'foldkit'
 import { Command, given, message, model, story } from 'foldkit/story'
 import { modifyFields } from 'foldkit/struct'
 import { describe, expect, test } from 'vitest'
@@ -13,9 +14,10 @@ import {
   toDo,
   writeSpec,
 } from '../../../testing/fixture'
+import * as RemoteData from '../../../ui/remoteData'
 import { FetchBoard, MoveTask } from './command'
 import { Message } from './message'
-import { BoardDetail, FailedMove, type Model, init } from './model'
+import { FailedMove, type Model, init } from './model'
 import * as TaskDrag from './taskDrag'
 import { update as boardUpdate, load } from './update'
 
@@ -26,7 +28,10 @@ const loadingRoadmap = load(init(), roadmap.id, adaSession.token).model
 
 const loadedRoadmap = modifyFields(init(), {
   boardDetail: () =>
-    BoardDetail.Loaded({ board: roadmap, boardColumns: [toDo, inProgress] }),
+    RemoteData.loaded(roadmap.id, {
+      board: roadmap,
+      boardColumns: [toDo, inProgress],
+    }),
 })
 
 const taskDragMessage = (message: TaskDrag.Message) =>
@@ -62,11 +67,9 @@ const dragWriteSpecTo = (toColumnId: string, toIndex: number) => [
 ]
 
 const titlesIn = (model: Model): ReadonlyArray<ReadonlyArray<string>> =>
-  BoardDetail.match(model.boardDetail, {
-    NotAsked: () => [],
-    Loading: () => [],
-    Failed: () => [],
-    Loaded: ({ boardColumns }) =>
+  Option.match(RemoteData.getData(model.boardDetail), {
+    onNone: () => [],
+    onSome: ({ boardColumns }) =>
       Array.map(boardColumns, ({ tasks }) =>
         Array.map(tasks, ({ title }) => title),
       ),
@@ -75,9 +78,7 @@ const titlesIn = (model: Model): ReadonlyArray<ReadonlyArray<string>> =>
 describe('loading a Board', () => {
   test('fetches the Board with its Columns and Tasks', () => {
     const load_ = load(init(), roadmap.id, adaSession.token)
-    expect(load_.model.boardDetail).toEqual(
-      BoardDetail.Loading({ boardId: roadmap.id }),
-    )
+    expect(load_.model.boardDetail).toEqual(RemoteData.load(roadmap.id))
     expect(load_.commands?.map(command => command.args)).toEqual([
       { token: adaSession.token, boardId: roadmap.id },
     ])
@@ -92,7 +93,10 @@ describe('loading a Board', () => {
       ),
       model(model => {
         expect(model.boardDetail).toEqual(
-          BoardDetail.Loaded({ board: roadmap, boardColumns: [toDo] }),
+          RemoteData.loaded(roadmap.id, {
+            board: roadmap,
+            boardColumns: [toDo],
+          }),
         )
       }),
     )
@@ -106,9 +110,7 @@ describe('loading a Board', () => {
         Message.SucceededFetchBoard({ board: roadmap, boardColumns: [] }),
       ),
       model(model => {
-        expect(model.boardDetail).toEqual(
-          BoardDetail.Loading({ boardId: 'another-board' }),
-        )
+        expect(model.boardDetail).toEqual(RemoteData.load('another-board'))
       }),
     )
   })
@@ -125,10 +127,7 @@ describe('loading a Board', () => {
       ),
       model(model => {
         expect(model.boardDetail).toEqual(
-          BoardDetail.Failed({
-            boardId: roadmap.id,
-            error: ApiError.ServerError(),
-          }),
+          RemoteData.failed(roadmap.id, ApiError.ServerError()),
         )
       }),
       message(Message.ClickedRetryFetchBoard()),
@@ -138,7 +137,7 @@ describe('loading a Board', () => {
         Message.SucceededFetchBoard({ board: roadmap, boardColumns: [] }),
       ),
       model(model => {
-        expect(model.boardDetail._tag).toBe('Loaded')
+        expect(AsyncData.isSuccess(model.boardDetail.data)).toBe(true)
       }),
     )
   })
