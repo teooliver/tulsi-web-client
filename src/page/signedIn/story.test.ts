@@ -21,7 +21,6 @@ import { FetchBoards, NavigateToBoard } from './command'
 import { Message } from './message'
 import { BoardList, init } from './model'
 import * as NewBoard from './newBoard'
-import * as TaskPage from './task'
 import { FetchTask } from './task/command'
 import { boot, changeRoute, update } from './update'
 
@@ -186,7 +185,7 @@ describe('task', () => {
     const changeRoute_ = changeRoute(init(onRoadmap, adaSession), onWriteSpec)
     expect(changeRoute_.model.taskDialog.isOpen).toBe(true)
     expect(changeRoute_.model.taskPage.taskDetail).toEqual(
-      TaskPage.TaskDetail.Loading({ taskId: writeSpec.id }),
+      RemoteData.load(writeSpec.id),
     )
     expect(commandNames(changeRoute_)).toEqual([
       FetchTask.name,
@@ -219,7 +218,7 @@ describe('task', () => {
     )
     expect(changeRoute_.model.taskDialog.isOpen).toBe(false)
     expect(changeRoute_.model.taskPage.taskDetail).toEqual(
-      TaskPage.TaskDetail.Loading({ taskId: writeSpec.id }),
+      RemoteData.load(writeSpec.id),
     )
     expect(commandNames(changeRoute_)).toEqual([Dialog.CloseDialog.name])
   })

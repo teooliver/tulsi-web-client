@@ -27,6 +27,7 @@ import {
   roadmap,
   writeSpec,
 } from '../../testing/fixture'
+import * as RemoteData from '../../ui/remoteData'
 import { FetchBoards, FetchProjects, NavigateToBoard } from './command'
 import { Message } from './message'
 import { BoardList, type Model, ProjectList, init } from './model'
@@ -289,7 +290,7 @@ describe('task', () => {
       taskPage: () =>
         modifyFields(TaskPage.init(), {
           taskDetail: () =>
-            TaskPage.TaskDetail.Loaded({ taskDetails: writeSpecDetails }),
+            RemoteData.loaded(writeSpecDetails.task.id, writeSpecDetails),
         }),
     })
 

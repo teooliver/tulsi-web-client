@@ -35,6 +35,7 @@ import {
   urgent,
   writeSpec,
 } from '../../../testing/fixture'
+import * as RemoteData from '../../../ui/remoteData'
 import { FetchHistory, FetchOlderHistory, FetchTask } from './command'
 import { Message } from './message'
 import {
@@ -93,15 +94,16 @@ describe('task page', () => {
       { update, view },
       given(
         withTaskDetail(
-          TaskDetail.Loaded({
-            taskDetails: TaskDetails.make({
+          RemoteData.loaded(
+            assignedWriteSpec.id,
+            TaskDetails.make({
               task: assignedWriteSpec,
               labels: [urgent],
               maybeAuthor: Option.some(ada),
               maybeAssignee: Option.some(grace),
               maybeProject: Option.some(launch),
             }),
-          }),
+          ),
         ),
       ),
       expect(role('heading', { name: 'Write the spec', level: 1 })).toExist(),
@@ -118,15 +120,16 @@ describe('task page', () => {
       { update, view },
       given(
         withTaskDetail(
-          TaskDetail.Loaded({
-            taskDetails: TaskDetails.make({
+          RemoteData.loaded(
+            buildSidebar.id,
+            TaskDetails.make({
               task: buildSidebar,
               labels: [],
               maybeAuthor: Option.none(),
               maybeAssignee: Option.none(),
               maybeProject: Option.none(),
             }),
-          }),
+          ),
         ),
       ),
       expect(text('No one')).toExist(),
@@ -142,15 +145,16 @@ describe('task page', () => {
       { update, view: viewIn('Dialog') },
       given(
         withTaskDetail(
-          TaskDetail.Loaded({
-            taskDetails: TaskDetails.make({
+          RemoteData.loaded(
+            assignedWriteSpec.id,
+            TaskDetails.make({
               task: assignedWriteSpec,
               labels: [urgent],
               maybeAuthor: Option.some(ada),
               maybeAssignee: Option.some(grace),
               maybeProject: Option.some(launch),
             }),
-          }),
+          ),
         ),
       ),
       expect(role('heading', { name: 'Write the spec', level: 2 })).toExist(),
@@ -167,12 +171,7 @@ describe('task page', () => {
     scene(
       { update, view },
       given(
-        withTaskDetail(
-          TaskDetail.Failed({
-            taskId: writeSpec.id,
-            error: ApiError.NotFound(),
-          }),
-        ),
+        withTaskDetail(RemoteData.failed(writeSpec.id, ApiError.NotFound())),
       ),
       expect(text('This Task does not exist.')).toExist(),
       expect(role('button', { name: 'Try again' })).not.toExist(),
@@ -184,10 +183,7 @@ describe('task page', () => {
       { update, view },
       given(
         withTaskDetail(
-          TaskDetail.Failed({
-            taskId: writeSpec.id,
-            error: ApiError.NetworkError(),
-          }),
+          RemoteData.failed(writeSpec.id, ApiError.NetworkError()),
         ),
       ),
       expect(role('alert')).toContainText('The Task could not be loaded.'),
@@ -214,15 +210,16 @@ describe('task history', () => {
   const loadedWriteSpec = (historyDetail: HistoryDetail): Model =>
     modifyFields(init(), {
       taskDetail: () =>
-        TaskDetail.Loaded({
-          taskDetails: TaskDetails.make({
+        RemoteData.loaded(
+          writeSpec.id,
+          TaskDetails.make({
             task: writeSpec,
             labels: [],
             maybeAuthor: Option.none(),
             maybeAssignee: Option.none(),
             maybeProject: Option.none(),
           }),
-        }),
+        ),
       historyDetail: () => historyDetail,
     })
 
@@ -238,7 +235,7 @@ describe('task history', () => {
   test('is hidden until shown from the actions Menu, and can be hidden again', () => {
     scene(
       { update, view },
-      given(loadedWriteSpec(HistoryDetail.NotAsked())),
+      given(loadedWriteSpec(RemoteData.idle())),
       expect(role('heading', { name: 'History' })).not.toExist(),
       ...openActionsMenu,
       ...selectTaskAction('Show History'),
@@ -263,8 +260,7 @@ describe('task history', () => {
       { update, view },
       given(
         loadedWriteSpec(
-          HistoryDetail.Loaded({
-            taskId: writeSpec.id,
+          RemoteData.loaded(writeSpec.id, {
             historyEvents: [moved, created],
             historyNames: roadmapHistoryNames,
             olderHistory: OlderHistory.NoneLeft(),
@@ -288,8 +284,7 @@ describe('task history', () => {
       { update, view },
       given(
         loadedWriteSpec(
-          HistoryDetail.Loaded({
-            taskId: writeSpec.id,
+          RemoteData.loaded(writeSpec.id, {
             historyEvents: [moved],
             historyNames: roadmapHistoryNames,
             olderHistory: OlderHistory.Available(),
@@ -315,8 +310,7 @@ describe('task history', () => {
       { update, view },
       given(
         loadedWriteSpec(
-          HistoryDetail.Loaded({
-            taskId: writeSpec.id,
+          RemoteData.loaded(writeSpec.id, {
             historyEvents: [],
             historyNames: roadmapHistoryNames,
             olderHistory: OlderHistory.NoneLeft(),
@@ -332,10 +326,7 @@ describe('task history', () => {
       { update, view },
       given(
         loadedWriteSpec(
-          HistoryDetail.Failed({
-            taskId: writeSpec.id,
-            error: ApiError.ServerError(),
-          }),
+          RemoteData.failed(writeSpec.id, ApiError.ServerError()),
         ),
       ),
       expect(role('alert')).toContainText('The History could not be loaded.'),

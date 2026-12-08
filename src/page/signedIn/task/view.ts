@@ -1,5 +1,5 @@
 import { Array, DateTime, Match, Option, String } from 'effect'
-import { Submodel } from 'foldkit'
+import { AsyncData, Submodel } from 'foldkit'
 import {
   type ChildAttribute,
   Html,
@@ -26,7 +26,6 @@ import {
   Model,
   OlderHistory,
   type TaskAction,
-  TaskDetail,
   type TaskDetails,
 } from './model'
 import styles from './view.module.css'
@@ -81,7 +80,7 @@ const TASK_ACTION_TEXT: Readonly<Record<TaskAction, string>> = {
 }
 
 const taskActions = (model: Model): ReadonlyArray<TaskAction> =>
-  model.historyDetail._tag === 'NotAsked' ? ['ShowHistory'] : ['HideHistory']
+  AsyncData.isIdle(model.historyDetail.data) ? ['ShowHistory'] : ['HideHistory']
 
 /** Less common things to do with a Task. Only on the Task page. */
 const actionsMenuView = (model: Model, h: HtmlBuilder<Message>): Html =>
@@ -253,10 +252,10 @@ const historyView = (
   historyDetail: HistoryDetail,
   h: HtmlBuilder<Message>,
 ): Html =>
-  HistoryDetail.match(historyDetail, {
-    NotAsked: () => h.empty,
-    Loading: () => historySectionView(statusView('Loading History…', h), h),
-    Failed: () =>
+  AsyncData.matchDataSplitEmpty(historyDetail.data, {
+    onIdle: () => h.empty,
+    onLoading: () => historySectionView(statusView('Loading History…', h), h),
+    onFailure: () =>
       historySectionView(
         failedView(
           {
@@ -267,7 +266,7 @@ const historyView = (
         ),
         h,
       ),
-    Loaded: ({ historyEvents, historyNames, olderHistory }) =>
+    onData: ({ historyEvents, historyNames, olderHistory }) =>
       historySectionView(
         loadedHistoryView(historyEvents, historyNames, olderHistory, h),
         h,
@@ -366,11 +365,11 @@ const placeholderView = (
 
 export const view = Submodel.defineView<Model, Message, ViewInputs>(
   (model, inputs, h) =>
-    TaskDetail.match(model.taskDetail, {
-      NotAsked: () => placeholderView(inputs, h.empty, h),
-      Loading: () => placeholderView(inputs, statusView('Loading Task…', h), h),
-      Failed: ({ error }) =>
-        placeholderView(inputs, taskFailedView(error, h), h),
-      Loaded: ({ taskDetails }) => loadedView(model, inputs, taskDetails, h),
+    AsyncData.matchDataSplitEmpty(model.taskDetail.data, {
+      onIdle: () => placeholderView(inputs, h.empty, h),
+      onLoading: () =>
+        placeholderView(inputs, statusView('Loading Task…', h), h),
+      onFailure: error => placeholderView(inputs, taskFailedView(error, h), h),
+      onData: taskDetails => loadedView(model, inputs, taskDetails, h),
     }),
 )

@@ -1,4 +1,5 @@
 import { Array, Option } from 'effect'
+import { AsyncData } from 'foldkit'
 import {
   Command,
   expectNoOutMessage,
@@ -25,6 +26,7 @@ import {
   urgent,
   writeSpec,
 } from '../../../testing/fixture'
+import * as RemoteData from '../../../ui/remoteData'
 import {
   FetchHistory,
   FetchOlderHistory,
@@ -32,14 +34,7 @@ import {
   HISTORY_PAGE_SIZE,
 } from './command'
 import { Message } from './message'
-import {
-  HistoryDetail,
-  type Model,
-  OlderHistory,
-  TaskDetail,
-  TaskDetails,
-  init,
-} from './model'
+import { type Model, OlderHistory, TaskDetails, init } from './model'
 import { load, update as taskUpdate } from './update'
 
 const update = (model: Model, message: Message) =>
@@ -56,11 +51,12 @@ const writeSpecDetails = TaskDetails.make({
 })
 
 const loadedWriteSpec = modifyFields(loadingWriteSpec, {
-  taskDetail: () => TaskDetail.Loaded({ taskDetails: writeSpecDetails }),
+  taskDetail: () =>
+    RemoteData.loaded(writeSpecDetails.task.id, writeSpecDetails),
 })
 
 const loadingHistory = modifyFields(loadedWriteSpec, {
-  historyDetail: () => HistoryDetail.Loading({ taskId: writeSpec.id }),
+  historyDetail: () => RemoteData.load(writeSpec.id),
 })
 
 const selectedTaskAction = (item: 'ShowHistory' | 'HideHistory') =>
@@ -71,10 +67,8 @@ const selectedTaskAction = (item: 'ShowHistory' | 'HideHistory') =>
 describe('task page', () => {
   test('loading a Task fetches it, without its History', () => {
     const load_ = load(init(), writeSpec.id, adaSession.token)
-    expect(load_.model.taskDetail).toEqual(
-      TaskDetail.Loading({ taskId: writeSpec.id }),
-    )
-    expect(load_.model.historyDetail).toEqual(HistoryDetail.NotAsked())
+    expect(load_.model.taskDetail).toEqual(RemoteData.load(writeSpec.id))
+    expect(load_.model.historyDetail).toEqual(RemoteData.idle())
     expect(load_.commands?.map(command => command.name)).toEqual([
       FetchTask.name,
     ])
@@ -82,7 +76,7 @@ describe('task page', () => {
 
   test('loading another Task hides the History of the last one', () => {
     const load_ = load(loadingHistory, 'another-task', adaSession.token)
-    expect(load_.model.historyDetail).toEqual(HistoryDetail.NotAsked())
+    expect(load_.model.historyDetail).toEqual(RemoteData.idle())
   })
 
   test('a fetched Task is shown', () => {
@@ -92,7 +86,7 @@ describe('task page', () => {
       message(Message.SucceededFetchTask({ taskDetails: writeSpecDetails })),
       model(model => {
         expect(model.taskDetail).toEqual(
-          TaskDetail.Loaded({ taskDetails: writeSpecDetails }),
+          RemoteData.loaded(writeSpecDetails.task.id, writeSpecDetails),
         )
       }),
       expectNoOutMessage(),
@@ -105,9 +99,7 @@ describe('task page', () => {
       given(load(init(), 'another-task', adaSession.token).model),
       message(Message.SucceededFetchTask({ taskDetails: writeSpecDetails })),
       model(model => {
-        expect(model.taskDetail).toEqual(
-          TaskDetail.Loading({ taskId: 'another-task' }),
-        )
+        expect(model.taskDetail).toEqual(RemoteData.load('another-task'))
       }),
     )
   })
@@ -124,10 +116,7 @@ describe('task page', () => {
       ),
       model(model => {
         expect(model.taskDetail).toEqual(
-          TaskDetail.Failed({
-            taskId: writeSpec.id,
-            error: ApiError.ServerError(),
-          }),
+          RemoteData.failed(writeSpec.id, ApiError.ServerError()),
         )
       }),
       message(Message.ClickedRetryFetchTask()),
@@ -137,7 +126,7 @@ describe('task page', () => {
         Message.SucceededFetchTask({ taskDetails: writeSpecDetails }),
       ),
       model(model => {
-        expect(model.taskDetail._tag).toBe('Loaded')
+        expect(AsyncData.isSuccess(model.taskDetail.data)).toBe(true)
       }),
     )
   })
@@ -153,9 +142,7 @@ describe('task history', () => {
         FetchHistory({ token: adaSession.token, taskId: writeSpec.id }),
       ),
       model(model => {
-        expect(model.historyDetail).toEqual(
-          HistoryDetail.Loading({ taskId: writeSpec.id }),
-        )
+        expect(model.historyDetail).toEqual(RemoteData.load(writeSpec.id))
       }),
       Command.resolve(
         FetchHistory,
@@ -166,7 +153,7 @@ describe('task history', () => {
         }),
       ),
       model(model => {
-        expect(model.historyDetail._tag).toBe('Loaded')
+        expect(AsyncData.isSuccess(model.historyDetail.data)).toBe(true)
       }),
     )
   })
@@ -178,7 +165,7 @@ describe('task history', () => {
       message(selectedTaskAction('ShowHistory')),
       Command.expectNone(),
       model(model => {
-        expect(model.historyDetail).toEqual(HistoryDetail.NotAsked())
+        expect(model.historyDetail).toEqual(RemoteData.idle())
       }),
     )
   })
@@ -189,7 +176,7 @@ describe('task history', () => {
       given(loadingHistory),
       message(selectedTaskAction('HideHistory')),
       model(model => {
-        expect(model.historyDetail).toEqual(HistoryDetail.NotAsked())
+        expect(model.historyDetail).toEqual(RemoteData.idle())
       }),
       message(
         Message.SucceededFetchHistory({
@@ -199,7 +186,7 @@ describe('task history', () => {
         }),
       ),
       model(model => {
-        expect(model.historyDetail).toEqual(HistoryDetail.NotAsked())
+        expect(model.historyDetail).toEqual(RemoteData.idle())
       }),
     )
   })
@@ -214,8 +201,7 @@ describe('task history', () => {
   ) =>
     modifyFields(loadedWriteSpec, {
       historyDetail: () =>
-        HistoryDetail.Loaded({
-          taskId: writeSpec.id,
+        RemoteData.loaded(writeSpec.id, {
           historyEvents,
           historyNames: roadmapHistoryNames,
           olderHistory,
@@ -237,8 +223,7 @@ describe('task history', () => {
       ),
       model(model => {
         expect(model.historyDetail).toEqual(
-          HistoryDetail.Loaded({
-            taskId: writeSpec.id,
+          RemoteData.loaded(writeSpec.id, {
             historyEvents: [created],
             historyNames: roadmapHistoryNames,
             olderHistory: OlderHistory.NoneLeft(),
@@ -263,9 +248,11 @@ describe('task history', () => {
       ),
       model(model => {
         expect(
-          model.historyDetail._tag === 'Loaded' &&
-            model.historyDetail.olderHistory,
-        ).toEqual(OlderHistory.Available())
+          Option.map(
+            RemoteData.getData(model.historyDetail),
+            ({ olderHistory }) => olderHistory,
+          ),
+        ).toEqual(Option.some(OlderHistory.Available()))
       }),
       message(Message.ClickedShowOlderHistory()),
       Command.expectExact(
@@ -284,8 +271,7 @@ describe('task history', () => {
       ),
       model(model => {
         expect(model.historyDetail).toEqual(
-          HistoryDetail.Loaded({
-            taskId: writeSpec.id,
+          RemoteData.loaded(writeSpec.id, {
             historyEvents: [...fullPage, older],
             historyNames: roadmapHistoryNames,
             olderHistory: OlderHistory.NoneLeft(),
@@ -310,9 +296,11 @@ describe('task history', () => {
       ),
       model(model => {
         expect(
-          model.historyDetail._tag === 'Loaded' &&
-            Array.map(model.historyDetail.historyEvents, ({ id }) => id),
-        ).toEqual(['shown', 'older'])
+          Option.map(
+            RemoteData.getData(model.historyDetail),
+            ({ historyEvents }) => Array.map(historyEvents, ({ id }) => id),
+          ),
+        ).toEqual(Option.some(['shown', 'older']))
       }),
     )
   })
@@ -329,9 +317,13 @@ describe('task history', () => {
       ),
       model(model => {
         expect(
-          model.historyDetail._tag === 'Loaded' &&
-            model.historyDetail.olderHistory,
-        ).toEqual(OlderHistory.Failed({ error: ApiError.NetworkError() }))
+          Option.map(
+            RemoteData.getData(model.historyDetail),
+            ({ olderHistory }) => olderHistory,
+          ),
+        ).toEqual(
+          Option.some(OlderHistory.Failed({ error: ApiError.NetworkError() })),
+        )
       }),
       message(Message.ClickedShowOlderHistory()),
       Command.expectExact(FetchOlderHistory),
@@ -357,12 +349,9 @@ describe('task history', () => {
       ),
       model(model => {
         expect(model.historyDetail).toEqual(
-          HistoryDetail.Failed({
-            taskId: writeSpec.id,
-            error: ApiError.ServerError(),
-          }),
+          RemoteData.failed(writeSpec.id, ApiError.ServerError()),
         )
-        expect(model.taskDetail._tag).toBe('Loaded')
+        expect(AsyncData.isSuccess(model.taskDetail.data)).toBe(true)
       }),
       message(Message.ClickedRetryFetchHistory()),
       Command.expectExact(FetchHistory),
@@ -375,7 +364,7 @@ describe('task history', () => {
         }),
       ),
       model(model => {
-        expect(model.historyDetail._tag).toBe('Loaded')
+        expect(AsyncData.isSuccess(model.historyDetail.data)).toBe(true)
       }),
     )
   })
@@ -392,9 +381,7 @@ describe('task history', () => {
         }),
       ),
       model(model => {
-        expect(model.historyDetail).toEqual(
-          HistoryDetail.Loading({ taskId: writeSpec.id }),
-        )
+        expect(model.historyDetail).toEqual(RemoteData.load(writeSpec.id))
       }),
     )
   })
