@@ -3,39 +3,20 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { Button, Dialog } from '@foldkit/ui'
 
-import { ApiError } from '../../../api/client'
 import {
-  formErrorView,
   formStyles,
   submitButtonView,
   textFieldView,
   textareaFieldView,
 } from '../../../ui/form'
-import {
-  NETWORK_ERROR,
-  Submission,
-  UNEXPECTED_ERROR,
-  isSubmitting,
-} from '../../../ui/submission'
+import { isSubmitting, submissionErrorView } from '../../../ui/submission'
 import { Message } from './message'
-import { Model, NAME_FIELD_ID } from './model'
-import { canSubmit } from './update'
+import { Model, NAME_FIELD_ID, canSubmit } from './model'
 import styles from './view.module.css'
 
 // VIEW
 
 const DESCRIPTION_ROWS = 4
-
-const errorMessage = (error: ApiError): string =>
-  ApiError.match(error, {
-    BadRequest: ({ message }) => message,
-    NetworkError: () => NETWORK_ERROR,
-    Unauthorized: () => UNEXPECTED_ERROR,
-    NotFound: () => UNEXPECTED_ERROR,
-    Conflict: () => UNEXPECTED_ERROR,
-    ServerError: () => UNEXPECTED_ERROR,
-    InvalidResponse: () => UNEXPECTED_ERROR,
-  })
 
 const formView = (
   model: Model,
@@ -45,11 +26,7 @@ const formView = (
   h.form(
     [h.Class(formStyles.form), h.OnSubmit(Message.SubmittedForm())],
     [
-      Submission.match(model.submission, {
-        Failed: ({ error }) => formErrorView(errorMessage(error), h),
-        Idle: () => h.empty,
-        Submitting: () => h.empty,
-      }),
+      submissionErrorView(model.submission, h),
       textFieldView(
         {
           id: NAME_FIELD_ID,

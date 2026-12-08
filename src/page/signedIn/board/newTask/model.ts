@@ -5,7 +5,7 @@ import { Combobox } from '@foldkit/ui'
 
 import { ApiError } from '../../../../api/client'
 import { Project } from '../../../../api/generated'
-import { Submission } from '../../../../ui/submission'
+import { Submission, canSubmitWith } from '../../../../ui/submission'
 
 // MODEL
 
@@ -53,3 +53,7 @@ export const ProjectPicker = Combobox.create<string>()
 /** A Project picker with nothing typed or picked; picking again clears it. */
 export const initProjectPicker = (): Combobox.Model =>
   Combobox.init({ id: PROJECT_PICKER_ID, nullable: true })
+
+/** The form can be sent once it has a title and is not already sending. */
+export const canSubmit = (open: typeof Model.Open.Type): boolean =>
+  canSubmitWith(open.submission, [open.title])

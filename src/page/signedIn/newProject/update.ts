@@ -6,10 +6,10 @@ import { Dialog } from '@foldkit/ui'
 
 import { type Api } from '../../../api/client'
 import { type AccessToken } from '../../../domain/session'
-import { Submission, isSubmitting } from '../../../ui/submission'
+import { Submission, isSubmitting, recordFailure } from '../../../ui/submission'
 import { CreateProject } from './command'
 import { Message, OutMessage } from './message'
-import { type Model } from './model'
+import { type Model, canSubmit } from './model'
 
 type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
 
@@ -21,9 +21,6 @@ const clearForm = (model: Model): Model =>
     description: () => '',
     submission: () => Submission.Idle(),
   })
-
-export const canSubmit = (model: Model): boolean =>
-  String.isNonEmpty(String.trim(model.name)) && !isSubmitting(model.submission)
 
 // DIALOG
 
@@ -118,13 +115,10 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
       if (error._tag === 'Unauthorized') {
         return { model, outMessage: OutMessage.ExpiredSession() }
       }
-      if (isSubmitting(model.submission)) {
-        return {
-          model: modifyFields(model, {
-            submission: () => Submission.Failed({ error }),
-          }),
-        }
+      return {
+        model: modifyFields(model, {
+          submission: submission => recordFailure(submission, error),
+        }),
       }
-      return { model }
     },
   })

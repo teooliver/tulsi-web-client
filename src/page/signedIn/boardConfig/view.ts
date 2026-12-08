@@ -15,10 +15,10 @@ import { boardRouter } from '../../../route'
 import { formErrorView, formStyles, submitButtonView } from '../../../ui/form'
 import { failedView, statusView } from '../../../ui/notice'
 import {
-  NETWORK_ERROR,
+  type ErrorTextOverrides,
   Submission,
-  UNEXPECTED_ERROR,
   isSubmitting,
+  submissionErrorText,
 } from '../../../ui/submission'
 import { BoardDetail } from '../board'
 import { Message } from './message'
@@ -30,9 +30,10 @@ import {
   Model,
   RENAME_INPUT_ID,
   TaskDestination,
+  canSubmitRename,
 } from './model'
 import * as NewColumn from './newColumn'
-import { actionColumnId, canSubmitRename } from './update'
+import { actionColumnId } from './update'
 import styles from './view.module.css'
 
 // HELPERS
@@ -43,16 +44,9 @@ const DESTINATION_SELECT_ID = 'task-destination'
 const taskCountText = (tasks: ReadonlyArray<unknown>): string =>
   tasks.length === 1 ? '1 Task' : `${tasks.length} Tasks`
 
-const errorText = (error: ApiError): string =>
-  ApiError.match(error, {
-    BadRequest: ({ message }) => message,
-    NetworkError: () => NETWORK_ERROR,
-    Unauthorized: () => UNEXPECTED_ERROR,
-    NotFound: () => 'This Column no longer exists.',
-    Conflict: () => UNEXPECTED_ERROR,
-    ServerError: () => UNEXPECTED_ERROR,
-    InvalidResponse: () => UNEXPECTED_ERROR,
-  })
+const errorTexts: ErrorTextOverrides = {
+  NotFound: () => 'This Column no longer exists.',
+}
 
 const destinationValue = (destination: TaskDestination): string =>
   TaskDestination.match(destination, {
@@ -185,7 +179,7 @@ const renameFormView = (
       Submission.match(renaming.submission, {
         Failed: ({ error }) =>
           formErrorView(
-            `The Column could not be renamed. ${errorText(error)}`,
+            `The Column could not be renamed. ${submissionErrorText(error, errorTexts)}`,
             h,
           ),
         Idle: () => h.empty,

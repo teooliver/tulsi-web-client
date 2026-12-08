@@ -4,18 +4,12 @@ import { Html, HtmlBuilder, childAttributes } from 'foldkit/html'
 
 import { Button, Combobox, Input, Textarea } from '@foldkit/ui'
 
-import { ApiError } from '../../../../api/client'
 import { type Project } from '../../../../api/generated'
+import { formStyles, submitButtonView } from '../../../../ui/form'
 import {
-  formErrorView,
-  formStyles,
-  submitButtonView,
-} from '../../../../ui/form'
-import {
-  NETWORK_ERROR,
-  Submission,
-  UNEXPECTED_ERROR,
+  type ErrorTextOverrides,
   isSubmitting,
+  submissionErrorView,
 } from '../../../../ui/submission'
 import { Message } from './message'
 import {
@@ -26,8 +20,8 @@ import {
   ProjectPicker,
   TITLE_INPUT_ID,
   addTaskButtonId,
+  canSubmit,
 } from './model'
-import { canSubmit } from './update'
 import styles from './view.module.css'
 
 // VIEW
@@ -37,16 +31,9 @@ type OpenModel = typeof Model.Open.Type
 /** The Column whose New Task button or form this is. */
 export type ViewInputs = Readonly<{ columnId: string; columnName: string }>
 
-const errorMessage = (error: ApiError): string =>
-  ApiError.match(error, {
-    BadRequest: ({ message }) => message,
-    NetworkError: () => NETWORK_ERROR,
-    Unauthorized: () => UNEXPECTED_ERROR,
-    NotFound: () => 'This Column no longer exists.',
-    Conflict: () => UNEXPECTED_ERROR,
-    ServerError: () => UNEXPECTED_ERROR,
-    InvalidResponse: () => UNEXPECTED_ERROR,
-  })
+const errorTexts: ErrorTextOverrides = {
+  NotFound: () => 'This Column no longer exists.',
+}
 
 const cancelOnEscape = flow(
   Option.liftPredicate(Equal.equals('Escape')),
@@ -295,11 +282,7 @@ const formView = (
       h.OnSubmit(Message.SubmittedForm()),
     ],
     [
-      Submission.match(open.submission, {
-        Failed: ({ error }) => formErrorView(errorMessage(error), h),
-        Idle: () => h.empty,
-        Submitting: () => h.empty,
-      }),
+      submissionErrorView(open.submission, h, errorTexts),
       titleFieldView(open, h),
       descriptionFieldView(open, h),
       projectFieldView(open, h),

@@ -4,10 +4,14 @@ import { modifyFields } from 'foldkit/struct'
 
 import { type Api } from '../../../../api/client'
 import { type AccessToken } from '../../../../domain/session'
-import { Submission, isSubmitting } from '../../../../ui/submission'
+import {
+  Submission,
+  isSubmitting,
+  recordFailure,
+} from '../../../../ui/submission'
 import { CreateColumn, FocusNameInput } from './command'
 import { Message, OutMessage } from './message'
-import { Model } from './model'
+import { Model, canSubmit } from './model'
 
 type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
 
@@ -24,9 +28,6 @@ const emptyForm = (): Update.Return<Model, Message> => ({
   model: Model.Open({ name: '', submission: Submission.Idle() }),
   commands: [FocusNameInput()],
 })
-
-export const canSubmit = (open: OpenModel): boolean =>
-  String.isNonEmpty(String.trim(open.name)) && !isSubmitting(open.submission)
 
 const isSubmittingForm = (model: Model): boolean =>
   model._tag === 'Open' && isSubmitting(model.submission)
@@ -91,15 +92,11 @@ export const update = (model: Model, message: Message, placement: Placement) =>
       if (error._tag === 'Unauthorized') {
         return { model, outMessage: OutMessage.ExpiredSession() }
       }
-      return whenOpen(model, open =>
-        isSubmitting(open.submission)
-          ? {
-              model: modifyFields(open, {
-                submission: () => Submission.Failed({ error }),
-              }),
-            }
-          : { model },
-      )
+      return whenOpen(model, open => ({
+        model: modifyFields(open, {
+          submission: submission => recordFailure(submission, error),
+        }),
+      }))
     },
 
     CompletedFocusNameInput: () => ({ model }),

@@ -2,7 +2,7 @@ import { Schema } from 'effect'
 
 import { Dialog } from '@foldkit/ui'
 
-import { Submission } from '../../../ui/submission'
+import { Submission, canSubmitWith } from '../../../ui/submission'
 
 // MODEL
 
@@ -28,3 +28,7 @@ export const init = (): Model =>
     description: '',
     submission: Submission.Idle(),
   })
+
+/** The form can be sent once it has a name and is not already sending. */
+export const canSubmit = (model: Model): boolean =>
+  canSubmitWith(model.submission, [model.name])

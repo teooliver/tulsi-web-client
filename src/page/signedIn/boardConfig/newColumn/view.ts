@@ -4,37 +4,23 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { Button, Input } from '@foldkit/ui'
 
-import { ApiError } from '../../../../api/client'
+import { formStyles, submitButtonView } from '../../../../ui/form'
 import {
-  formErrorView,
-  formStyles,
-  submitButtonView,
-} from '../../../../ui/form'
-import {
-  NETWORK_ERROR,
-  Submission,
-  UNEXPECTED_ERROR,
+  type ErrorTextOverrides,
   isSubmitting,
+  submissionErrorView,
 } from '../../../../ui/submission'
 import { Message } from './message'
-import { Model, NAME_INPUT_ID } from './model'
-import { canSubmit } from './update'
+import { Model, NAME_INPUT_ID, canSubmit } from './model'
 import styles from './view.module.css'
 
 // VIEW
 
 type OpenModel = typeof Model.Open.Type
 
-const errorMessage = (error: ApiError): string =>
-  ApiError.match(error, {
-    BadRequest: ({ message }) => message,
-    NetworkError: () => NETWORK_ERROR,
-    Unauthorized: () => UNEXPECTED_ERROR,
-    NotFound: () => 'This Board no longer exists.',
-    Conflict: () => UNEXPECTED_ERROR,
-    ServerError: () => UNEXPECTED_ERROR,
-    InvalidResponse: () => UNEXPECTED_ERROR,
-  })
+const errorTexts: ErrorTextOverrides = {
+  NotFound: () => 'This Board no longer exists.',
+}
 
 const addColumnButtonView = (h: HtmlBuilder<Message>): Html =>
   Button.view(
@@ -89,11 +75,7 @@ const formView = (open: OpenModel, h: HtmlBuilder<Message>): Html =>
       h.OnSubmit(Message.SubmittedForm()),
     ],
     [
-      Submission.match(open.submission, {
-        Failed: ({ error }) => formErrorView(errorMessage(error), h),
-        Idle: () => h.empty,
-        Submitting: () => h.empty,
-      }),
+      submissionErrorView(open.submission, h, errorTexts),
       nameFieldView(open, h),
       h.div(
         [h.Class(styles.actions)],
