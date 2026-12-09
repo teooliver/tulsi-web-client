@@ -148,7 +148,7 @@ describe('update', () => {
       ),
       model(model => {
         expect(model._tag === 'SignedIn' && model.boardList).toEqual(
-          SignedIn.BoardList.Loaded({ boards: [] }),
+          SignedIn.BoardList.Success({ data: [] }),
         )
       }),
     )
@@ -169,7 +169,7 @@ describe('update', () => {
       ),
       model(model => {
         expect(model._tag === 'SignedIn' && model.projectList).toEqual(
-          SignedIn.ProjectList.Loaded({ projects: [launch] }),
+          SignedIn.ProjectList.Success({ data: [launch] }),
         )
       }),
     )

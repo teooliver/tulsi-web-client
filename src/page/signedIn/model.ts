@@ -1,12 +1,13 @@
 import { Schema } from 'effect'
-import { defineTaggedUnion, taggedStruct } from 'foldkit/schema'
+import { AsyncData } from 'foldkit'
+import { taggedStruct } from 'foldkit/schema'
 
 import { Dialog } from '@foldkit/ui'
 
-import { ApiError } from '../../api/client'
 import { Board, Project } from '../../api/generated'
 import { Session } from '../../domain/session'
 import { SignedInRoute } from '../../route'
+import { ApiData } from '../../ui/remoteData'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
 import * as NewBoard from './newBoard'
@@ -15,28 +16,18 @@ import * as TaskPage from './task'
 
 // MODEL
 
-export const BoardList = defineTaggedUnion({
-  NotAsked: {},
-  Loading: {},
-  Failed: { error: ApiError },
-  Loaded: { boards: Schema.Array(Board) },
-})
-export type BoardList = typeof BoardList.Type
+export const BoardList = ApiData(Schema.Array(Board))
+export type BoardList = ApiData<ReadonlyArray<Board>>
 
-export const ProjectList = defineTaggedUnion({
-  NotAsked: {},
-  Loading: {},
-  Failed: { error: ApiError },
-  Loaded: { projects: Schema.Array(Project) },
-})
-export type ProjectList = typeof ProjectList.Type
+export const ProjectList = ApiData(Schema.Array(Project))
+export type ProjectList = ApiData<ReadonlyArray<Project>>
 
 export const Model = taggedStruct('SignedIn', {
   route: SignedInRoute,
   session: Session,
-  boardList: BoardList,
+  boardList: BoardList.schema,
   newBoard: NewBoard.Model,
-  projectList: ProjectList,
+  projectList: ProjectList.schema,
   newProject: NewProject.Model,
   boardPage: BoardPage.Model,
   boardConfigPage: BoardConfigPage.Model,
@@ -51,9 +42,9 @@ export const init = (route: SignedInRoute, session: Session): Model =>
   Model({
     route,
     session,
-    boardList: BoardList.NotAsked(),
+    boardList: AsyncData.Idle(),
     newBoard: NewBoard.init(),
-    projectList: ProjectList.NotAsked(),
+    projectList: AsyncData.Idle(),
     newProject: NewProject.init(),
     boardPage: BoardPage.init(),
     boardConfigPage: BoardConfigPage.init(),

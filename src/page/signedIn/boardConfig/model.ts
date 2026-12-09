@@ -1,6 +1,7 @@
 import { Option, Schema } from 'effect'
 import { defineTaggedUnion } from 'foldkit/schema'
 
+import { idle } from '../../../ui/remoteData'
 import { Submission, canSubmitWith } from '../../../ui/submission'
 import { BoardDetail } from '../board'
 import * as NewColumn from './newColumn'
@@ -64,7 +65,7 @@ export type Model = typeof Model.Type
 
 export const init = (): Model =>
   Model.make({
-    boardDetail: BoardDetail.NotAsked(),
+    boardDetail: idle(),
     newColumn: NewColumn.init(),
     columnAction: ColumnAction.Idle(),
     columnOrder: ColumnOrder.Saved(),

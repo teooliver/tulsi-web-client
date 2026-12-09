@@ -12,6 +12,7 @@ import {
   User,
 } from '../../../api/generated'
 import { HistoryNames } from '../../../domain/taskHistory'
+import { ForKey, idle } from '../../../ui/remoteData'
 
 // MODEL
 
@@ -28,13 +29,9 @@ export const TaskDetails = Schema.Struct({
 })
 export type TaskDetails = typeof TaskDetails.Type
 
-export const TaskDetail = defineTaggedUnion({
-  NotAsked: {},
-  Loading: { taskId: Schema.String },
-  Failed: { taskId: Schema.String, error: ApiError },
-  Loaded: { taskDetails: TaskDetails },
-})
-export type TaskDetail = typeof TaskDetail.Type
+/** The Task being shown, loaded by its id. */
+export const TaskDetail = ForKey(TaskDetails)
+export type TaskDetail = ForKey<TaskDetails>
 
 /** Whether there are History Events older than the ones shown. */
 export const OlderHistory = defineTaggedUnion({
@@ -45,22 +42,20 @@ export const OlderHistory = defineTaggedUnion({
 })
 export type OlderHistory = typeof OlderHistory.Type
 
-/**
- * A Task's History, newest History Event first. History is only fetched when
- * a User asks for it on the Task page, so `NotAsked` also means hidden.
- */
-export const HistoryDetail = defineTaggedUnion({
-  NotAsked: {},
-  Loading: { taskId: Schema.String },
-  Failed: { taskId: Schema.String, error: ApiError },
-  Loaded: {
-    taskId: Schema.String,
-    historyEvents: Schema.Array(HistoryEvent),
-    historyNames: HistoryNames,
-    olderHistory: OlderHistory,
-  },
+/** A Task's History, newest History Event first. */
+export const LoadedHistory = Schema.Struct({
+  historyEvents: Schema.Array(HistoryEvent),
+  historyNames: HistoryNames,
+  olderHistory: OlderHistory,
 })
-export type HistoryDetail = typeof HistoryDetail.Type
+export type LoadedHistory = typeof LoadedHistory.Type
+
+/**
+ * The shown Task's History, loaded by the Task's id. History is only fetched
+ * when a User asks for it on the Task page, so Idle also means hidden.
+ */
+export const HistoryDetail = ForKey(LoadedHistory)
+export type HistoryDetail = ForKey<LoadedHistory>
 
 /** What the Task page's actions Menu can do. */
 export const TaskAction = Schema.Literals(['ShowHistory', 'HideHistory'])
@@ -79,7 +74,7 @@ export type Model = typeof Model.Type
 
 export const init = (): Model =>
   Model.make({
-    taskDetail: TaskDetail.NotAsked(),
-    historyDetail: HistoryDetail.NotAsked(),
+    taskDetail: idle(),
+    historyDetail: idle(),
     actionsMenu: Menu.init({ id: 'task-actions' }),
   })

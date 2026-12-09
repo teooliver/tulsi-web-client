@@ -3,8 +3,8 @@ import { defineTaggedUnion } from 'foldkit/schema'
 
 import { Combobox } from '@foldkit/ui'
 
-import { ApiError } from '../../../../api/client'
 import { Project } from '../../../../api/generated'
+import { ApiData } from '../../../../ui/remoteData'
 import { Submission, canSubmitWith } from '../../../../ui/submission'
 
 // MODEL
@@ -18,12 +18,8 @@ export const addTaskButtonId = (columnId: string): string =>
   `add-task-${columnId}`
 
 /** The Projects a new Task can go into, fetched each time the form opens. */
-export const ProjectChoices = defineTaggedUnion({
-  Loading: {},
-  Failed: { error: ApiError },
-  Loaded: { projects: Schema.Array(Project) },
-})
-export type ProjectChoices = typeof ProjectChoices.Type
+export const ProjectChoices = ApiData(Schema.Array(Project))
+export type ProjectChoices = ApiData<ReadonlyArray<Project>>
 
 /**
  * At most one Column at a time shows the New Task form. Its Project is
@@ -35,7 +31,7 @@ export const Model = defineTaggedUnion({
     columnId: Schema.String,
     title: Schema.String,
     description: Schema.String,
-    projectChoices: ProjectChoices,
+    projectChoices: ProjectChoices.schema,
     projectPicker: Combobox.Model,
     maybeProjectId: Schema.Option(Schema.String),
     submission: Submission,

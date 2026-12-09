@@ -34,6 +34,7 @@ import {
   toDo,
   writeSpec,
 } from '../../../testing/fixture'
+import * as RemoteData from '../../../ui/remoteData'
 import { Submission } from '../../../ui/submission'
 import { FetchBoard, NavigateToBoardTask } from './command'
 import { Message } from './message'
@@ -56,7 +57,10 @@ const withBoardDetail = (boardDetail: BoardDetail): Model =>
   modifyFields(init(), { boardDetail: () => boardDetail })
 
 const loadedRoadmap = withBoardDetail(
-  BoardDetail.Loaded({ board: roadmap, boardColumns: [toDo, inProgress] }),
+  RemoteData.loaded(roadmap.id, {
+    board: roadmap,
+    boardColumns: [toDo, inProgress],
+  }),
 )
 
 const fetchedProjects = (projects: ReadonlyArray<typeof launch>) =>
@@ -88,7 +92,7 @@ describe('board page', () => {
       { update, view },
       given(
         withBoardDetail(
-          BoardDetail.Loaded({
+          RemoteData.loaded(roadmap.id, {
             board: roadmap,
             boardColumns: [done, toDo, inProgress],
           }),
@@ -201,7 +205,7 @@ describe('board page', () => {
   test('links back to all Boards', () => {
     scene(
       { update, view },
-      given(withBoardDetail(BoardDetail.Loading({ boardId: roadmap.id }))),
+      given(withBoardDetail(RemoteData.load(roadmap.id))),
       expect(text('Loading Board…')).toExist(),
       expect(role('link', { name: '← All Boards' })).toHaveAttr(
         'href',
@@ -215,7 +219,7 @@ describe('board page', () => {
       { update, view },
       given(
         withBoardDetail(
-          BoardDetail.Loaded({ board: roadmap, boardColumns: [] }),
+          RemoteData.loaded(roadmap.id, { board: roadmap, boardColumns: [] }),
         ),
       ),
       expect(text(/This Board has no Columns yet\./)).toExist(),
@@ -241,12 +245,7 @@ describe('board page', () => {
     scene(
       { update, view },
       given(
-        withBoardDetail(
-          BoardDetail.Failed({
-            boardId: roadmap.id,
-            error: ApiError.NotFound(),
-          }),
-        ),
+        withBoardDetail(RemoteData.failed(roadmap.id, ApiError.NotFound())),
       ),
       expect(text('This Board does not exist.')).toExist(),
       expect(role('button', { name: 'Try again' })).not.toExist(),
@@ -257,12 +256,7 @@ describe('board page', () => {
     scene(
       { update, view },
       given(
-        withBoardDetail(
-          BoardDetail.Failed({
-            boardId: roadmap.id,
-            error: ApiError.NetworkError(),
-          }),
-        ),
+        withBoardDetail(RemoteData.failed(roadmap.id, ApiError.NetworkError())),
       ),
       click(role('button', { name: 'Try again' })),
       Command.resolve(
@@ -393,7 +387,7 @@ describe('board page', () => {
               columnId: toDo.column.id,
               title: 'Ship it',
               description: '',
-              projectChoices: ProjectChoices.Loaded({ projects: [launch] }),
+              projectChoices: ProjectChoices.Success({ data: [launch] }),
               projectPicker: initProjectPicker(),
               maybeProjectId: Option.none(),
               submission: Submission.Failed({ error: ApiError.NotFound() }),

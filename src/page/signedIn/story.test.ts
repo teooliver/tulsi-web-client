@@ -14,14 +14,13 @@ import { Dialog } from '@foldkit/ui'
 import { ApiError } from '../../api/client'
 import { AppRoute } from '../../route'
 import { adaSession, roadmap, writeSpec } from '../../testing/fixture'
-import * as BoardPage from './board'
+import * as RemoteData from '../../ui/remoteData'
 import { FetchBoard } from './board/command'
 import { FetchBoardConfig } from './boardConfig/command'
 import { FetchBoards, NavigateToBoard } from './command'
 import { Message } from './message'
 import { BoardList, init } from './model'
 import * as NewBoard from './newBoard'
-import * as TaskPage from './task'
 import { FetchTask } from './task/command'
 import { boot, changeRoute, update } from './update'
 
@@ -64,7 +63,7 @@ describe('boards', () => {
       given(loadingBoards),
       message(Message.SucceededFetchBoards({ boards: [roadmap] })),
       model(model => {
-        expect(model.boardList).toEqual(BoardList.Loaded({ boards: [roadmap] }))
+        expect(model.boardList).toEqual(BoardList.Success({ data: [roadmap] }))
       }),
       expectNoOutMessage(),
     )
@@ -77,7 +76,7 @@ describe('boards', () => {
       message(Message.FailedFetchBoards({ error: ApiError.NetworkError() })),
       model(model => {
         expect(model.boardList).toEqual(
-          BoardList.Failed({ error: ApiError.NetworkError() }),
+          BoardList.Failure({ error: ApiError.NetworkError() }),
         )
       }),
       message(Message.ClickedRetryFetchBoards()),
@@ -90,7 +89,7 @@ describe('boards', () => {
         Message.SucceededFetchBoards({ boards: [] }),
       ),
       model(model => {
-        expect(model.boardList).toEqual(BoardList.Loaded({ boards: [] }))
+        expect(model.boardList).toEqual(BoardList.Success({ data: [] }))
       }),
     )
   })
@@ -106,12 +105,12 @@ describe('new Board', () => {
       update,
       given(
         modifyFields(init(AppRoute.Boards(), adaSession), {
-          boardList: () => BoardList.Loaded({ boards: [] }),
+          boardList: () => BoardList.Success({ data: [] }),
         }),
       ),
       message(createdRoadmap),
       model(model => {
-        expect(model.boardList).toEqual(BoardList.Loaded({ boards: [roadmap] }))
+        expect(model.boardList).toEqual(BoardList.Success({ data: [roadmap] }))
       }),
       expectNoOutMessage(),
     )
@@ -138,7 +137,7 @@ describe('board config', () => {
       AppRoute.BoardConfig({ boardId: roadmap.id }),
     )
     expect(changeRoute_.model.boardConfigPage.boardDetail).toEqual(
-      BoardPage.BoardDetail.Loading({ boardId: roadmap.id }),
+      RemoteData.load(roadmap.id),
     )
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoardConfig.name,
@@ -163,7 +162,7 @@ describe('board', () => {
       AppRoute.Board({ boardId: roadmap.id }),
     )
     expect(changeRoute_.model.boardPage.boardDetail).toEqual(
-      BoardPage.BoardDetail.Loading({ boardId: roadmap.id }),
+      RemoteData.load(roadmap.id),
     )
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoard.name,
@@ -186,7 +185,7 @@ describe('task', () => {
     const changeRoute_ = changeRoute(init(onRoadmap, adaSession), onWriteSpec)
     expect(changeRoute_.model.taskDialog.isOpen).toBe(true)
     expect(changeRoute_.model.taskPage.taskDetail).toEqual(
-      TaskPage.TaskDetail.Loading({ taskId: writeSpec.id }),
+      RemoteData.load(writeSpec.id),
     )
     expect(commandNames(changeRoute_)).toEqual([
       FetchTask.name,
@@ -219,7 +218,7 @@ describe('task', () => {
     )
     expect(changeRoute_.model.taskDialog.isOpen).toBe(false)
     expect(changeRoute_.model.taskPage.taskDetail).toEqual(
-      TaskPage.TaskDetail.Loading({ taskId: writeSpec.id }),
+      RemoteData.load(writeSpec.id),
     )
     expect(commandNames(changeRoute_)).toEqual([Dialog.CloseDialog.name])
   })

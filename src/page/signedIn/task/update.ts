@@ -1,10 +1,11 @@
-import { Array, Match, Option } from 'effect'
+import { Array, Match, Option, Result } from 'effect'
 import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
 import { type Api } from '../../../api/client'
 import { type TaskHistory as HistoryEvent } from '../../../api/generated'
 import { type AccessToken } from '../../../domain/session'
+import * as RemoteData from '../../../ui/remoteData'
 import {
   FetchHistory,
   FetchOlderHistory,
@@ -12,13 +13,7 @@ import {
   HISTORY_PAGE_SIZE,
 } from './command'
 import { Message } from './message'
-import {
-  ActionsMenu,
-  HistoryDetail,
-  type Model,
-  OlderHistory,
-  TaskDetail,
-} from './model'
+import { ActionsMenu, LoadedHistory, type Model, OlderHistory } from './model'
 
 type UpdateReturn = Update.Return<Model, Message, Api>
 type LoadReturn = Update.Return<Model, Message, Api>
@@ -35,7 +30,7 @@ export const load = (
   token: AccessToken,
 ): LoadReturn =>
   fetchTask(
-    modifyFields(model, { historyDetail: () => HistoryDetail.NotAsked() }),
+    modifyFields(model, { historyDetail: () => RemoteData.idle() }),
     taskId,
     token,
   )
@@ -46,7 +41,7 @@ const fetchTask = (
   token: AccessToken,
 ): LoadReturn => ({
   model: modifyFields(model, {
-    taskDetail: () => TaskDetail.Loading({ taskId }),
+    taskDetail: () => RemoteData.load(taskId),
   }),
   commands: [FetchTask({ token, taskId })],
 })
@@ -57,18 +52,10 @@ const fetchHistory = (
   token: AccessToken,
 ): LoadReturn => ({
   model: modifyFields(model, {
-    historyDetail: () => HistoryDetail.Loading({ taskId }),
+    historyDetail: () => RemoteData.load(taskId),
   }),
   commands: [FetchHistory({ token, taskId })],
 })
-
-/** A fetched Task only applies while it is the Task being loaded. */
-const isLoadingTask = (model: Model, taskId: string): boolean =>
-  model.taskDetail._tag === 'Loading' && model.taskDetail.taskId === taskId
-
-const isLoadingHistory = (model: Model, taskId: string): boolean =>
-  model.historyDetail._tag === 'Loading' &&
-  model.historyDetail.taskId === taskId
 
 /** A full page means there may be older History Events to fetch. */
 const olderHistoryAfter = (
@@ -98,34 +85,23 @@ const appendOlderHistory = (
     ),
   )
 
-/** Changes a Loaded History of this Task, and leaves any other state alone. */
+/** Changes a loaded History of this Task, and leaves any other state alone. */
 const withLoadedHistory = (
   model: Model,
   taskId: string,
-  toNextHistoryDetail: (
-    loaded: typeof HistoryDetail.Loaded.Type,
-  ) => HistoryDetail,
+  toNextHistory: (loaded: LoadedHistory) => LoadedHistory,
 ): Model =>
-  Match.value(model.historyDetail).pipe(
-    Match.withReturnType<Model>(),
-    Match.tag('Loaded', loaded =>
-      loaded.taskId === taskId
-        ? modifyFields(model, {
-            historyDetail: () => toNextHistoryDetail(loaded),
-          })
-        : model,
-    ),
-    Match.orElse(() => model),
-  )
+  Option.contains(model.historyDetail.maybeKey, taskId)
+    ? modifyFields(model, {
+        historyDetail: historyDetail =>
+          RemoteData.mapData(historyDetail, toNextHistory),
+      })
+    : model
 
 // ACTIONS MENU
 
 const loadedTaskId = (model: Model): Option.Option<string> =>
-  Match.value(model.taskDetail).pipe(
-    Match.withReturnType<Option.Option<string>>(),
-    Match.tag('Loaded', ({ taskDetails }) => Option.some(taskDetails.task.id)),
-    Match.orElse(() => Option.none()),
-  )
+  Option.map(RemoteData.getData(model.taskDetail), ({ task }) => task.id)
 
 const showHistory = (model: Model, token: AccessToken): LoadReturn =>
   Option.match(loadedTaskId(model), {
@@ -135,7 +111,7 @@ const showHistory = (model: Model, token: AccessToken): LoadReturn =>
 
 const hideHistory = (model: Model): LoadReturn => ({
   model: modifyFields(model, {
-    historyDetail: () => HistoryDetail.NotAsked(),
+    historyDetail: () => RemoteData.idle(),
   }),
 })
 
@@ -166,86 +142,87 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
       foldActionsMenu(token)(model, actionsMenuMessage),
 
     ClickedRetryFetchTask: () =>
-      Match.value(model.taskDetail).pipe(
-        Match.withReturnType<UpdateReturn>(),
-        Match.tag('Failed', ({ taskId }) => fetchTask(model, taskId, token)),
-        Match.orElse(() => ({ model })),
-      ),
+      Option.match(RemoteData.failedKey(model.taskDetail), {
+        onNone: (): UpdateReturn => ({ model }),
+        onSome: taskId => fetchTask(model, taskId, token),
+      }),
 
-    SucceededFetchTask: ({ taskDetails }) =>
-      isLoadingTask(model, taskDetails.task.id)
-        ? {
-            model: modifyFields(model, {
-              taskDetail: () => TaskDetail.Loaded({ taskDetails }),
-            }),
-          }
-        : { model },
+    SucceededFetchTask: ({ taskDetails }) => ({
+      model: modifyFields(model, {
+        taskDetail: taskDetail =>
+          RemoteData.settleFor(
+            taskDetail,
+            taskDetails.task.id,
+            Result.succeed(taskDetails),
+          ),
+      }),
+    }),
 
-    FailedFetchTask: ({ taskId, error }) =>
-      isLoadingTask(model, taskId)
-        ? {
-            model: modifyFields(model, {
-              taskDetail: () => TaskDetail.Failed({ taskId, error }),
-            }),
-          }
-        : { model },
+    FailedFetchTask: ({ taskId, error }) => ({
+      model: modifyFields(model, {
+        taskDetail: taskDetail =>
+          RemoteData.settleFor(taskDetail, taskId, Result.fail(error)),
+      }),
+    }),
 
     ClickedRetryFetchHistory: () =>
-      Match.value(model.historyDetail).pipe(
-        Match.withReturnType<UpdateReturn>(),
-        Match.tag('Failed', ({ taskId }) => fetchHistory(model, taskId, token)),
-        Match.orElse(() => ({ model })),
-      ),
+      Option.match(RemoteData.failedKey(model.historyDetail), {
+        onNone: (): UpdateReturn => ({ model }),
+        onSome: taskId => fetchHistory(model, taskId, token),
+      }),
 
-    SucceededFetchHistory: ({ taskId, historyEvents, historyNames }) =>
-      isLoadingHistory(model, taskId)
-        ? {
-            model: modifyFields(model, {
-              historyDetail: () =>
-                HistoryDetail.Loaded({
-                  taskId,
-                  historyEvents,
-                  historyNames,
-                  olderHistory: olderHistoryAfter(historyEvents),
-                }),
-            }),
-          }
-        : { model },
+    SucceededFetchHistory: ({ taskId, historyEvents, historyNames }) => ({
+      model: modifyFields(model, {
+        historyDetail: historyDetail =>
+          RemoteData.settleFor(
+            historyDetail,
+            taskId,
+            Result.succeed(
+              LoadedHistory.make({
+                historyEvents,
+                historyNames,
+                olderHistory: olderHistoryAfter(historyEvents),
+              }),
+            ),
+          ),
+      }),
+    }),
 
-    FailedFetchHistory: ({ taskId, error }) =>
-      isLoadingHistory(model, taskId)
-        ? {
-            model: modifyFields(model, {
-              historyDetail: () => HistoryDetail.Failed({ taskId, error }),
-            }),
-          }
-        : { model },
+    FailedFetchHistory: ({ taskId, error }) => ({
+      model: modifyFields(model, {
+        historyDetail: historyDetail =>
+          RemoteData.settleFor(historyDetail, taskId, Result.fail(error)),
+      }),
+    }),
 
     ClickedShowOlderHistory: () =>
-      Match.value(model.historyDetail).pipe(
-        Match.withReturnType<UpdateReturn>(),
-        Match.tag('Loaded', loaded =>
-          Match.value(loaded.olderHistory).pipe(
-            Match.withReturnType<UpdateReturn>(),
-            Match.tag('Available', 'Failed', () => ({
-              model: modifyFields(model, {
-                historyDetail: () =>
-                  modifyFields(loaded, {
+      Option.match(
+        Option.all({
+          taskId: model.historyDetail.maybeKey,
+          loaded: RemoteData.getData(model.historyDetail),
+        }),
+        {
+          onNone: (): UpdateReturn => ({ model }),
+          onSome: ({ taskId, loaded }) =>
+            Match.value(loaded.olderHistory).pipe(
+              Match.withReturnType<UpdateReturn>(),
+              Match.tag('Available', 'Failed', () => ({
+                model: withLoadedHistory(model, taskId, history =>
+                  modifyFields(history, {
                     olderHistory: () => OlderHistory.Loading(),
                   }),
-              }),
-              commands: [
-                FetchOlderHistory({
-                  token,
-                  taskId: loaded.taskId,
-                  offset: loaded.historyEvents.length,
-                }),
-              ],
-            })),
-            Match.orElse(() => ({ model })),
-          ),
-        ),
-        Match.orElse(() => ({ model })),
+                ),
+                commands: [
+                  FetchOlderHistory({
+                    token,
+                    taskId,
+                    offset: loaded.historyEvents.length,
+                  }),
+                ],
+              })),
+              Match.orElse(() => ({ model })),
+            ),
+        },
       ),
 
     SucceededFetchOlderHistory: ({ taskId, historyEvents }) => ({

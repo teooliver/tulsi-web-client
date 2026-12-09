@@ -1,5 +1,5 @@
-import { Array, Match, Option, String } from 'effect'
-import { Submodel } from 'foldkit'
+import { Array, Option, String } from 'effect'
+import { AsyncData, Submodel } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { Button, Popover } from '@foldkit/ui'
@@ -8,9 +8,9 @@ import { type ApiError } from '../../../api/client'
 import { type Board, type Task } from '../../../api/generated'
 import { type BoardColumn, byPosition } from '../../../domain/board'
 import { boardConfigRouter, boardsRouter } from '../../../route'
-import { failedView, statusView } from '../../../ui/notice'
+import { loadFailedView, statusView } from '../../../ui/notice'
 import { Message } from './message'
-import { BoardDetail, type FailedMove, Model } from './model'
+import { type FailedMove, Model } from './model'
 import * as NewTask from './newTask'
 import * as TaskDrag from './taskDrag'
 import styles from './view.module.css'
@@ -366,18 +366,14 @@ const loadedView = (
   )
 
 const boardFailedView = (error: ApiError, h: HtmlBuilder<Message>): Html =>
-  Match.value(error).pipe(
-    Match.withReturnType<Html>(),
-    Match.tag('NotFound', () => statusView('This Board does not exist.', h)),
-    Match.orElse(() =>
-      failedView(
-        {
-          text: 'The Board could not be loaded.',
-          onRetry: Message.ClickedRetryFetchBoard(),
-        },
-        h,
-      ),
-    ),
+  loadFailedView(
+    error,
+    {
+      notFoundText: 'This Board does not exist.',
+      failedText: 'The Board could not be loaded.',
+      onRetry: Message.ClickedRetryFetchBoard(),
+    },
+    h,
   )
 
 export const view = Submodel.defineView<Model, Message>((model, h) =>
@@ -385,11 +381,11 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
     [],
     [
       h.a([h.Href(boardsRouter()), h.Class(styles.backLink)], ['← All Boards']),
-      BoardDetail.match(model.boardDetail, {
-        NotAsked: () => h.empty,
-        Loading: () => statusView('Loading Board…', h),
-        Failed: ({ error }) => boardFailedView(error, h),
-        Loaded: ({ board, boardColumns }) =>
+      AsyncData.matchDataSplitEmpty(model.boardDetail.data, {
+        onIdle: () => h.empty,
+        onLoading: () => statusView('Loading Board…', h),
+        onFailure: error => boardFailedView(error, h),
+        onData: ({ board, boardColumns }) =>
           loadedView(model, board, boardColumns, h),
       }),
     ],

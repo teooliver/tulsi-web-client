@@ -1,5 +1,5 @@
-import { Array, Match, Option } from 'effect'
-import { Submodel } from 'foldkit'
+import { Array, Option } from 'effect'
+import { AsyncData, Submodel } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { Button, Select } from '@foldkit/ui'
@@ -18,14 +18,13 @@ import {
   submitButtonView,
   textFieldView,
 } from '../../../ui/form'
-import { failedView, statusView } from '../../../ui/notice'
+import { loadFailedView, statusView } from '../../../ui/notice'
 import {
   type ErrorTextOverrides,
   Submission,
   isSubmitting,
   submissionErrorText,
 } from '../../../ui/submission'
-import { BoardDetail } from '../board'
 import { Message } from './message'
 import {
   CANCEL_DELETE_COLUMN_ID,
@@ -548,18 +547,14 @@ const loadedView = (
   )
 
 const boardFailedView = (error: ApiError, h: HtmlBuilder<Message>): Html =>
-  Match.value(error).pipe(
-    Match.withReturnType<Html>(),
-    Match.tag('NotFound', () => statusView('This Board does not exist.', h)),
-    Match.orElse(() =>
-      failedView(
-        {
-          text: 'The Board config could not be loaded.',
-          onRetry: Message.ClickedRetryFetchBoard(),
-        },
-        h,
-      ),
-    ),
+  loadFailedView(
+    error,
+    {
+      notFoundText: 'This Board does not exist.',
+      failedText: 'The Board config could not be loaded.',
+      onRetry: Message.ClickedRetryFetchBoard(),
+    },
+    h,
   )
 
 export const view = Submodel.defineView<Model, Message>((model, h) =>
@@ -570,11 +565,11 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
         onNone: () => h.empty,
         onSome: failedChange => failedChangeView(failedChange, h),
       }),
-      BoardDetail.match(model.boardDetail, {
-        NotAsked: () => h.empty,
-        Loading: () => statusView('Loading Board config…', h),
-        Failed: ({ error }) => boardFailedView(error, h),
-        Loaded: ({ board, boardColumns }) =>
+      AsyncData.matchDataSplitEmpty(model.boardDetail.data, {
+        onIdle: () => h.empty,
+        onLoading: () => statusView('Loading Board config…', h),
+        onFailure: error => boardFailedView(error, h),
+        onData: ({ board, boardColumns }) =>
           loadedView(model, board, boardColumns, h),
       }),
     ],

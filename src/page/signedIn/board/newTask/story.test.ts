@@ -59,7 +59,7 @@ const withProjects = (
   projects: ReadonlyArray<Project>,
 ): OpenModel =>
   modifyFields(open, {
-    projectChoices: () => ProjectChoices.Loaded({ projects }),
+    projectChoices: () => ProjectChoices.Success({ data: projects }),
   })
 
 const beta: Project = {
@@ -122,7 +122,7 @@ describe('new Task', () => {
       ),
       model(model => {
         expect(model._tag === 'Open' && model.projectChoices).toEqual(
-          ProjectChoices.Loaded({ projects: [launch] }),
+          ProjectChoices.Success({ data: [launch] }),
         )
       }),
     )
@@ -380,7 +380,7 @@ describe('new Task', () => {
       message(Message.FailedFetchProjects({ error: ApiError.ServerError() })),
       model(model => {
         expect(model._tag === 'Open' && model.projectChoices).toEqual(
-          ProjectChoices.Failed({ error: ApiError.ServerError() }),
+          ProjectChoices.Failure({ error: ApiError.ServerError() }),
         )
       }),
       expectNoOutMessage(),
