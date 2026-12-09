@@ -36,9 +36,11 @@ import {
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
 import { Submission } from '../../../ui/submission'
-import { FetchBoard, NavigateToBoardTask } from './command'
+import * as BoardDetail from '../boardDetail'
+import { FetchBoard } from '../boardDetail/command'
+import { NavigateToBoardTask } from './command'
 import { Message } from './message'
-import { BoardDetail, FailedMove, type Model, init } from './model'
+import { FailedMove, type Model, init } from './model'
 import * as NewTask from './newTask'
 import {
   CreateTask,
@@ -53,7 +55,7 @@ import { view } from './view'
 const update = (model: Model, message: Message) =>
   boardUpdate(model, message, adaSession.token)
 
-const withBoardDetail = (boardDetail: BoardDetail): Model =>
+const withBoardDetail = (boardDetail: BoardDetail.Model): Model =>
   modifyFields(init(), { boardDetail: () => boardDetail })
 
 const loadedRoadmap = withBoardDetail(
@@ -261,7 +263,10 @@ describe('board page', () => {
       click(role('button', { name: 'Try again' })),
       Command.resolve(
         FetchBoard,
-        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [toDo] }),
+        BoardDetail.Message.SucceededFetchBoard({
+          board: roadmap,
+          boardColumns: [toDo],
+        }),
       ),
       expect(role('heading', { name: 'To do' })).toExist(),
     )

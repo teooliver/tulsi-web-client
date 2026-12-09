@@ -13,7 +13,9 @@ import {
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
 import { Submission } from '../../../ui/submission'
-import { FetchBoardConfig, SaveColumnOrder } from './command'
+import * as BoardDetail from '../boardDetail'
+import { FetchBoard } from '../boardDetail/command'
+import { SaveColumnOrder } from './command'
 import { Message } from './message'
 import {
   ColumnAction,
@@ -105,10 +107,13 @@ describe('reordering', () => {
           Option.some(FailedChange.Reorder()),
         )
       }),
-      Command.expectExact(FetchBoardConfig),
+      Command.expectExact(FetchBoard),
       Command.resolve(
-        FetchBoardConfig,
-        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [toDo] }),
+        FetchBoard,
+        BoardDetail.Message.SucceededFetchBoard({
+          board: roadmap,
+          boardColumns: [toDo],
+        }),
       ),
     )
   })
@@ -233,8 +238,11 @@ describe('deleting', () => {
         expect(model.columnAction).toEqual(ColumnAction.Idle())
       }),
       Command.resolve(
-        FetchBoardConfig,
-        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [toDo] }),
+        FetchBoard,
+        BoardDetail.Message.SucceededFetchBoard({
+          board: roadmap,
+          boardColumns: [toDo],
+        }),
       ),
     )
   })
@@ -256,19 +264,6 @@ describe('board config', () => {
       ),
       model(model => {
         expect(columnIds(model)).toEqual([toDo.column.id, inProgress.column.id])
-      }),
-    )
-  })
-
-  test('a Board fetched after another was asked for is not shown', () => {
-    story(
-      update,
-      given(load(init(), 'another-board', adaSession.token).model),
-      message(
-        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [toDo] }),
-      ),
-      model(model => {
-        expect(model.boardDetail).toEqual(RemoteData.load('another-board'))
       }),
     )
   })

@@ -26,10 +26,10 @@ import {
   toDo,
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
-import { BoardDetail } from '../board'
+import * as BoardDetail from '../boardDetail'
+import { FetchBoard } from '../boardDetail/command'
 import {
   DeleteColumn,
-  FetchBoardConfig,
   FocusCancelDeleteColumn,
   FocusRenameInput,
   RenameColumn,
@@ -45,7 +45,7 @@ import { view } from './view'
 const update = (model: Model, message: Message) =>
   boardConfigUpdate(model, message, adaSession.token)
 
-const withBoardDetail = (boardDetail: BoardDetail): Model =>
+const withBoardDetail = (boardDetail: BoardDetail.Model): Model =>
   modifyFields(init(), { boardDetail: () => boardDetail })
 
 const roadmapConfig = withBoardDetail(
@@ -152,8 +152,11 @@ describe('board config', () => {
       ),
       click(role('button', { name: 'Try again' })),
       Command.resolve(
-        FetchBoardConfig,
-        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [toDo] }),
+        FetchBoard,
+        BoardDetail.Message.SucceededFetchBoard({
+          board: roadmap,
+          boardColumns: [toDo],
+        }),
       ),
       expect(role('heading', { name: 'Config' })).toExist(),
     )
@@ -198,8 +201,8 @@ describe('reordering Columns', () => {
       ),
       expect(role('alert')).toContainText('The new order could not be saved.'),
       Command.resolve(
-        FetchBoardConfig,
-        Message.SucceededFetchBoard({
+        FetchBoard,
+        BoardDetail.Message.SucceededFetchBoard({
           board: roadmap,
           boardColumns: [toDo, inProgress],
         }),
@@ -402,8 +405,8 @@ describe('deleting a Column', () => {
       ),
       expect(role('alert')).toContainText('"To do" could not be deleted.'),
       Command.resolve(
-        FetchBoardConfig,
-        Message.SucceededFetchBoard({
+        FetchBoard,
+        BoardDetail.Message.SucceededFetchBoard({
           board: roadmap,
           boardColumns: [toDo, inProgress],
         }),

@@ -1,4 +1,4 @@
-import { Option, Result } from 'effect'
+import { Option } from 'effect'
 import { Command, Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
@@ -14,8 +14,8 @@ import {
 } from '../../../domain/board'
 import { type AccessToken } from '../../../domain/session'
 import { overlayFolds } from '../../../ui/overlay'
-import * as RemoteData from '../../../ui/remoteData'
-import { FetchBoard, MoveTask, NavigateToBoardTask } from './command'
+import * as BoardDetail from '../boardDetail'
+import { MoveTask, NavigateToBoardTask } from './command'
 import { Message } from './message'
 import { FailedMove, Model } from './model'
 import * as NewTask from './newTask'
@@ -32,15 +32,17 @@ export const load = (
   model: Model,
   boardId: string,
   token: AccessToken,
-): LoadReturn => ({
-  model: modifyFields(model, {
-    boardDetail: () => RemoteData.load(boardId),
-    taskDrag: () => TaskDrag.init(),
-    maybeFailedMove: () => Option.none(),
-    newTask: () => NewTask.init(),
-  }),
-  commands: [FetchBoard({ token, boardId })],
-})
+): LoadReturn =>
+  Update.foldChildInit(BoardDetail.load(boardId, token), {
+    toParentModel: boardDetail =>
+      modifyFields(model, {
+        boardDetail: () => boardDetail,
+        taskDrag: () => TaskDrag.init(),
+        maybeFailedMove: () => Option.none(),
+        newTask: () => NewTask.init(),
+      }),
+    toParentMessage: message => Message.GotBoardDetailMessage({ message }),
+  })
 
 // MOVE
 
@@ -52,9 +54,7 @@ const withBoardColumns = (
 ): Model =>
   modifyFields(model, {
     boardDetail: boardDetail =>
-      RemoteData.mapData(boardDetail, loadedBoard =>
-        modifyFields(loadedBoard, { boardColumns: toNextBoardColumns }),
-      ),
+      BoardDetail.withBoardColumns(boardDetail, toNextBoardColumns),
   })
 
 /**
@@ -115,7 +115,7 @@ const undoMove = (
     moveTask(boardColumns, taskId, fromColumnId, fromIndex),
   )
 
-  return Option.match(RemoteData.getData(nextModel.boardDetail), {
+  return Option.match(BoardDetail.loadedBoard(nextModel.boardDetail), {
     onNone: () => nextModel,
     onSome: ({ boardColumns }) =>
       modifyFields(nextModel, {
@@ -125,6 +125,26 @@ const undoMove = (
 }
 
 // UPDATE
+
+const boardDetailFold = {
+  read: (model: Model) => Option.some(model.boardDetail),
+  write: (model: Model, nextBoardDetail: BoardDetail.Model): Model =>
+    modifyFields(model, { boardDetail: () => nextBoardDetail }),
+  toParentMessage: (message: BoardDetail.Message): Message =>
+    Message.GotBoardDetailMessage({ message }),
+}
+
+const foldBoardDetail = Update.foldChild({
+  update: BoardDetail.update,
+  ...boardDetailFold,
+})
+
+const retryBoardDetail = (token: AccessToken) =>
+  Update.foldChildStep({
+    update: (boardDetail: BoardDetail.Model) =>
+      BoardDetail.retry(boardDetail, token),
+    ...boardDetailFold,
+  })
 
 const foldTaskDrag = (token: AccessToken) =>
   Update.foldChild({
@@ -170,18 +190,12 @@ const foldNewTask = (token: AccessToken) =>
 
 export const update = (model: Model, message: Message, token: AccessToken) =>
   Message.match<UpdateReturn>(message, {
-    ClickedRetryFetchBoard: () =>
-      Option.match(RemoteData.failedKey(model.boardDetail), {
-        onNone: (): UpdateReturn => ({ model }),
-        onSome: boardId => load(model, boardId, token),
-      }),
-
     ClickedDismissFailedMove: () => ({
       model: modifyFields(model, { maybeFailedMove: () => Option.none() }),
     }),
 
     SelectedTask: ({ taskId }) =>
-      Option.match(RemoteData.getData(model.boardDetail), {
+      Option.match(BoardDetail.loadedBoard(model.boardDetail), {
         onNone: (): UpdateReturn => ({ model }),
         onSome: ({ board }) => ({
           model,
@@ -191,23 +205,9 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
 
     CompletedNavigateToBoardTask: () => ({ model }),
 
-    SucceededFetchBoard: ({ board, boardColumns }) => ({
-      model: modifyFields(model, {
-        boardDetail: boardDetail =>
-          RemoteData.settleFor(
-            boardDetail,
-            board.id,
-            Result.succeed({ board, boardColumns }),
-          ),
-      }),
-    }),
+    ClickedRetryFetchBoard: () => retryBoardDetail(token)(model),
 
-    FailedFetchBoard: ({ boardId, error }) => ({
-      model: modifyFields(model, {
-        boardDetail: boardDetail =>
-          RemoteData.settleFor(boardDetail, boardId, Result.fail(error)),
-      }),
-    }),
+    GotBoardDetailMessage: ({ message }) => foldBoardDetail(model, message),
 
     GotTaskDragMessage: ({ message }) => foldTaskDrag(token)(model, message),
 

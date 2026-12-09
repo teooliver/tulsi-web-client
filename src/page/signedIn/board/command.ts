@@ -2,23 +2,10 @@ import { Effect, Schema } from 'effect'
 import { Command } from 'foldkit'
 import { pushUrl } from 'foldkit/navigation'
 
-import { fetchBoardWithColumns } from '../../../api/board'
-import { authorizedApi, catchApiError, toApiError } from '../../../api/client'
+import { authorizedApi, toApiError } from '../../../api/client'
 import { AccessToken } from '../../../domain/session'
 import { boardTaskRouter } from '../../../route'
 import { Message } from './message'
-
-export const FetchBoard = Command.define('FetchBoard', {
-  args: { token: AccessToken, boardId: Schema.String },
-  messages: [Message.SucceededFetchBoard, Message.FailedFetchBoard],
-  execute: ({ token, boardId }) =>
-    fetchBoardWithColumns(token, boardId).pipe(
-      Effect.map(({ board, boardColumns }) =>
-        Message.SucceededFetchBoard({ board, boardColumns }),
-      ),
-      catchApiError(error => Message.FailedFetchBoard({ boardId, error })),
-    ),
-})
 
 export const MoveTask = Command.define('MoveTask', {
   args: {
