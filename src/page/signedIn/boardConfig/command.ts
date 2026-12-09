@@ -1,7 +1,6 @@
 import { Effect, Schema } from 'effect'
 import { Command, Dom } from 'foldkit'
 
-import { fetchBoardWithColumns } from '../../../api/board'
 import {
   authorizedApi,
   catchApiError,
@@ -18,18 +17,6 @@ import {
 
 /** Stays under the browser's limit of parallel requests to one host. */
 const REQUEST_CONCURRENCY = 4
-
-export const FetchBoardConfig = Command.define('FetchBoardConfig', {
-  args: { token: AccessToken, boardId: Schema.String },
-  messages: [Message.SucceededFetchBoard, Message.FailedFetchBoard],
-  execute: ({ token, boardId }) =>
-    fetchBoardWithColumns(token, boardId).pipe(
-      Effect.map(({ board, boardColumns }) =>
-        Message.SucceededFetchBoard({ board, boardColumns }),
-      ),
-      catchApiError(error => Message.FailedFetchBoard({ boardId, error })),
-    ),
-})
 
 export const SaveColumnOrder = Command.define('SaveColumnOrder', {
   args: {

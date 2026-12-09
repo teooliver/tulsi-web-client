@@ -15,8 +15,7 @@ import { ApiError } from '../../api/client'
 import { AppRoute } from '../../route'
 import { adaSession, roadmap, writeSpec } from '../../testing/fixture'
 import * as RemoteData from '../../ui/remoteData'
-import { FetchBoard } from './board/command'
-import { FetchBoardConfig } from './boardConfig/command'
+import { FetchBoard } from './boardDetail/command'
 import { FetchBoards, NavigateToBoard } from './command'
 import { Message } from './message'
 import { BoardList, init } from './model'
@@ -140,7 +139,7 @@ describe('board config', () => {
       RemoteData.load(roadmap.id),
     )
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
-      FetchBoardConfig.name,
+      FetchBoard.name,
     ])
   })
 

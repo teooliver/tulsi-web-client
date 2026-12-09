@@ -1,5 +1,4 @@
 import { Array, Option } from 'effect'
-import { AsyncData } from 'foldkit'
 import { Command, given, message, model, story } from 'foldkit/story'
 import { modifyFields } from 'foldkit/struct'
 import { describe, expect, test } from 'vitest'
@@ -15,16 +14,14 @@ import {
   writeSpec,
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
-import { FetchBoard, MoveTask } from './command'
+import { MoveTask } from './command'
 import { Message } from './message'
 import { FailedMove, type Model, init } from './model'
 import * as TaskDrag from './taskDrag'
-import { update as boardUpdate, load } from './update'
+import { update as boardUpdate } from './update'
 
 const update = (model: Model, message: Message) =>
   boardUpdate(model, message, adaSession.token)
-
-const loadingRoadmap = load(init(), roadmap.id, adaSession.token).model
 
 const loadedRoadmap = modifyFields(init(), {
   boardDetail: () =>
@@ -74,74 +71,6 @@ const titlesIn = (model: Model): ReadonlyArray<ReadonlyArray<string>> =>
         Array.map(tasks, ({ title }) => title),
       ),
   })
-
-describe('loading a Board', () => {
-  test('fetches the Board with its Columns and Tasks', () => {
-    const load_ = load(init(), roadmap.id, adaSession.token)
-    expect(load_.model.boardDetail).toEqual(RemoteData.load(roadmap.id))
-    expect(load_.commands?.map(command => command.args)).toEqual([
-      { token: adaSession.token, boardId: roadmap.id },
-    ])
-  })
-
-  test('shows the fetched Board', () => {
-    story(
-      update,
-      given(loadingRoadmap),
-      message(
-        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [toDo] }),
-      ),
-      model(model => {
-        expect(model.boardDetail).toEqual(
-          RemoteData.loaded(roadmap.id, {
-            board: roadmap,
-            boardColumns: [toDo],
-          }),
-        )
-      }),
-    )
-  })
-
-  test('ignores a Board that arrives after another Board was opened', () => {
-    story(
-      update,
-      given(load(init(), 'another-board', adaSession.token).model),
-      message(
-        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [] }),
-      ),
-      model(model => {
-        expect(model.boardDetail).toEqual(RemoteData.load('another-board'))
-      }),
-    )
-  })
-
-  test('retries a failed fetch', () => {
-    story(
-      update,
-      given(loadingRoadmap),
-      message(
-        Message.FailedFetchBoard({
-          boardId: roadmap.id,
-          error: ApiError.ServerError(),
-        }),
-      ),
-      model(model => {
-        expect(model.boardDetail).toEqual(
-          RemoteData.failed(roadmap.id, ApiError.ServerError()),
-        )
-      }),
-      message(Message.ClickedRetryFetchBoard()),
-      Command.expectExact(FetchBoard),
-      Command.resolve(
-        FetchBoard,
-        Message.SucceededFetchBoard({ board: roadmap, boardColumns: [] }),
-      ),
-      model(model => {
-        expect(AsyncData.isSuccess(model.boardDetail.data)).toBe(true)
-      }),
-    )
-  })
-})
 
 describe('moving a Task', () => {
   test('dropping a Task on another Column moves it and records the Move', () => {

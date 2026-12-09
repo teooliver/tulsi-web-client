@@ -1,4 +1,4 @@
-import { Array, Match, Option, Result, String } from 'effect'
+import { Array, Match, Option, String } from 'effect'
 import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
@@ -15,12 +15,10 @@ import {
   nextColumnPosition,
 } from '../../../domain/board'
 import { type AccessToken } from '../../../domain/session'
-import * as RemoteData from '../../../ui/remoteData'
 import { Submission, isSubmitting, recordFailure } from '../../../ui/submission'
-import { type LoadedBoard } from '../board'
+import * as BoardDetail from '../boardDetail'
 import {
   DeleteColumn,
-  FetchBoardConfig,
   FocusCancelDeleteColumn,
   FocusRenameInput,
   RenameColumn,
@@ -48,16 +46,18 @@ export const load = (
   model: Model,
   boardId: string,
   token: AccessToken,
-): LoadReturn => ({
-  model: modifyFields(model, {
-    boardDetail: () => RemoteData.load(boardId),
-    newColumn: () => NewColumn.init(),
-    columnAction: () => ColumnAction.Idle(),
-    columnOrder: () => ColumnOrder.Saved(),
-    maybeFailedChange: () => Option.none(),
-  }),
-  commands: [FetchBoardConfig({ token, boardId })],
-})
+): LoadReturn =>
+  Update.foldChildInit(BoardDetail.load(boardId, token), {
+    toParentModel: boardDetail =>
+      modifyFields(model, {
+        boardDetail: () => boardDetail,
+        newColumn: () => NewColumn.init(),
+        columnAction: () => ColumnAction.Idle(),
+        columnOrder: () => ColumnOrder.Saved(),
+        maybeFailedChange: () => Option.none(),
+      }),
+    toParentMessage: message => Message.GotBoardDetailMessage({ message }),
+  })
 
 /** Fetches the Columns again after a change failed part way, and says so. */
 const reloadAfter = (
@@ -78,8 +78,8 @@ const reloadAfter = (
       ]),
   })
 
-const loadedBoard = (model: Model): Option.Option<LoadedBoard> =>
-  RemoteData.getData(model.boardDetail)
+const loadedBoard = (model: Model): Option.Option<BoardDetail.LoadedBoard> =>
+  BoardDetail.loadedBoard(model.boardDetail)
 
 const findColumn = (
   model: Model,
@@ -99,9 +99,7 @@ const withBoardColumns = (
 ): Model =>
   modifyFields(model, {
     boardDetail: boardDetail =>
-      RemoteData.mapData(boardDetail, loaded =>
-        modifyFields(loaded, { boardColumns: toNextBoardColumns }),
-      ),
+      BoardDetail.withBoardColumns(boardDetail, toNextBoardColumns),
   })
 
 /** A created Column joins the end of its Board, if that Board is shown. */
@@ -309,6 +307,28 @@ const removeDeletedColumn = (
     },
   )
 
+// BOARD DETAIL
+
+const boardDetailFold = {
+  read: (model: Model) => Option.some(model.boardDetail),
+  write: (model: Model, nextBoardDetail: BoardDetail.Model): Model =>
+    modifyFields(model, { boardDetail: () => nextBoardDetail }),
+  toParentMessage: (message: BoardDetail.Message): Message =>
+    Message.GotBoardDetailMessage({ message }),
+}
+
+const foldBoardDetail = Update.foldChild({
+  update: BoardDetail.update,
+  ...boardDetailFold,
+})
+
+const retryBoardDetail = (token: AccessToken) =>
+  Update.foldChildStep({
+    update: (boardDetail: BoardDetail.Model) =>
+      BoardDetail.retry(boardDetail, token),
+    ...boardDetailFold,
+  })
+
 // NEW COLUMN
 
 const foldNewColumn = (placement: NewColumn.Placement) =>
@@ -330,29 +350,9 @@ const foldNewColumn = (placement: NewColumn.Placement) =>
 
 export const update = (model: Model, message: Message, token: AccessToken) =>
   Message.match<UpdateReturn>(message, {
-    ClickedRetryFetchBoard: () =>
-      Option.match(RemoteData.failedKey(model.boardDetail), {
-        onNone: (): UpdateReturn => ({ model }),
-        onSome: boardId => load(model, boardId, token),
-      }),
+    ClickedRetryFetchBoard: () => retryBoardDetail(token)(model),
 
-    SucceededFetchBoard: ({ board, boardColumns }) => ({
-      model: modifyFields(model, {
-        boardDetail: boardDetail =>
-          RemoteData.settleFor(
-            boardDetail,
-            board.id,
-            Result.succeed({ board, boardColumns }),
-          ),
-      }),
-    }),
-
-    FailedFetchBoard: ({ boardId, error }) => ({
-      model: modifyFields(model, {
-        boardDetail: boardDetail =>
-          RemoteData.settleFor(boardDetail, boardId, Result.fail(error)),
-      }),
-    }),
+    GotBoardDetailMessage: ({ message }) => foldBoardDetail(model, message),
 
     GotNewColumnMessage: ({ message }) =>
       Option.match(loadedBoard(model), {

@@ -2,8 +2,9 @@ import { Schema } from 'effect'
 import { defineMessageUnion } from 'foldkit/message'
 
 import { ApiError } from '../../../api/client'
-import { Board, Column } from '../../../api/generated'
-import { BoardColumn, ColumnDirection } from '../../../domain/board'
+import { Column } from '../../../api/generated'
+import { ColumnDirection } from '../../../domain/board'
+import * as BoardDetail from '../boardDetail'
 import { TaskDestination } from './model'
 import * as NewColumn from './newColumn'
 
@@ -11,11 +12,7 @@ import * as NewColumn from './newColumn'
 
 export const Message = defineMessageUnion({
   ClickedRetryFetchBoard: {},
-  SucceededFetchBoard: {
-    board: Board,
-    boardColumns: Schema.Array(BoardColumn),
-  },
-  FailedFetchBoard: { boardId: Schema.String, error: ApiError },
+  GotBoardDetailMessage: { message: BoardDetail.Message },
   GotNewColumnMessage: { message: NewColumn.Message },
   ClickedDismissFailedChange: {},
   ClickedMoveColumn: { columnId: Schema.String, direction: ColumnDirection },

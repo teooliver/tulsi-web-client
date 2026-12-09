@@ -10,7 +10,7 @@ import { makeAccessToken } from './domain/session'
 import { init } from './main'
 import { Message } from './message'
 import { SignedIn, SignedOut } from './model'
-import { FetchBoard } from './page/signedIn/board/command'
+import { FetchBoard } from './page/signedIn/boardDetail/command'
 import {
   FetchBoards,
   FetchCurrentUser,

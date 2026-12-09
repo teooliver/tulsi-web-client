@@ -1,4 +1,4 @@
-export { BoardDetail, FailedMove, LoadedBoard, Model, init } from './model'
+export { FailedMove, Model, init } from './model'
 export { Message } from './message'
 export { load, update } from './update'
 export { shortcutSubscriptions, subscriptions } from './subscription'
