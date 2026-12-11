@@ -194,12 +194,12 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
       model: modifyFields(model, { maybeFailedMove: () => Option.none() }),
     }),
 
-    SelectedTask: ({ taskId }) =>
+    SelectedTask: ({ reference }) =>
       Option.match(BoardDetail.loadedBoard(model.boardDetail), {
         onNone: (): UpdateReturn => ({ model }),
         onSome: ({ board }) => ({
           model,
-          commands: [NavigateToBoardTask({ boardId: board.id, taskId })],
+          commands: [NavigateToBoardTask({ boardId: board.id, reference })],
         }),
       }),
 

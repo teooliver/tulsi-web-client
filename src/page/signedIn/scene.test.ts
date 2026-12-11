@@ -29,6 +29,8 @@ import {
 } from '../../testing/fixture'
 import * as RemoteData from '../../ui/remoteData'
 import { FetchBoards, FetchProjects, NavigateToBoard } from './command'
+import * as EditProject from './editProject'
+import { CheckTasks, DeleteProject, UpdateProject } from './editProject/command'
 import { Message } from './message'
 import { BoardList, type Model, ProjectList, init } from './model'
 import * as NewBoard from './newBoard'
@@ -218,6 +220,9 @@ describe('new Project', () => {
       expect(role('dialog', { name: 'New Project' })).toExist(),
       expect(role('button', { name: 'Create Project' })).toBeDisabled(),
       type(label('Name'), 'Launch'),
+      expect(label('Prefix')).toHaveValue('LAUN'),
+      type(label('Prefix'), 'lnch'),
+      expect(label('Prefix')).toHaveValue('LNCH'),
       type(label('Description'), 'Everything for the first release'),
       submit(role('form')),
       Command.expectExact(CreateProject),
@@ -235,7 +240,7 @@ describe('new Project', () => {
     )
   })
 
-  test('shows why a Project could not be created', () => {
+  test('says why a Prefix is taken', () => {
     scene(
       { update, view },
       given(onProjects(ProjectList.Success({ data: [] }))),
@@ -256,9 +261,177 @@ describe('new Project', () => {
       inside(
         role('dialog'),
         expect(role('alert')).toHaveText(
-          'Something went wrong. Please try again.',
+          'Another Project already uses the Prefix LAUN. Pick another one.',
         ),
       ),
+    )
+  })
+
+  test('says why a Prefix is refused', () => {
+    scene(
+      { update, view },
+      given(onProjects(ProjectList.Success({ data: [] }))),
+      click(role('button', { name: 'New Project' })),
+      Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
+      Mount.resolve(
+        Dialog.AcquireResources,
+        Dialog.Message.SucceededAcquireResources(),
+      ),
+      type(label('Name'), 'Launch'),
+      type(label('Prefix'), 'tul'),
+      expect(label('Prefix')).toHaveAccessibleDescription(
+        'TUL is reserved for Tickets. Pick another Prefix.',
+      ),
+      expect(role('button', { name: 'Create Project' })).toBeDisabled(),
+      type(label('Prefix'), 'L1'),
+      submit(role('form')),
+      Command.resolve(
+        CreateProject,
+        NewProject.Message.FailedCreateProject({
+          error: ApiError.BadRequest({ message: 'The request was not valid.' }),
+        }),
+      ),
+      inside(
+        role('dialog'),
+        expect(role('alert')).toHaveText(
+          "L1 can't be used as a Prefix. A Prefix is 2–5 capital letters or digits, starting with a letter.",
+        ),
+      ),
+    )
+  })
+})
+
+describe('edit Project', () => {
+  const openedEditLaunch = [
+    click(role('button', { name: 'Edit Launch' })),
+    Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
+    Mount.resolve(
+      Dialog.AcquireResources,
+      Dialog.Message.SucceededAcquireResources(),
+    ),
+  ] as const
+
+  const checkedTasks = (hasTasks: boolean) =>
+    Command.resolve(
+      CheckTasks,
+      EditProject.Message.SucceededCheckTasks({
+        projectId: launch.id,
+        hasTasks,
+      }),
+    )
+
+  test('shows each Project with its Prefix', () => {
+    scene(
+      { update, view },
+      given(onProjects(ProjectList.Success({ data: [launch] }))),
+      expect(text('LNCH')).toExist(),
+    )
+  })
+
+  test('changes a Project and its Prefix while it has no Tasks', () => {
+    const renamed = { ...launch, name: 'Launch v1', prefix: 'LV1' }
+    scene(
+      { update, view },
+      given(onProjects(ProjectList.Success({ data: [launch] }))),
+      ...openedEditLaunch,
+      expect(role('dialog', { name: 'Edit Launch' })).toExist(),
+      expect(label('Name')).toHaveValue('Launch'),
+      expect(label('Prefix')).toHaveAttr('data-readonly'),
+      expect(label('Prefix')).toHaveAccessibleDescription(
+        'Checking whether this Project has Tasks…',
+      ),
+      checkedTasks(false),
+      expect(label('Prefix')).not.toHaveAttr('data-readonly'),
+      type(label('Name'), 'Launch v1'),
+      type(label('Prefix'), 'lv1'),
+      submit(role('form')),
+      Command.expectExact(
+        UpdateProject({
+          token: adaSession.token,
+          projectId: launch.id,
+          name: 'Launch v1',
+          prefix: 'LV1',
+          description: 'Everything for the first release',
+        }),
+      ),
+      Command.resolve(
+        UpdateProject,
+        EditProject.Message.SucceededUpdateProject({ project: renamed }),
+      ),
+      expect(role('dialog', { name: 'Edit Launch' })).not.toExist(),
+      Mount.expectEnded(Dialog.AcquireResources),
+      Command.resolve(
+        Dialog.CloseDialog,
+        Dialog.Message.CompletedCloseDialog(),
+      ),
+      expect(role('heading', { name: 'Launch v1' })).toExist(),
+      expect(text('LV1')).toExist(),
+    )
+  })
+
+  test('shows the Prefix as read-only once the Project has Tasks', () => {
+    scene(
+      { update, view },
+      given(onProjects(ProjectList.Success({ data: [launch] }))),
+      ...openedEditLaunch,
+      checkedTasks(true),
+      expect(label('Prefix')).toHaveAttr('data-readonly'),
+      expect(label('Prefix')).toHaveAccessibleDescription(
+        "This Project has Tasks, so its Prefix can't change: their Task References start with LNCH.",
+      ),
+    )
+  })
+
+  test('deletes a Project after asking', () => {
+    scene(
+      { update, view },
+      given(onProjects(ProjectList.Success({ data: [launch] }))),
+      ...openedEditLaunch,
+      checkedTasks(false),
+      click(role('button', { name: 'Delete Project' })),
+      expect(text("Delete Launch? This can't be undone.")).toExist(),
+      click(role('button', { name: 'Delete Project' })),
+      Command.expectExact(
+        DeleteProject({ token: adaSession.token, projectId: launch.id }),
+      ),
+      Command.resolve(
+        DeleteProject,
+        EditProject.Message.SucceededDeleteProject({ projectId: launch.id }),
+      ),
+      Mount.expectEnded(Dialog.AcquireResources),
+      Command.resolve(
+        Dialog.CloseDialog,
+        Dialog.Message.CompletedCloseDialog(),
+      ),
+      expect(text('You have no Projects yet.')).toExist(),
+    )
+  })
+
+  test('explains why a Project with Tasks cannot be deleted', () => {
+    scene(
+      { update, view },
+      given(onProjects(ProjectList.Success({ data: [launch] }))),
+      ...openedEditLaunch,
+      checkedTasks(false),
+      click(role('button', { name: 'Delete Project' })),
+      click(role('button', { name: 'Delete Project' })),
+      Command.resolve(
+        DeleteProject,
+        EditProject.Message.FailedDeleteProject({
+          projectId: launch.id,
+          error: ApiError.Conflict(),
+        }),
+      ),
+      inside(
+        role('dialog', { name: 'Edit Launch' }),
+        expect(role('alert')).toHaveText(
+          "Launch still has Tasks, so it can't be deleted. Delete its Tasks first.",
+        ),
+        expect(role('button', { name: 'Delete Project' })).not.toExist(),
+        click(role('button', { name: 'Back' })),
+      ),
+      expect(label('Prefix')).toHaveAttr('data-readonly'),
+      expect(role('heading', { name: 'Launch' })).toExist(),
     )
   })
 })
@@ -297,7 +470,10 @@ describe('task', () => {
   const onWriteSpecOverRoadmap = withWriteSpecLoaded(
     changeRoute(
       init(AppRoute.Board({ boardId: roadmap.id }), adaSession),
-      AppRoute.BoardTask({ boardId: roadmap.id, taskId: writeSpec.id }),
+      AppRoute.BoardTask({
+        boardId: roadmap.id,
+        taskIdOrReference: writeSpec.id,
+      }),
     ).model,
   )
 
@@ -313,9 +489,9 @@ describe('task', () => {
       inside(
         role('dialog'),
         expect(role('heading', { name: 'Write the spec', level: 2 })).toExist(),
-        expect(role('link', { name: '#9c4e1a2b' })).toHaveAttr(
+        expect(role('link', { name: 'LNCH-1' })).toHaveAttr(
           'href',
-          `/tasks/${writeSpec.id}`,
+          '/tasks/LNCH-1',
         ),
       ),
       expect(role('link', { name: 'Boards' })).toHaveAttr(
@@ -350,10 +526,11 @@ describe('task', () => {
       { update, view },
       given(
         withWriteSpecLoaded(
-          init(AppRoute.Task({ taskId: writeSpec.id }), adaSession),
+          init(AppRoute.Task({ taskIdOrReference: writeSpec.id }), adaSession),
         ),
       ),
       expect(role('heading', { name: 'Write the spec', level: 1 })).toExist(),
+      expect(text('LNCH-1')).toExist(),
       expect(text('Agree on scope before building')).toExist(),
     )
   })

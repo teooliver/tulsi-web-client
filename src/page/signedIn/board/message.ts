@@ -13,7 +13,7 @@ import * as TaskDrag from './taskDrag'
 
 export const Message = defineMessageUnion({
   ClickedDismissFailedMove: {},
-  SelectedTask: { taskId: Schema.String },
+  SelectedTask: { reference: Schema.String },
   CompletedNavigateToBoardTask: {},
   ClickedRetryFetchBoard: {},
   GotBoardDetailMessage: { message: BoardDetail.Message },

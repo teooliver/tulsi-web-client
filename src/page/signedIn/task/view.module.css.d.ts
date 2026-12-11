@@ -16,6 +16,7 @@ declare const styles: {
   readonly "none": string;
   readonly "olderHistoryButton": string;
   readonly "olderHistoryFailed": string;
+  readonly "reference": string;
   readonly "section": string;
   readonly "sectionTitle": string;
   readonly "task": string;

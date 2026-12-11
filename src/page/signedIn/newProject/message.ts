@@ -12,6 +12,7 @@ export const Message = defineMessageUnion({
   ClickedNewProject: {},
   GotDialogMessage: { message: Dialog.Message },
   UpdatedName: { value: Schema.String },
+  UpdatedPrefix: { value: Schema.String },
   UpdatedDescription: { value: Schema.String },
   SubmittedForm: {},
   SucceededCreateProject: { project: Project },

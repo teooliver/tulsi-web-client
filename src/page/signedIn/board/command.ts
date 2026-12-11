@@ -37,11 +37,12 @@ export const MoveTask = Command.define('MoveTask', {
     ),
 })
 
+/** Opens a Task over its Board, with its Task Reference in the URL. */
 export const NavigateToBoardTask = Command.define('NavigateToBoardTask', {
-  args: { boardId: Schema.String, taskId: Schema.String },
+  args: { boardId: Schema.String, reference: Schema.String },
   messages: [Message.CompletedNavigateToBoardTask],
-  execute: ({ boardId, taskId }) =>
-    pushUrl(boardTaskRouter({ boardId, taskId })).pipe(
+  execute: ({ boardId, reference }) =>
+    pushUrl(boardTaskRouter({ boardId, taskIdOrReference: reference })).pipe(
       Effect.as(Message.CompletedNavigateToBoardTask()),
     ),
 })

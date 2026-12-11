@@ -1,5 +1,5 @@
 import { Equal, Option, flow } from 'effect'
-import { Html, HtmlBuilder } from 'foldkit/html'
+import { Attribute, Html, HtmlBuilder } from 'foldkit/html'
 
 import { Button, Input, Textarea } from '@foldkit/ui'
 
@@ -31,7 +31,27 @@ type TextFieldConfig<Message> = Readonly<{
   value: string
   onInput: (value: string) => Message
   onEscape?: Message
+  /** Text under the input, read out with it. Shown as an error when invalid. */
+  description?: string
+  isInvalid?: boolean
+  isReadOnly?: boolean
 }>
+
+const descriptionView = <Message>(
+  attributes: ReadonlyArray<Attribute<Message>>,
+  description: string | undefined,
+  isInvalid: boolean,
+  h: HtmlBuilder<Message>,
+): Html =>
+  description === undefined
+    ? h.empty
+    : h.p(
+        [
+          ...attributes,
+          h.Class(isInvalid ? styles.invalidDescription : styles.description),
+        ],
+        [description],
+      )
 
 export const textFieldView = <Message>(
   config: TextFieldConfig<Message>,
@@ -44,6 +64,9 @@ export const textFieldView = <Message>(
       type: config.type,
       value: config.value,
       onInput: config.onInput,
+      hasDescription: config.description !== undefined,
+      isInvalid: config.isInvalid ?? false,
+      isReadOnly: config.isReadOnly ?? false,
       toView: attributes =>
         h.div(
           [h.Class(styles.field)],
@@ -58,6 +81,12 @@ export const textFieldView = <Message>(
               h.Class(styles.input),
               ...escapeAttributes(config.onEscape, h),
             ]),
+            descriptionView(
+              attributes.description,
+              config.description,
+              config.isInvalid ?? false,
+              h,
+            ),
           ],
         ),
     },

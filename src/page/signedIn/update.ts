@@ -17,6 +17,7 @@ import {
   FetchProjects,
   NavigateToBoard,
 } from './command'
+import * as EditProject from './editProject'
 import { Message, OutMessage } from './message'
 import { BoardList, Model, ProjectList, init } from './model'
 import * as NewBoard from './newBoard'
@@ -102,6 +103,39 @@ const foldNewProject = (token: AccessToken) =>
     }),
   })
 
+/** A saved Project replaces its old self, and a deleted one leaves the list. */
+const changeShownProjects =
+  (
+    toNextProjects: (
+      projects: ReadonlyArray<Project>,
+    ) => ReadonlyArray<Project>,
+  ): Update.Step<Model, Message, Api> =>
+  model => ({
+    model: modifyFields(model, {
+      projectList: AsyncData.map(toNextProjects),
+    }),
+  })
+
+const foldEditProject = (token: AccessToken) =>
+  Update.foldChild({
+    update: (editProject: EditProject.Model, message: EditProject.Message) =>
+      EditProject.update(editProject, message, token),
+    read: (model: Model) => Option.some(model.editProject),
+    write: (model, nextEditProject) =>
+      modifyFields(model, { editProject: () => nextEditProject }),
+    toParentMessage: message => Message.GotEditProjectMessage({ message }),
+    foldOutMessage: EditProject.OutMessage.match<
+      Update.Step<Model, Message, Api>
+    >({
+      SavedProject: ({ project }) =>
+        changeShownProjects(
+          Array.map(shown => (shown.id === project.id ? project : shown)),
+        ),
+      DeletedProject: ({ projectId }) =>
+        changeShownProjects(Array.filter(shown => shown.id !== projectId)),
+    }),
+  })
+
 // ROUTE
 
 const shownBoardId = (route: SignedInRoute): Option.Option<string> =>
@@ -111,10 +145,12 @@ const shownBoardId = (route: SignedInRoute): Option.Option<string> =>
     Match.orElse(() => Option.none()),
   )
 
-const shownTaskId = (route: SignedInRoute): Option.Option<string> =>
+const shownTask = (route: SignedInRoute): Option.Option<string> =>
   Match.value(route).pipe(
     Match.withReturnType<Option.Option<string>>(),
-    Match.tag('BoardTask', 'Task', ({ taskId }) => Option.some(taskId)),
+    Match.tag('BoardTask', 'Task', ({ taskIdOrReference }) =>
+      Option.some(taskIdOrReference),
+    ),
     Match.orElse(() => Option.none()),
   )
 
@@ -144,12 +180,15 @@ const loadBoard =
         )
 
 const loadTask =
-  (taskId: string, maybeFromRoute: Option.Option<SignedInRoute>): RouteStep =>
+  (
+    taskIdOrReference: string,
+    maybeFromRoute: Option.Option<SignedInRoute>,
+  ): RouteStep =>
   model =>
-    wasShown(maybeFromRoute, shownTaskId, taskId)
+    wasShown(maybeFromRoute, shownTask, taskIdOrReference)
       ? { model }
       : Update.foldChildInit(
-          TaskPage.load(model.taskPage, taskId, model.session.token),
+          TaskPage.load(model.taskPage, taskIdOrReference, model.session.token),
           {
             toParentModel: nextTaskPage =>
               modifyFields(model, { taskPage: () => nextTaskPage }),
@@ -184,14 +223,14 @@ const loadRoute =
           },
         ),
       ),
-      Match.tag('BoardTask', ({ boardId, taskId }) =>
+      Match.tag('BoardTask', ({ boardId, taskIdOrReference }) =>
         Update.combine(model, [
           loadBoard(boardId, maybeFromRoute),
-          loadTask(taskId, maybeFromRoute),
+          loadTask(taskIdOrReference, maybeFromRoute),
         ]),
       ),
-      Match.tag('Task', ({ taskId }) =>
-        loadTask(taskId, maybeFromRoute)(model),
+      Match.tag('Task', ({ taskIdOrReference }) =>
+        loadTask(taskIdOrReference, maybeFromRoute)(model),
       ),
       Match.orElse(() => ({ model })),
     )
@@ -319,6 +358,20 @@ export const update = (model: Model, message: Message) =>
 
     GotNewProjectMessage: ({ message }) =>
       foldNewProject(model.session.token)(model, message),
+
+    ClickedEditProject: ({ project }) =>
+      Update.foldChildInit(
+        EditProject.open(model.editProject, project, model.session.token),
+        {
+          toParentModel: nextEditProject =>
+            modifyFields(model, { editProject: () => nextEditProject }),
+          toParentMessage: message =>
+            Message.GotEditProjectMessage({ message }),
+        },
+      ),
+
+    GotEditProjectMessage: ({ message }) =>
+      foldEditProject(model.session.token)(model, message),
 
     GotBoardPageMessage: ({ message }) =>
       foldBoardPage(model.session.token)(model, message),

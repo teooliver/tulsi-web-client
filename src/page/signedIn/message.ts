@@ -7,6 +7,7 @@ import { ApiError } from '../../api/client'
 import { Board, Project, User } from '../../api/generated'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
+import * as EditProject from './editProject'
 import * as NewBoard from './newBoard'
 import * as NewProject from './newProject'
 import * as TaskPage from './task'
@@ -25,6 +26,8 @@ export const Message = defineMessageUnion({
   FailedFetchProjects: { error: ApiError },
   GotNewBoardMessage: { message: NewBoard.Message },
   GotNewProjectMessage: { message: NewProject.Message },
+  ClickedEditProject: { project: Project },
+  GotEditProjectMessage: { message: EditProject.Message },
   GotBoardPageMessage: { message: BoardPage.Message },
   GotBoardConfigPageMessage: { message: BoardConfigPage.Message },
   GotTaskPageMessage: { message: TaskPage.Message },

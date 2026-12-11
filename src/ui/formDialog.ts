@@ -5,6 +5,7 @@ import { Button, Dialog } from '@foldkit/ui'
 import { formStyles, submitButtonView } from './form'
 import styles from './formDialog.module.css'
 import {
+  type ErrorTextOverrides,
   type Submission,
   isSubmitting,
   submissionErrorView,
@@ -18,6 +19,7 @@ type FormDialogConfig<Message> = Readonly<{
   submittingLabel: string
   dialog: Dialog.Model
   submission: Submission
+  errorTexts?: ErrorTextOverrides
   isSubmittable: boolean
   fields: ReadonlyArray<Html>
   onOpen: Message
@@ -33,7 +35,7 @@ const formView = <Message>(
   h.form(
     [h.Class(formStyles.form), h.OnSubmit(config.onSubmit)],
     [
-      submissionErrorView(config.submission, h),
+      submissionErrorView(config.submission, h, config.errorTexts),
       ...config.fields,
       h.div(
         [h.Class(styles.actions)],

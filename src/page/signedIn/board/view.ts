@@ -21,6 +21,7 @@ const taskContent = (
   task: Task,
   h: HtmlBuilder<Message>,
 ): ReadonlyArray<Html> => [
+  h.span([h.Class(styles.taskReference)], [task.reference]),
   h.h3([h.Class(styles.taskTitle)], [task.title]),
   String.isNonEmpty(task.description)
     ? h.p([h.Class(styles.taskDescription)], [task.description])
@@ -49,7 +50,7 @@ const taskView = (
           columnId,
           index,
           toParentMessage: toTaskDragMessage,
-          openMessage: Message.SelectedTask({ taskId: task.id }),
+          openMessage: Message.SelectedTask({ reference: task.reference }),
         },
         h,
       ),

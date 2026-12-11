@@ -2,16 +2,24 @@ import { Submodel } from 'foldkit'
 
 import { textFieldView, textareaFieldView } from '../../../ui/form'
 import { formDialogView } from '../../../ui/formDialog'
+import { prefixErrorTexts, prefixFieldView } from '../../../ui/prefixField'
 import { Message } from './message'
-import { Model, NAME_FIELD_ID, canSubmit } from './model'
+import {
+  Model,
+  NAME_FIELD_ID,
+  PREFIX_FIELD_ID,
+  canSubmit,
+  prefixOf,
+} from './model'
 
 // VIEW
 
 const DESCRIPTION_ROWS = 4
 
 /** A button that opens a dialog with the form for creating a Project. */
-export const view = Submodel.defineView<Model, Message>((model, h) =>
-  formDialogView(
+export const view = Submodel.defineView<Model, Message>((model, h) => {
+  const prefix = prefixOf(model)
+  return formDialogView(
     {
       slotId: 'new-project-dialog',
       title: 'New Project',
@@ -20,6 +28,7 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
       submittingLabel: 'Creating…',
       dialog: model.dialog,
       submission: model.submission,
+      errorTexts: prefixErrorTexts(prefix),
       isSubmittable: canSubmit(model),
       fields: [
         textFieldView(
@@ -30,6 +39,14 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
             autocomplete: 'off',
             value: model.name,
             onInput: value => Message.UpdatedName({ value }),
+          },
+          h,
+        ),
+        prefixFieldView(
+          {
+            id: PREFIX_FIELD_ID,
+            prefix,
+            onInput: value => Message.UpdatedPrefix({ value }),
           },
           h,
         ),
@@ -49,5 +66,5 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
       toDialogMessage: message => Message.GotDialogMessage({ message }),
     },
     h,
-  ),
-)
+  )
+})

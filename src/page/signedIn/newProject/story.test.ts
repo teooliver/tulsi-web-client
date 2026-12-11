@@ -17,7 +17,7 @@ import { adaSession, launch } from '../../../testing/fixture'
 import { Submission } from '../../../ui/submission'
 import { CreateProject } from './command'
 import { Message, OutMessage } from './message'
-import { init } from './model'
+import { init, prefixOf } from './model'
 import { update as updateNewProject } from './update'
 
 const update = (
@@ -56,6 +56,54 @@ describe('new Project', () => {
     )
   })
 
+  test('a Project needs a valid Prefix', () => {
+    story(
+      update,
+      given(opened),
+      message(Message.UpdatedName({ value: 'Launch' })),
+      message(Message.UpdatedPrefix({ value: 'tul' })),
+      message(Message.SubmittedForm()),
+      model(model => {
+        expect(prefixOf(model)).toBe('TUL')
+        expect(model.submission).toEqual(Submission.Idle())
+      }),
+      Command.expectNone(),
+    )
+  })
+
+  test('the Prefix follows the name until one is typed', () => {
+    story(
+      update,
+      given(opened),
+      message(Message.UpdatedName({ value: 'Mobile' })),
+      model(model => {
+        expect(prefixOf(model)).toBe('MOBI')
+      }),
+      message(Message.UpdatedName({ value: 'Mobile App' })),
+      model(model => {
+        expect(prefixOf(model)).toBe('MA')
+      }),
+      message(Message.UpdatedPrefix({ value: ' app ' })),
+      message(Message.UpdatedName({ value: 'Mobile App v2' })),
+      model(model => {
+        expect(prefixOf(model)).toBe('APP')
+      }),
+    )
+  })
+
+  test('opening the dialog again suggests a Prefix afresh', () => {
+    story(
+      update,
+      given(opened),
+      message(Message.UpdatedPrefix({ value: 'APP' })),
+      message(Message.ClickedNewProject()),
+      message(Message.UpdatedName({ value: 'Website' })),
+      model(model => {
+        expect(prefixOf(model)).toBe('WEBS')
+      }),
+    )
+  })
+
   test('creating a Project closes the dialog and reports the Project', () => {
     story(
       update,
@@ -74,6 +122,7 @@ describe('new Project', () => {
         CreateProject({
           token: adaSession.token,
           name: 'Launch',
+          prefix: 'LAUN',
           description: 'Everything for the first release',
         }),
       ),

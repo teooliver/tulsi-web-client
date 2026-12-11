@@ -95,6 +95,11 @@ const pickedProject = (projectId: string, displayText: string) =>
     }),
   })
 
+const withLaunch = (model: Model): Model =>
+  model._tag === 'Open'
+    ? modifyFields(model, { maybeProjectId: () => Option.some(launch.id) })
+    : model
+
 const submittingInToDo = openIn(
   toDo.column.id,
   'Write the spec',
@@ -147,7 +152,16 @@ describe('new Task', () => {
   test('a Task needs a title', () => {
     story(
       update,
-      given(openIn(toDo.column.id, '  ', 'Only a description')),
+      given(withLaunch(openIn(toDo.column.id, '  ', 'Only a description'))),
+      message(Message.SubmittedForm()),
+      Command.expectNone(),
+    )
+  })
+
+  test('a Task needs a Project', () => {
+    story(
+      update,
+      given(openIn(toDo.column.id, 'Write the spec')),
       message(Message.SubmittedForm()),
       Command.expectNone(),
     )
@@ -156,7 +170,11 @@ describe('new Task', () => {
   test('a new Task goes into its Column, and the form closes', () => {
     story(
       update,
-      given(openIn(toDo.column.id, ' Write the spec ', ' Agree on scope ')),
+      given(
+        withLaunch(
+          openIn(toDo.column.id, ' Write the spec ', ' Agree on scope '),
+        ),
+      ),
       message(Message.SubmittedForm()),
       Command.expectExact(
         CreateTask({
@@ -164,7 +182,7 @@ describe('new Task', () => {
           columnId: toDo.column.id,
           title: 'Write the spec',
           description: 'Agree on scope',
-          projectId: null,
+          projectId: launch.id,
         }),
       ),
       Command.resolve(
@@ -191,7 +209,7 @@ describe('new Task', () => {
   test('an empty description is sent as no description', () => {
     story(
       update,
-      given(openIn(toDo.column.id, 'Write the spec', '   ')),
+      given(withLaunch(openIn(toDo.column.id, 'Write the spec', '   '))),
       message(Message.SubmittedForm()),
       Command.expectExact(
         CreateTask({
@@ -199,7 +217,7 @@ describe('new Task', () => {
           columnId: toDo.column.id,
           title: 'Write the spec',
           description: null,
-          projectId: null,
+          projectId: launch.id,
         }),
       ),
       Command.resolve(
@@ -329,7 +347,7 @@ describe('new Task', () => {
     )
   })
 
-  test('picking the chosen Project again leaves the Task without one', () => {
+  test('picking the chosen Project again keeps it', () => {
     story(
       update,
       given(toDoWithProjects),
@@ -339,13 +357,13 @@ describe('new Task', () => {
       resolvePickerFocus,
       model(model => {
         expect(model._tag === 'Open' && model.maybeProjectId).toEqual(
-          Option.none(),
+          Option.some(launch.id),
         )
       }),
     )
   })
 
-  test('clearing the picker leaves the Task without a Project', () => {
+  test('clearing the picker keeps the chosen Project', () => {
     story(
       update,
       given(toDoWithProjects),
@@ -367,7 +385,7 @@ describe('new Task', () => {
       resolvePickerFocus,
       model(model => {
         expect(model._tag === 'Open' && model.maybeProjectId).toEqual(
-          Option.none(),
+          Option.some(launch.id),
         )
       }),
     )

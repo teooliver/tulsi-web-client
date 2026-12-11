@@ -10,7 +10,7 @@ import { overlayFolds } from '../../../ui/overlay'
 import { Submission, isSubmitting, recordFailure } from '../../../ui/submission'
 import { CreateProject } from './command'
 import { Message, OutMessage } from './message'
-import { type Model, canSubmit } from './model'
+import { type Model, PrefixField, canSubmit, prefixOf } from './model'
 
 type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
 
@@ -19,6 +19,7 @@ type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
 const clearForm = (model: Model): Model =>
   modifyFields(model, {
     name: () => '',
+    prefixField: () => PrefixField.Suggested(),
     description: () => '',
     submission: () => Submission.Idle(),
   })
@@ -50,6 +51,13 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
       model: modifyFields(model, { name: () => value }),
     }),
 
+    UpdatedPrefix: ({ value }) => ({
+      model: modifyFields(model, {
+        prefixField: () =>
+          PrefixField.Typed({ value: String.toUpperCase(String.trim(value)) }),
+      }),
+    }),
+
     UpdatedDescription: ({ value }) => ({
       model: modifyFields(model, { description: () => value }),
     }),
@@ -66,6 +74,7 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
           CreateProject({
             token,
             name: String.trim(model.name),
+            prefix: prefixOf(model),
             description: String.trim(model.description),
           }),
         ],

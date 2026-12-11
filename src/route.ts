@@ -7,8 +7,9 @@ export const AppRoute = defineRouteUnion({
   Boards: {},
   Board: { boardId: Schema.String },
   BoardConfig: { boardId: Schema.String },
-  BoardTask: { boardId: Schema.String, taskId: Schema.String },
-  Task: { taskId: Schema.String },
+  BoardTask: { boardId: Schema.String, taskIdOrReference: Schema.String },
+  /** A Task, named by its Task Reference (`WEB-42`) or its id. */
+  Task: { taskIdOrReference: Schema.String },
   Projects: {},
   SignIn: {},
   Register: {},
@@ -55,12 +56,12 @@ export const boardTaskRouter = pipe(
   literal('boards'),
   slash(string('boardId')),
   slash(literal('tasks')),
-  slash(string('taskId')),
+  slash(string('taskIdOrReference')),
   Route.mapTo(AppRoute.BoardTask),
 )
 export const taskRouter = pipe(
   literal('tasks'),
-  slash(string('taskId')),
+  slash(string('taskIdOrReference')),
   Route.mapTo(AppRoute.Task),
 )
 export const projectsRouter = pipe(

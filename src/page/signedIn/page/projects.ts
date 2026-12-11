@@ -2,8 +2,11 @@ import { Array, String } from 'effect'
 import { AsyncData } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
+import { Button } from '@foldkit/ui'
+
 import { type Project } from '../../../api/generated'
 import { failedView, statusView } from '../../../ui/notice'
+import * as EditProject from '../editProject'
 import { Message } from '../message'
 import { type Model } from '../model'
 import * as NewProject from '../newProject'
@@ -16,7 +19,28 @@ const projectView = (project: Project, h: HtmlBuilder<Message>): Html =>
     project.id,
     [h.Class(styles.project)],
     [
-      h.h2([h.Class(styles.projectName)], [project.name]),
+      h.div(
+        [h.Class(styles.projectHeader)],
+        [
+          h.h2([h.Class(styles.projectName)], [project.name]),
+          Button.view(
+            {
+              onClick: Message.ClickedEditProject({ project }),
+              toView: attributes =>
+                h.button(
+                  [
+                    ...attributes.button,
+                    h.Class(styles.editButton),
+                    h.AriaLabel(`Edit ${project.name}`),
+                  ],
+                  ['Edit'],
+                ),
+            },
+            h,
+          ),
+        ],
+      ),
+      h.p([h.Class(styles.projectPrefix)], [project.prefix]),
       String.isNonEmpty(project.description)
         ? h.p([h.Class(styles.projectDescription)], [project.description])
         : h.empty,
@@ -65,6 +89,12 @@ export const view = (model: Model, h: HtmlBuilder<Message>): Html =>
             h,
           ),
         onData: data => projectsView(data, h),
+      }),
+      h.submodel({
+        slotId: 'edit-project',
+        model: model.editProject,
+        view: EditProject.view,
+        toParentMessage: message => Message.GotEditProjectMessage({ message }),
       }),
     ],
   )
