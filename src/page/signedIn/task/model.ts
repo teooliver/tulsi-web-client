@@ -29,7 +29,7 @@ export const TaskDetails = Schema.Struct({
 })
 export type TaskDetails = typeof TaskDetails.Type
 
-/** The Task being shown, loaded by its id. */
+/** The Task being shown, loaded by the id or Task Reference in its link. */
 export const TaskDetail = ForKey(TaskDetails)
 export type TaskDetail = ForKey<TaskDetails>
 

@@ -96,7 +96,10 @@ describe('init', () => {
       url(`/boards/${roadmap.id}/tasks/${writeSpec.id}`),
     )
     expect(init_.model._tag === 'SignedIn' && init_.model.route).toEqual(
-      AppRoute.BoardTask({ boardId: roadmap.id, taskId: writeSpec.id }),
+      AppRoute.BoardTask({
+        boardId: roadmap.id,
+        taskIdOrReference: writeSpec.id,
+      }),
     )
     expect(init_.commands?.map(command => command.name)).toEqual([
       FetchCurrentUser.name,
@@ -112,7 +115,7 @@ describe('init', () => {
       url(`/tasks/${writeSpec.id}`),
     )
     expect(init_.model._tag === 'SignedIn' && init_.model.route).toEqual(
-      AppRoute.Task({ taskId: writeSpec.id }),
+      AppRoute.Task({ taskIdOrReference: writeSpec.id }),
     )
     expect(init_.commands?.map(command => command.name)).toEqual([
       FetchCurrentUser.name,

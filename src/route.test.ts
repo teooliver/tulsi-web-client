@@ -25,7 +25,23 @@ describe('board routes', () => {
 
   test('a Task over its Board', () => {
     expect(routeOf('/boards/b1/tasks/t1')).toEqual(
-      AppRoute.BoardTask({ boardId: 'b1', taskId: 't1' }),
+      AppRoute.BoardTask({ boardId: 'b1', taskIdOrReference: 't1' }),
+    )
+  })
+})
+
+describe('task routes', () => {
+  test('a Task by its Task Reference', () => {
+    expect(routeOf('/tasks/WEB-42')).toEqual(
+      AppRoute.Task({ taskIdOrReference: 'WEB-42' }),
+    )
+  })
+
+  test('a Task by its id, from an old link', () => {
+    expect(routeOf('/tasks/9c4e1a2b-3d5f-4a6b-8c7d-1e2f3a4b5c01')).toEqual(
+      AppRoute.Task({
+        taskIdOrReference: '9c4e1a2b-3d5f-4a6b-8c7d-1e2f3a4b5c01',
+      }),
     )
   })
 })

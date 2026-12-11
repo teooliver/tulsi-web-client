@@ -13,6 +13,7 @@ import { type ApiError } from '../../../api/client'
 import {
   type TaskHistory as HistoryEvent,
   type Label,
+  type Task,
 } from '../../../api/generated'
 import {
   type HistoryNames,
@@ -105,10 +106,11 @@ const actionsMenuView = (model: Model, h: HtmlBuilder<Message>): Html =>
     toParentMessage: message => Message.GotActionsMenuMessage({ message }),
   })
 
+/** On its own page a Task shows its Task Reference. A dialog links to it. */
 const headerView = (
   model: Model,
   inputs: ViewInputs,
-  title: string,
+  task: Task,
   h: HtmlBuilder<Message>,
 ): Html =>
   Match.value(inputs.placement).pipe(
@@ -116,10 +118,19 @@ const headerView = (
     Match.when('Page', () =>
       h.header(
         [h.Class(styles.header)],
-        [titleView(inputs, title, h), actionsMenuView(model, h)],
+        [
+          h.div(
+            [],
+            [
+              h.p([h.Class(styles.reference)], [task.reference]),
+              titleView(inputs, task.title, h),
+            ],
+          ),
+          actionsMenuView(model, h),
+        ],
       ),
     ),
-    Match.when('Dialog', () => titleView(inputs, title, h)),
+    Match.when('Dialog', () => titleView(inputs, task.title, h)),
     Match.exhaustive,
   )
 
@@ -316,7 +327,7 @@ const loadedView = (
       h.article(
         [h.Class(styles.task)],
         [
-          headerView(model, inputs, task.title, h),
+          headerView(model, inputs, task, h),
           h.dl([h.Class(styles.fields)], glanceFields),
           descriptionView(task.description, h),
         ],
@@ -326,7 +337,7 @@ const loadedView = (
       h.article(
         [h.Class(styles.task)],
         [
-          headerView(model, inputs, task.title, h),
+          headerView(model, inputs, task, h),
           h.dl(
             [h.Class(styles.fields)],
             [

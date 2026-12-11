@@ -192,6 +192,7 @@ describe('task page', () => {
       Command.resolve(
         FetchTask,
         Message.SucceededFetchTask({
+          taskIdOrReference: writeSpec.id,
           taskDetails: TaskDetails.make({
             task: writeSpec,
             labels: [],

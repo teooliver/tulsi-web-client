@@ -9,6 +9,7 @@ import {
   failWithApiError,
 } from '../../../api/client'
 import { AccessToken } from '../../../domain/session'
+import { isTaskId } from '../../../domain/task'
 import { HistoryNames } from '../../../domain/taskHistory'
 import { Message } from './message'
 import { TaskDetails } from './model'
@@ -28,15 +29,18 @@ const lookUp = <A, E>(
       ),
   })
 
+/** Fetches a Task by its id or its Task Reference. */
 export const FetchTask = Command.define('FetchTask', {
-  args: { token: AccessToken, taskId: Schema.String },
+  args: { token: AccessToken, taskIdOrReference: Schema.String },
   messages: [Message.SucceededFetchTask, Message.FailedFetchTask],
-  execute: ({ token, taskId }) =>
+  execute: ({ token, taskIdOrReference }) =>
     Effect.gen(function* () {
       const api = yield* authorizedApi(token)
-      const task = yield* api
-        .getTask(taskId, undefined)
-        .pipe(Effect.catch(failWithApiError))
+      const task = yield* (
+        isTaskId(taskIdOrReference)
+          ? api.getTask(taskIdOrReference, undefined)
+          : api.getTaskByReference(taskIdOrReference, undefined)
+      ).pipe(Effect.catch(failWithApiError))
       const [labels, maybeAuthor, maybeAssignee, maybeProject] =
         yield* Effect.all(
           [
@@ -50,6 +54,7 @@ export const FetchTask = Command.define('FetchTask', {
           { concurrency: 'unbounded' },
         )
       return Message.SucceededFetchTask({
+        taskIdOrReference,
         taskDetails: TaskDetails.make({
           task,
           labels,
@@ -58,7 +63,11 @@ export const FetchTask = Command.define('FetchTask', {
           maybeProject,
         }),
       })
-    }).pipe(catchApiError(error => Message.FailedFetchTask({ taskId, error }))),
+    }).pipe(
+      catchApiError(error =>
+        Message.FailedFetchTask({ taskIdOrReference, error }),
+      ),
+    ),
 })
 
 // HISTORY

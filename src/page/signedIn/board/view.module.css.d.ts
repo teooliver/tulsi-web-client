@@ -32,6 +32,7 @@ declare const styles: {
   readonly "task": string;
   readonly "taskCount": string;
   readonly "taskDescription": string;
+  readonly "taskReference": string;
   readonly "taskTitle": string;
   readonly "tasks": string;
   readonly "title": string;

@@ -111,10 +111,12 @@ const shownBoardId = (route: SignedInRoute): Option.Option<string> =>
     Match.orElse(() => Option.none()),
   )
 
-const shownTaskId = (route: SignedInRoute): Option.Option<string> =>
+const shownTask = (route: SignedInRoute): Option.Option<string> =>
   Match.value(route).pipe(
     Match.withReturnType<Option.Option<string>>(),
-    Match.tag('BoardTask', 'Task', ({ taskId }) => Option.some(taskId)),
+    Match.tag('BoardTask', 'Task', ({ taskIdOrReference }) =>
+      Option.some(taskIdOrReference),
+    ),
     Match.orElse(() => Option.none()),
   )
 
@@ -144,12 +146,15 @@ const loadBoard =
         )
 
 const loadTask =
-  (taskId: string, maybeFromRoute: Option.Option<SignedInRoute>): RouteStep =>
+  (
+    taskIdOrReference: string,
+    maybeFromRoute: Option.Option<SignedInRoute>,
+  ): RouteStep =>
   model =>
-    wasShown(maybeFromRoute, shownTaskId, taskId)
+    wasShown(maybeFromRoute, shownTask, taskIdOrReference)
       ? { model }
       : Update.foldChildInit(
-          TaskPage.load(model.taskPage, taskId, model.session.token),
+          TaskPage.load(model.taskPage, taskIdOrReference, model.session.token),
           {
             toParentModel: nextTaskPage =>
               modifyFields(model, { taskPage: () => nextTaskPage }),
@@ -184,14 +189,14 @@ const loadRoute =
           },
         ),
       ),
-      Match.tag('BoardTask', ({ boardId, taskId }) =>
+      Match.tag('BoardTask', ({ boardId, taskIdOrReference }) =>
         Update.combine(model, [
           loadBoard(boardId, maybeFromRoute),
-          loadTask(taskId, maybeFromRoute),
+          loadTask(taskIdOrReference, maybeFromRoute),
         ]),
       ),
-      Match.tag('Task', ({ taskId }) =>
-        loadTask(taskId, maybeFromRoute)(model),
+      Match.tag('Task', ({ taskIdOrReference }) =>
+        loadTask(taskIdOrReference, maybeFromRoute)(model),
       ),
       Match.orElse(() => ({ model })),
     )

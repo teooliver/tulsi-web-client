@@ -1,4 +1,4 @@
-import { Array, Match, Option, String } from 'effect'
+import { Array, Match, Option } from 'effect'
 import { Submodel } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
@@ -11,6 +11,7 @@ import {
   projectsRouter,
   taskRouter,
 } from '../../route'
+import * as RemoteData from '../../ui/remoteData'
 import { notFoundView } from '../notFound'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
@@ -119,12 +120,6 @@ const headerView = (model: Model, h: HtmlBuilder<Message>): Html =>
 
 // TASK
 
-const SHORT_TASK_ID_LENGTH = 8
-
-/** The start of a Task's id, enough to tell Tasks apart at a glance. */
-const shortTaskId = (taskId: string): string =>
-  `#${String.slice(0, SHORT_TASK_ID_LENGTH)(taskId)}`
-
 const taskPageView = (
   model: Model,
   inputs: TaskPage.ViewInputs,
@@ -138,9 +133,23 @@ const taskPageView = (
     toParentMessage: message => Message.GotTaskPageMessage({ message }),
   })
 
+/** Links to the shown Task's own page once it is loaded. */
+const taskLinkView = (model: Model, h: HtmlBuilder<Message>): Html =>
+  Option.match(RemoteData.getData(model.taskPage.taskDetail), {
+    onNone: () => h.span([]),
+    onSome: ({ task }) =>
+      h.a(
+        [
+          h.Href(taskRouter({ taskIdOrReference: task.reference })),
+          h.Class(styles.taskLink),
+          h.Title('Open this Task on its own page'),
+        ],
+        [task.reference],
+      ),
+  })
+
 const taskDialogPanelView = (
   model: Model,
-  taskId: string,
   render: Dialog.RenderInfo,
   h: HtmlBuilder<Message>,
 ): ReadonlyArray<Html> => [
@@ -151,14 +160,7 @@ const taskDialogPanelView = (
       h.div(
         [h.Class(styles.dialogBar)],
         [
-          h.a(
-            [
-              h.Href(taskRouter({ taskId })),
-              h.Class(styles.taskLink),
-              h.Title('Open this Task on its own page'),
-            ],
-            [shortTaskId(taskId)],
-          ),
+          taskLinkView(model, h),
           h.button(
             [
               ...render.closeButton,
@@ -180,7 +182,7 @@ const taskDialogPanelView = (
 
 const taskDialogView = (
   model: Model,
-  maybeTaskId: Option.Option<string>,
+  isTaskShown: boolean,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.submodel({
@@ -191,13 +193,9 @@ const taskDialogView = (
       toView: (render: Dialog.RenderInfo) =>
         h.dialog(
           [...render.dialog],
-          Option.match(
-            Option.filter(maybeTaskId, () => render.isVisible),
-            {
-              onNone: () => [],
-              onSome: taskId => taskDialogPanelView(model, taskId, render, h),
-            },
-          ),
+          isTaskShown && render.isVisible
+            ? taskDialogPanelView(model, render, h)
+            : [],
         ),
     },
     toParentMessage: message => Message.GotTaskDialogMessage({ message }),
@@ -206,7 +204,7 @@ const taskDialogView = (
 /** A Board, with the Task the route names open in a dialog over it. */
 const boardWithTaskView = (
   model: Model,
-  maybeTaskId: Option.Option<string>,
+  isTaskShown: boolean,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.div(
@@ -218,7 +216,7 @@ const boardWithTaskView = (
         view: BoardPage.view,
         toParentMessage: message => Message.GotBoardPageMessage({ message }),
       }),
-      taskDialogView(model, maybeTaskId, h),
+      taskDialogView(model, isTaskShown, h),
     ],
   )
 
@@ -242,7 +240,7 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
                       [`Welcome, ${model.session.user.name}.`],
                     ),
                   Boards: () => Boards.view(model, h),
-                  Board: () => boardWithTaskView(model, Option.none(), h),
+                  Board: () => boardWithTaskView(model, false, h),
                   BoardConfig: () =>
                     h.submodel({
                       slotId: 'board-config-page',
@@ -251,8 +249,7 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
                       toParentMessage: message =>
                         Message.GotBoardConfigPageMessage({ message }),
                     }),
-                  BoardTask: ({ taskId }) =>
-                    boardWithTaskView(model, Option.some(taskId), h),
+                  BoardTask: () => boardWithTaskView(model, true, h),
                   Task: () =>
                     taskPageView(
                       model,

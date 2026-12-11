@@ -120,6 +120,7 @@ describe('board page', () => {
         'draggable',
       ),
       expect(text('Agree on scope before building')).toExist(),
+      expect(text('LNCH-1')).toExist(),
       expect(role('listbox', { name: 'In progress' })).toExist(),
       expect(label('0 Tasks')).toExist(),
       expect(text('No Tasks')).toExist(),
@@ -131,7 +132,9 @@ describe('board page', () => {
       { update, view },
       given(loadedRoadmap),
       click(role('option', { name: /Write the spec/ })),
-      Command.expectExact(NavigateToBoardTask),
+      Command.expectExact(
+        NavigateToBoardTask({ boardId: roadmap.id, reference: 'LNCH-1' }),
+      ),
       Command.resolve(
         NavigateToBoardTask,
         Message.CompletedNavigateToBoardTask(),

@@ -137,6 +137,14 @@
   border-radius: var(--radius-sm);
 }
 
+.taskReference {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
 .taskTitle {
   margin: 0;
   font-size: var(--text-base);

@@ -21,29 +21,30 @@ type LoadReturn = Update.Return<Model, Message, Api>
 // LOAD
 
 /**
- * Starts showing a Task: fetches it with the Users, Project and Labels it
- * refers to. Its History stays hidden until a User asks for it.
+ * Starts showing a Task, named by its id or Task Reference: fetches it with
+ * the Users, Project and Labels it refers to. Its History stays hidden until a
+ * User asks for it.
  */
 export const load = (
   model: Model,
-  taskId: string,
+  taskIdOrReference: string,
   token: AccessToken,
 ): LoadReturn =>
   fetchTask(
     modifyFields(model, { historyDetail: () => RemoteData.idle() }),
-    taskId,
+    taskIdOrReference,
     token,
   )
 
 const fetchTask = (
   model: Model,
-  taskId: string,
+  taskIdOrReference: string,
   token: AccessToken,
 ): LoadReturn => ({
   model: modifyFields(model, {
-    taskDetail: () => RemoteData.load(taskId),
+    taskDetail: () => RemoteData.load(taskIdOrReference),
   }),
-  commands: [FetchTask({ token, taskId })],
+  commands: [FetchTask({ token, taskIdOrReference })],
 })
 
 const fetchHistory = (
@@ -144,24 +145,28 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
     ClickedRetryFetchTask: () =>
       Option.match(RemoteData.failedKey(model.taskDetail), {
         onNone: (): UpdateReturn => ({ model }),
-        onSome: taskId => fetchTask(model, taskId, token),
+        onSome: taskIdOrReference => fetchTask(model, taskIdOrReference, token),
       }),
 
-    SucceededFetchTask: ({ taskDetails }) => ({
+    SucceededFetchTask: ({ taskIdOrReference, taskDetails }) => ({
       model: modifyFields(model, {
         taskDetail: taskDetail =>
           RemoteData.settleFor(
             taskDetail,
-            taskDetails.task.id,
+            taskIdOrReference,
             Result.succeed(taskDetails),
           ),
       }),
     }),
 
-    FailedFetchTask: ({ taskId, error }) => ({
+    FailedFetchTask: ({ taskIdOrReference, error }) => ({
       model: modifyFields(model, {
         taskDetail: taskDetail =>
-          RemoteData.settleFor(taskDetail, taskId, Result.fail(error)),
+          RemoteData.settleFor(
+            taskDetail,
+            taskIdOrReference,
+            Result.fail(error),
+          ),
       }),
     }),
 

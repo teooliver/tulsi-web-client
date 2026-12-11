@@ -333,7 +333,10 @@ describe('task', () => {
   const onWriteSpecOverRoadmap = withWriteSpecLoaded(
     changeRoute(
       init(AppRoute.Board({ boardId: roadmap.id }), adaSession),
-      AppRoute.BoardTask({ boardId: roadmap.id, taskId: writeSpec.id }),
+      AppRoute.BoardTask({
+        boardId: roadmap.id,
+        taskIdOrReference: writeSpec.id,
+      }),
     ).model,
   )
 
@@ -349,9 +352,9 @@ describe('task', () => {
       inside(
         role('dialog'),
         expect(role('heading', { name: 'Write the spec', level: 2 })).toExist(),
-        expect(role('link', { name: '#9c4e1a2b' })).toHaveAttr(
+        expect(role('link', { name: 'LNCH-1' })).toHaveAttr(
           'href',
-          `/tasks/${writeSpec.id}`,
+          '/tasks/LNCH-1',
         ),
       ),
       expect(role('link', { name: 'Boards' })).toHaveAttr(
@@ -386,10 +389,11 @@ describe('task', () => {
       { update, view },
       given(
         withWriteSpecLoaded(
-          init(AppRoute.Task({ taskId: writeSpec.id }), adaSession),
+          init(AppRoute.Task({ taskIdOrReference: writeSpec.id }), adaSession),
         ),
       ),
       expect(role('heading', { name: 'Write the spec', level: 1 })).toExist(),
+      expect(text('LNCH-1')).toExist(),
       expect(text('Agree on scope before building')).toExist(),
     )
   })

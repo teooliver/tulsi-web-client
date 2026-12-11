@@ -173,7 +173,7 @@ describe('task', () => {
   const onRoadmap = AppRoute.Board({ boardId: roadmap.id })
   const onWriteSpec = AppRoute.BoardTask({
     boardId: roadmap.id,
-    taskId: writeSpec.id,
+    taskIdOrReference: writeSpec.id,
   })
 
   const commandNames = (result: {
@@ -213,7 +213,7 @@ describe('task', () => {
     const opened = changeRoute(init(onRoadmap, adaSession), onWriteSpec)
     const changeRoute_ = changeRoute(
       opened.model,
-      AppRoute.Task({ taskId: writeSpec.id }),
+      AppRoute.Task({ taskIdOrReference: writeSpec.id }),
     )
     expect(changeRoute_.model.taskDialog.isOpen).toBe(false)
     expect(changeRoute_.model.taskPage.taskDetail).toEqual(
@@ -225,7 +225,7 @@ describe('task', () => {
   test('moving to a Task page fetches the Task', () => {
     const changeRoute_ = changeRoute(
       init(AppRoute.Home(), adaSession),
-      AppRoute.Task({ taskId: writeSpec.id }),
+      AppRoute.Task({ taskIdOrReference: writeSpec.id }),
     )
     expect(commandNames(changeRoute_)).toEqual([FetchTask.name])
   })

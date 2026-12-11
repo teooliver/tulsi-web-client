@@ -11,6 +11,13 @@
   gap: var(--space-3);
 }
 
+.reference {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
 .title {
   margin: 0;
   font-size: var(--text-2xl);

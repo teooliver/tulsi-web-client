@@ -27,16 +27,38 @@ import { TaskDetails } from './model'
 const token = makeAccessToken('jwt')
 
 const fetchTaskAgainst = (
-  taskId: string,
+  taskIdOrReference: string,
   routes: Readonly<Record<string, FakeRoute>>,
 ) =>
   Effect.runPromise(
-    FetchTask({ token, taskId }).effect.pipe(Effect.provide(fakeApi(routes))),
+    FetchTask({ token, taskIdOrReference }).effect.pipe(
+      Effect.provide(fakeApi(routes)),
+    ),
   )
 
 const taskPath = `/tasks/${assignedWriteSpec.id}`
 
 describe('FetchTask', () => {
+  test('fetches a Task by its Task Reference', async () => {
+    const message = await fetchTaskAgainst('lnch-2', {
+      '/tasks/by-reference/lnch-2': { status: 200, body: buildSidebar },
+      [`/tasks/${buildSidebar.id}/labels`]: { status: 200, body: [] },
+    })
+
+    expect(message).toEqual(
+      Message.SucceededFetchTask({
+        taskIdOrReference: 'lnch-2',
+        taskDetails: TaskDetails.make({
+          task: buildSidebar,
+          labels: [],
+          maybeAuthor: Option.none(),
+          maybeAssignee: Option.none(),
+          maybeProject: Option.none(),
+        }),
+      }),
+    )
+  })
+
   test('fetches the Task with its Author, Assignee, Project and Labels', async () => {
     const message = await fetchTaskAgainst(assignedWriteSpec.id, {
       [taskPath]: { status: 200, body: assignedWriteSpec },
@@ -48,6 +70,7 @@ describe('FetchTask', () => {
 
     expect(message).toEqual(
       Message.SucceededFetchTask({
+        taskIdOrReference: assignedWriteSpec.id,
         taskDetails: TaskDetails.make({
           task: assignedWriteSpec,
           labels: [urgent],
@@ -67,6 +90,7 @@ describe('FetchTask', () => {
 
     expect(message).toEqual(
       Message.SucceededFetchTask({
+        taskIdOrReference: buildSidebar.id,
         taskDetails: TaskDetails.make({
           task: buildSidebar,
           labels: [],
@@ -87,6 +111,7 @@ describe('FetchTask', () => {
 
     expect(message).toEqual(
       Message.SucceededFetchTask({
+        taskIdOrReference: assignedWriteSpec.id,
         taskDetails: TaskDetails.make({
           task: assignedWriteSpec,
           labels: [],
@@ -103,7 +128,7 @@ describe('FetchTask', () => {
 
     expect(message).toEqual(
       Message.FailedFetchTask({
-        taskId: assignedWriteSpec.id,
+        taskIdOrReference: assignedWriteSpec.id,
         error: ApiError.NotFound(),
       }),
     )
@@ -120,7 +145,7 @@ describe('FetchTask', () => {
 
     expect(message).toEqual(
       Message.FailedFetchTask({
-        taskId: assignedWriteSpec.id,
+        taskIdOrReference: assignedWriteSpec.id,
         error: ApiError.ServerError(),
       }),
     )

@@ -83,7 +83,12 @@ describe('task page', () => {
     story(
       update,
       given(loadingWriteSpec),
-      message(Message.SucceededFetchTask({ taskDetails: writeSpecDetails })),
+      message(
+        Message.SucceededFetchTask({
+          taskIdOrReference: writeSpec.id,
+          taskDetails: writeSpecDetails,
+        }),
+      ),
       model(model => {
         expect(model.taskDetail).toEqual(
           RemoteData.loaded(writeSpecDetails.task.id, writeSpecDetails),
@@ -97,7 +102,12 @@ describe('task page', () => {
     story(
       update,
       given(load(init(), 'another-task', adaSession.token).model),
-      message(Message.SucceededFetchTask({ taskDetails: writeSpecDetails })),
+      message(
+        Message.SucceededFetchTask({
+          taskIdOrReference: writeSpec.id,
+          taskDetails: writeSpecDetails,
+        }),
+      ),
       model(model => {
         expect(model.taskDetail).toEqual(RemoteData.load('another-task'))
       }),
@@ -110,7 +120,7 @@ describe('task page', () => {
       given(loadingWriteSpec),
       message(
         Message.FailedFetchTask({
-          taskId: writeSpec.id,
+          taskIdOrReference: writeSpec.id,
           error: ApiError.ServerError(),
         }),
       ),
@@ -123,7 +133,10 @@ describe('task page', () => {
       Command.expectExact(FetchTask),
       Command.resolve(
         FetchTask,
-        Message.SucceededFetchTask({ taskDetails: writeSpecDetails }),
+        Message.SucceededFetchTask({
+          taskIdOrReference: writeSpec.id,
+          taskDetails: writeSpecDetails,
+        }),
       ),
       model(model => {
         expect(AsyncData.isSuccess(model.taskDetail.data)).toBe(true)

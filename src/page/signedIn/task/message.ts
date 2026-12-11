@@ -12,8 +12,11 @@ import { TaskDetails } from './model'
 
 export const Message = defineMessageUnion({
   ClickedRetryFetchTask: {},
-  SucceededFetchTask: { taskDetails: TaskDetails },
-  FailedFetchTask: { taskId: Schema.String, error: ApiError },
+  SucceededFetchTask: {
+    taskIdOrReference: Schema.String,
+    taskDetails: TaskDetails,
+  },
+  FailedFetchTask: { taskIdOrReference: Schema.String, error: ApiError },
   GotActionsMenuMessage: { message: Menu.Message },
   ClickedRetryFetchHistory: {},
   ClickedShowOlderHistory: {},
