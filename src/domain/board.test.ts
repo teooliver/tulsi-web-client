@@ -19,6 +19,7 @@ import {
   moveTask,
   neighbourColumn,
   nextColumnPosition,
+  taskBelow,
 } from './board'
 
 const boardColumns = [toDo, inProgress, done]
@@ -77,6 +78,21 @@ describe('moveTask', () => {
     expect(moveTask(boardColumns, writeSpec.id, 'missing', 0)).toBe(
       boardColumns,
     )
+  })
+})
+
+describe('taskBelow', () => {
+  const boardColumns = [toDo, inProgress]
+
+  test('is the next Task in the same Column', () => {
+    expect(taskBelow(boardColumns, writeSpec.id)).toEqual(
+      Option.some(buildSidebar),
+    )
+  })
+
+  test('is none for the bottom Task or a Task not on the Board', () => {
+    expect(taskBelow(boardColumns, buildSidebar.id)).toEqual(Option.none())
+    expect(taskBelow(boardColumns, 'not-on-the-board')).toEqual(Option.none())
   })
 })
 

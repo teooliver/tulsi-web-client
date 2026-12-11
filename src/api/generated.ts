@@ -108,9 +108,9 @@ export type TaskHistory = { readonly "created_at": string, readonly "event_type"
 
 export const TaskHistory = Schema.Struct({ "created_at": Schema.String.annotate({ "format": "date-time" }), "event_type": TaskEventType, "id": Schema.String.annotate({ "format": "uuid" }), "new_value": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "old_value": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "task_id": Schema.String.annotate({ "format": "uuid" }), "user_id": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "description": "The User who made the change; `None` once that User has been deleted.", "format": "uuid" })) }).annotate({ "identifier": "TaskHistory" })
 
-export type MoveTask = { readonly "column_id": string }
+export type MoveTask = { readonly "before_task_id"?: string | null, readonly "column_id": string }
 
-export const MoveTask = Schema.Struct({ "column_id": Schema.String.annotate({ "format": "uuid" }) }).annotate({ "identifier": "MoveTask" })
+export const MoveTask = Schema.Struct({ "before_task_id": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "description": "The Task goes just above this Task, which must be in `column_id`.\nLeft out, the Task goes to the bottom of the Column.", "format": "uuid" })), "column_id": Schema.String.annotate({ "format": "uuid" }) }).annotate({ "description": "Puts a Task into a Column at a given Position. If `column_id` is the\nTask's own Column, this only changes its Position (not a Move).", "identifier": "MoveTask" })
 
 export type UpdateUser = { readonly "email"?: string | null, readonly "name"?: string | null }
 
@@ -1019,6 +1019,8 @@ export const make = <E, R>(
       withResponse(options.config)(HttpClientResponse.matchStatus({
       "2xx": decodeSuccess(MoveTaskToColumn200),
       "404": decodeVoidError("404"),
+      "409": decodeVoidError("409"),
+      "422": decodeVoidError("422"),
       "500": decodeVoidError("500"),
       orElse: unexpectedStatus
     }))
@@ -1254,8 +1256,8 @@ export interface TulsiApi<E = HttpClientError.HttpClientError, R = never> {
     <Config extends OperationConfig | undefined = undefined>(taskId: (typeof DetachLabelFromTaskPathParams.Encoded)["task_id"], labelId: (typeof DetachLabelFromTaskPathParams.Encoded)["label_id"], options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<void, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "moveTaskToColumn": {
-    <Config extends OperationConfig | undefined = undefined>(taskId: (typeof MoveTaskToColumnPathParams.Encoded)["task_id"], options: { readonly payload: typeof MoveTaskToColumnRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<MoveTaskToColumn200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
-    <Config extends OperationConfig | undefined = undefined>(taskId: (typeof MoveTaskToColumnPathParams.Encoded)["task_id"], options: { readonly payload: typeof MoveTaskToColumnRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<MoveTaskToColumn200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(taskId: (typeof MoveTaskToColumnPathParams.Encoded)["task_id"], options: { readonly payload: typeof MoveTaskToColumnRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<MoveTaskToColumn200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"409", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(taskId: (typeof MoveTaskToColumnPathParams.Encoded)["task_id"], options: { readonly payload: typeof MoveTaskToColumnRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<MoveTaskToColumn200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"409", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "listUsers": {
     <Config extends OperationConfig | undefined = undefined>(options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<ListUsers200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"500", undefined>, R>;

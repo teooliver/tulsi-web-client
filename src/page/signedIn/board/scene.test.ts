@@ -191,7 +191,7 @@ describe('board page', () => {
         modifyFields(loadedRoadmap, {
           maybeFailedMove: () =>
             Option.some(
-              FailedMove.make({
+              FailedMove.Rejected({
                 taskTitle: 'Write the spec',
                 columnName: 'To do',
               }),
@@ -203,6 +203,23 @@ describe('board page', () => {
       ),
       click(role('button', { name: 'Dismiss' })),
       expect(role('alert')).not.toExist(),
+    )
+  })
+
+  test('says the Board was loaded again when it changed during a Move', () => {
+    scene(
+      { update, view },
+      given(
+        modifyFields(loadedRoadmap, {
+          maybeFailedMove: () =>
+            Option.some(
+              FailedMove.BoardChanged({ taskTitle: 'Write the spec' }),
+            ),
+        }),
+      ),
+      expect(role('alert')).toContainText(
+        'The Board changed while you moved "Write the spec", so it has been loaded again. Try the move again.',
+      ),
     )
   })
 

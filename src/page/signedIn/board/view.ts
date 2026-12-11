@@ -10,7 +10,7 @@ import { type BoardColumn, byPosition } from '../../../domain/board'
 import { boardConfigRouter, boardsRouter } from '../../../route'
 import { loadFailedView, statusView } from '../../../ui/notice'
 import { Message } from './message'
-import { type FailedMove, Model } from './model'
+import { FailedMove, Model } from './model'
 import * as NewTask from './newTask'
 import * as TaskDrag from './taskDrag'
 import styles from './view.module.css'
@@ -299,7 +299,12 @@ const failedMoveView = (
       h.p(
         [h.Class(styles.failedMoveText)],
         [
-          `"${failedMove.taskTitle}" could not be moved, so it is back in ${failedMove.columnName}.`,
+          FailedMove.match(failedMove, {
+            Rejected: ({ taskTitle, columnName }) =>
+              `"${taskTitle}" could not be moved, so it is back in ${columnName}.`,
+            BoardChanged: ({ taskTitle }) =>
+              `The Board changed while you moved "${taskTitle}", so it has been loaded again. Try the move again.`,
+          }),
         ],
       ),
       Button.view(

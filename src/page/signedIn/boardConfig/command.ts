@@ -64,6 +64,9 @@ export const RenameColumn = Command.define('RenameColumn', {
  * Moves a Column's Tasks to the chosen destination, then deletes the Column.
  * Tasks that leave the Board need no request: the API takes them off the
  * Board when their Column is deleted.
+ *
+ * The Moves go one at a time, top Task first: each Task goes to the bottom of
+ * the destination, so sending them in parallel would shuffle their order.
  */
 export const DeleteColumn = Command.define('DeleteColumn', {
   args: {
@@ -88,7 +91,7 @@ export const DeleteColumn = Command.define('DeleteColumn', {
                   payload: { column_id: toColumnId },
                 })
                 .pipe(Effect.catch(failWithApiError)),
-            { concurrency: REQUEST_CONCURRENCY, discard: true },
+            { discard: true },
           ),
       })
       yield* api

@@ -11,10 +11,22 @@ export type FakeRoute = Readonly<{ status: number; body: unknown }>
 
 const BASE_URL = 'http://api.test'
 
-/** An Api that answers each path from `routes`, and with a 404 otherwise. */
-export const fakeApi = (routes: Readonly<Record<string, FakeRoute>>) => {
+const jsonBody = (request: HttpClientRequest.HttpClientRequest): unknown =>
+  request.body._tag === 'Uint8Array'
+    ? JSON.parse(new TextDecoder().decode(request.body.body))
+    : undefined
+
+/**
+ * An Api that answers each path from `routes`, and with a 404 otherwise. Pass
+ * `sentBodies` to collect the JSON body of every request it receives.
+ */
+export const fakeApi = (
+  routes: Readonly<Record<string, FakeRoute>>,
+  sentBodies?: Array<unknown>,
+) => {
   const httpClient = HttpClient.make(
     (request: HttpClientRequest.HttpClientRequest) => {
+      sentBodies?.push(jsonBody(request))
       const path = request.url.replace(BASE_URL, '')
       const route = Option.getOrElse(
         Option.fromNullishOr(routes[path]),
