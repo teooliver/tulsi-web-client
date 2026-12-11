@@ -13,6 +13,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "explore": "node scripts/explore.mjs",
+    "explore:inspect": "bombadil browser inspect .bombadil/trace",
     "lint": "oxlint src && effect-tsgo patch --no-typescript --oxlint && oxlint --config .oxlintrc.effect.json --deny-warnings src",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
@@ -32,6 +34,7 @@
     "foldkit": "0.170.0"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "0.8.1",
     "@effect/openapi-generator": "4.1.5",
     "@effect/platform-node": "4.1.5",
     "@effect/tsgo": "0.50.0",
@@ -39,6 +42,7 @@
     "@foldkit/devtools-mcp": "0.26.0",
     "@foldkit/oxlint-plugin": "0.15.4",
     "@foldkit/vite-plugin": "0.29.0",
+    "@puppeteer/browsers": "3.3.1",
     "happy-dom": "^20.14.5",
     "oxfmt": "^0.66.0",
     "oxlint": "1.85.0",

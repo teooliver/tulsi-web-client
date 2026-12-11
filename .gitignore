@@ -27,3 +27,6 @@ Thumbs.db
 
 # Claude Code worktrees
 .claude/worktrees/
+
+# Bombadil traces (pnpm explore)
+.bombadil/
