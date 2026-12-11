@@ -1,4 +1,5 @@
 import { Option, Schema } from 'effect'
+import { defineTaggedUnion } from 'foldkit/schema'
 
 import { Popover } from '@foldkit/ui'
 
@@ -8,10 +9,14 @@ import * as TaskDrag from './taskDrag'
 
 // MODEL
 
-/** A Move the API rejected. The Task is back in the Column it came from. */
-export const FailedMove = Schema.Struct({
-  taskTitle: Schema.String,
-  columnName: Schema.String,
+/**
+ * A Move the API did not save. `Rejected`: the Task is back where it was.
+ * `BoardChanged`: the Task it was dropped next to had left the Column (someone
+ * else changed it), so the Board is loaded again to show its current order.
+ */
+export const FailedMove = defineTaggedUnion({
+  Rejected: { taskTitle: Schema.String, columnName: Schema.String },
+  BoardChanged: { taskTitle: Schema.String },
 })
 export type FailedMove = typeof FailedMove.Type
 

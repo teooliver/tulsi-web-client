@@ -228,9 +228,23 @@ export const moveTask = (
 }
 
 /**
- * Adds a new Task to the end of a Column, where the API lists it, since a
- * Column's Tasks come oldest first. A Task already on the Board is left where
- * it is, so the same Task is never shown twice.
+ * The Task directly below a Task in its Column. None when it is at the bottom
+ * or not on the Board. A Move names this Task as `before_task_id`, so the API
+ * puts the moved Task in the same place.
+ */
+export const taskBelow = (
+  boardColumns: ReadonlyArray<BoardColumn>,
+  taskId: string,
+): Option.Option<Task> =>
+  Option.flatMap(
+    findTaskPlacement(boardColumns, taskId),
+    ({ boardColumn, index }) => Array.get(boardColumn.tasks, index + 1),
+  )
+
+/**
+ * Adds a new Task to the bottom of a Column, where the API puts a new Task.
+ * A Task already on the Board is left where it is, so the same Task is never
+ * shown twice.
  */
 export const addTask = (
   boardColumns: ReadonlyArray<BoardColumn>,

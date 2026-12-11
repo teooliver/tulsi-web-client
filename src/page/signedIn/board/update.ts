@@ -1,16 +1,17 @@
-import { Option } from 'effect'
+import { Option, pipe } from 'effect'
 import { Command, Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
 import { Popover } from '@foldkit/ui'
 
-import { type Api } from '../../../api/client'
+import { type Api, type ApiError } from '../../../api/client'
 import {
   type BoardColumn,
   addTask,
   findBoardColumn,
   findTaskPlacement,
   moveTask,
+  taskBelow,
 } from '../../../domain/board'
 import { type AccessToken } from '../../../domain/session'
 import { overlayFolds } from '../../../ui/overlay'
@@ -58,10 +59,9 @@ const withBoardColumns = (
   })
 
 /**
- * Moves a dropped Task into the Column it was dropped on and asks the API to
- * record the Move. The Board shows the Move straight away. A drop inside the
- * same Column changes nothing, because the API does not store the order of
- * Tasks within a Column.
+ * Puts a dropped Task where it was dropped and asks the API to save it there,
+ * naming the Task that ends up directly below it. The Board shows the new
+ * place straight away. A drop back on the Task's own place changes nothing.
  */
 const moveDroppedTask = (
   model: Model,
@@ -70,19 +70,33 @@ const moveDroppedTask = (
 ): LoadReturn => {
   const { taskId, fromColumnId, fromIndex, toColumnId, toIndex } = droppedTask
 
-  if (fromColumnId === toColumnId) {
+  if (fromColumnId === toColumnId && fromIndex === toIndex) {
     return { model }
   }
 
-  return {
-    model: modifyFields(
-      withBoardColumns(model, boardColumns =>
-        moveTask(boardColumns, taskId, toColumnId, toIndex),
-      ),
-      { maybeFailedMove: () => Option.none() },
+  const nextModel = modifyFields(
+    withBoardColumns(model, boardColumns =>
+      moveTask(boardColumns, taskId, toColumnId, toIndex),
     ),
+    { maybeFailedMove: () => Option.none() },
+  )
+  const maybeBeforeTaskId = pipe(
+    BoardDetail.loadedBoard(nextModel.boardDetail),
+    Option.flatMap(({ boardColumns }) => taskBelow(boardColumns, taskId)),
+    Option.map(({ id }) => id),
+  )
+
+  return {
+    model: nextModel,
     commands: [
-      MoveTask({ token, taskId, fromColumnId, fromIndex, toColumnId }),
+      MoveTask({
+        token,
+        taskId,
+        fromColumnId,
+        fromIndex,
+        toColumnId,
+        maybeBeforeTaskId,
+      }),
     ],
   }
 }
@@ -98,7 +112,7 @@ const failedMoveOf = (
       boardColumn: findBoardColumn(boardColumns, columnId),
     }),
     ({ placement, boardColumn }) =>
-      FailedMove.make({
+      FailedMove.Rejected({
         taskTitle: placement.task.title,
         columnName: boardColumn.column.name,
       }),
@@ -123,6 +137,34 @@ const undoMove = (
       }),
   })
 }
+
+/**
+ * Loads the Board again after the API refused a Move because the Task it was
+ * dropped next to is no longer in that Column: someone else changed the
+ * Column, so the Board on screen is out of date.
+ */
+const reloadChangedBoard = (
+  model: Model,
+  taskId: string,
+  token: AccessToken,
+): LoadReturn =>
+  Option.match(BoardDetail.loadedBoard(model.boardDetail), {
+    onNone: (): LoadReturn => ({ model }),
+    onSome: ({ board, boardColumns }) => {
+      const boardLoad = load(model, board.id, token)
+      return {
+        ...boardLoad,
+        model: modifyFields(boardLoad.model, {
+          maybeFailedMove: () =>
+            Option.map(findTaskPlacement(boardColumns, taskId), ({ task }) =>
+              FailedMove.BoardChanged({ taskTitle: task.title }),
+            ),
+        }),
+      }
+    },
+  })
+
+const isConflict = (error: ApiError): boolean => error._tag === 'Conflict'
 
 // UPDATE
 
@@ -223,12 +265,15 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
 
     SucceededMoveTask: () => ({ model }),
 
-    FailedMoveTask: ({ taskId, fromColumnId, fromIndex }) => ({
-      model: undoMove(model, taskId, fromColumnId, fromIndex),
-      commands: [
-        Command.mapMessage(TaskDrag.focusTask(taskId), message =>
-          Message.GotTaskDragMessage({ message }),
-        ),
-      ],
-    }),
+    FailedMoveTask: ({ taskId, fromColumnId, fromIndex, error }) =>
+      isConflict(error)
+        ? reloadChangedBoard(model, taskId, token)
+        : {
+            model: undoMove(model, taskId, fromColumnId, fromIndex),
+            commands: [
+              Command.mapMessage(TaskDrag.focusTask(taskId), message =>
+                Message.GotTaskDragMessage({ message }),
+              ),
+            ],
+          },
   })

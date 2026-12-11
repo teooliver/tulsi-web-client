@@ -1572,7 +1572,7 @@
         },
         "responses": {
           "200": {
-            "description": "Task moved",
+            "description": "Task moved or its Position changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -1582,7 +1582,13 @@
             }
           },
           "404": {
-            "description": "Task not found"
+            "description": "Task or Column not found"
+          },
+          "409": {
+            "description": "`before_task_id` isn't in the Column any more; reload it"
+          },
+          "422": {
+            "description": "`before_task_id` is the Task being moved"
           },
           "500": {
             "description": "Internal server error"
@@ -1967,8 +1973,14 @@
       },
       "MoveTask": {
         "type": "object",
+        "description": "Puts a Task into a Column at a given Position. If `column_id` is the\nTask's own Column, this only changes its Position (not a Move).",
         "required": ["column_id"],
         "properties": {
+          "before_task_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The Task goes just above this Task, which must be in `column_id`.\nLeft out, the Task goes to the bottom of the Column."
+          },
           "column_id": {
             "type": "string",
             "format": "uuid"
