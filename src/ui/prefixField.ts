@@ -19,10 +19,11 @@ type PrefixFieldConfig<Message> = Readonly<{
   id: string
   prefix: string
   onInput: (value: string) => Message
+  /** Why the Prefix can't be changed right now, if it can't. */
+  maybeLockedReason?: Option.Option<string>
 }>
 
-/** A Prefix field that explains the rules, or what is wrong with the Prefix. */
-export const prefixFieldView = <Message>(
+const editablePrefixFieldView = <Message>(
   config: PrefixFieldConfig<Message>,
   h: HtmlBuilder<Message>,
 ): Html => {
@@ -43,3 +44,35 @@ export const prefixFieldView = <Message>(
     h,
   )
 }
+
+const lockedPrefixFieldView = <Message>(
+  config: PrefixFieldConfig<Message>,
+  lockedReason: string,
+  h: HtmlBuilder<Message>,
+): Html =>
+  textFieldView(
+    {
+      id: config.id,
+      label: 'Prefix',
+      type: 'text',
+      autocomplete: 'off',
+      value: config.prefix,
+      onInput: config.onInput,
+      description: lockedReason,
+      isReadOnly: true,
+    },
+    h,
+  )
+
+/**
+ * A Prefix field that explains the rules, or what is wrong with the Prefix.
+ * A locked Prefix is read-only and says why.
+ */
+export const prefixFieldView = <Message>(
+  config: PrefixFieldConfig<Message>,
+  h: HtmlBuilder<Message>,
+): Html =>
+  Option.match(config.maybeLockedReason ?? Option.none(), {
+    onNone: () => editablePrefixFieldView(config, h),
+    onSome: lockedReason => lockedPrefixFieldView(config, lockedReason, h),
+  })

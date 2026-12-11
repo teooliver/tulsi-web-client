@@ -17,6 +17,7 @@ import {
   FetchProjects,
   NavigateToBoard,
 } from './command'
+import * as EditProject from './editProject'
 import { Message, OutMessage } from './message'
 import { BoardList, Model, ProjectList, init } from './model'
 import * as NewBoard from './newBoard'
@@ -99,6 +100,39 @@ const foldNewProject = (token: AccessToken) =>
       Update.Step<Model, Message, Api>
     >({
       CreatedProject: ({ project }) => addCreatedProject(project),
+    }),
+  })
+
+/** A saved Project replaces its old self, and a deleted one leaves the list. */
+const changeShownProjects =
+  (
+    toNextProjects: (
+      projects: ReadonlyArray<Project>,
+    ) => ReadonlyArray<Project>,
+  ): Update.Step<Model, Message, Api> =>
+  model => ({
+    model: modifyFields(model, {
+      projectList: AsyncData.map(toNextProjects),
+    }),
+  })
+
+const foldEditProject = (token: AccessToken) =>
+  Update.foldChild({
+    update: (editProject: EditProject.Model, message: EditProject.Message) =>
+      EditProject.update(editProject, message, token),
+    read: (model: Model) => Option.some(model.editProject),
+    write: (model, nextEditProject) =>
+      modifyFields(model, { editProject: () => nextEditProject }),
+    toParentMessage: message => Message.GotEditProjectMessage({ message }),
+    foldOutMessage: EditProject.OutMessage.match<
+      Update.Step<Model, Message, Api>
+    >({
+      SavedProject: ({ project }) =>
+        changeShownProjects(
+          Array.map(shown => (shown.id === project.id ? project : shown)),
+        ),
+      DeletedProject: ({ projectId }) =>
+        changeShownProjects(Array.filter(shown => shown.id !== projectId)),
     }),
   })
 
@@ -324,6 +358,20 @@ export const update = (model: Model, message: Message) =>
 
     GotNewProjectMessage: ({ message }) =>
       foldNewProject(model.session.token)(model, message),
+
+    ClickedEditProject: ({ project }) =>
+      Update.foldChildInit(
+        EditProject.open(model.editProject, project, model.session.token),
+        {
+          toParentModel: nextEditProject =>
+            modifyFields(model, { editProject: () => nextEditProject }),
+          toParentMessage: message =>
+            Message.GotEditProjectMessage({ message }),
+        },
+      ),
+
+    GotEditProjectMessage: ({ message }) =>
+      foldEditProject(model.session.token)(model, message),
 
     GotBoardPageMessage: ({ message }) =>
       foldBoardPage(model.session.token)(model, message),

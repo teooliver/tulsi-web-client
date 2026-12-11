@@ -10,6 +10,7 @@ import { SignedInRoute } from '../../route'
 import { ApiData } from '../../ui/remoteData'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
+import * as EditProject from './editProject'
 import * as NewBoard from './newBoard'
 import * as NewProject from './newProject'
 import * as TaskPage from './task'
@@ -29,6 +30,7 @@ export const Model = taggedStruct('SignedIn', {
   newBoard: NewBoard.Model,
   projectList: ProjectList.schema,
   newProject: NewProject.Model,
+  editProject: EditProject.Model,
   boardPage: BoardPage.Model,
   boardConfigPage: BoardConfigPage.Model,
   taskPage: TaskPage.Model,
@@ -46,6 +48,7 @@ export const init = (route: SignedInRoute, session: Session): Model =>
     newBoard: NewBoard.init(),
     projectList: AsyncData.Idle(),
     newProject: NewProject.init(),
+    editProject: EditProject.init(),
     boardPage: BoardPage.init(),
     boardConfigPage: BoardConfigPage.init(),
     taskPage: TaskPage.init(),
