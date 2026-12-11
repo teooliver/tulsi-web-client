@@ -12,7 +12,7 @@ export const CreateTask = Command.define('CreateTask', {
     columnId: Schema.String,
     title: Schema.String,
     description: Schema.NullOr(Schema.String),
-    projectId: Schema.NullOr(Schema.String),
+    projectId: Schema.String,
   },
   messages: [Message.SucceededCreateTask, Message.FailedCreateTask],
   execute: ({ token, columnId, title, description, projectId }) =>

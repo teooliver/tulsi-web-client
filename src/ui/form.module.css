@@ -46,6 +46,22 @@
   outline-offset: 1px;
 }
 
+.input:read-only {
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+}
+
+.description,
+.invalidDescription {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.invalidDescription {
+  color: var(--color-danger);
+}
+
 .textarea {
   resize: vertical;
 }

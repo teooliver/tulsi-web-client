@@ -32,7 +32,6 @@ import {
   launch,
   roadmap,
   toDo,
-  writeSpec,
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
 import { Submission } from '../../../ui/submission'
@@ -275,6 +274,9 @@ describe('board page', () => {
   test('adds a Task to the bottom of a Column', () => {
     const shipIt = Task.make({
       id: 'ship-it',
+      reference: 'LNCH-3',
+      reference_number: 3,
+      project_id: launch.id,
       title: 'Ship it',
       description: 'Release to everyone',
       column_id: inProgress.column.id,
@@ -297,7 +299,7 @@ describe('board page', () => {
         role('form', { name: 'New Task in In progress' }),
         type(label('Title'), 'Ship it'),
         type(label('Description (optional)'), 'Release to everyone'),
-        type(label('Project (optional)'), 'lau'),
+        type(label('Project'), 'lau'),
       ),
       openedProjectPicker,
       click(role('option', { name: 'Launch' })),
@@ -309,7 +311,7 @@ describe('board page', () => {
         Combobox.PortalComboboxBackdrop,
         Combobox.AnchorCombobox,
       ),
-      expect(label('Project (optional)')).toHaveValue('Launch'),
+      expect(label('Project')).toHaveValue('Launch'),
       submit(role('form', { name: 'New Task in In progress' })),
       Command.expectExact(
         CreateTask({
@@ -342,7 +344,7 @@ describe('board page', () => {
     )
   })
 
-  test('a Task needs a title before it can be added', () => {
+  test('a Task needs a title and a Project before it can be added', () => {
     scene(
       { update, view },
       given(loadedRoadmap),
@@ -355,6 +357,18 @@ describe('board page', () => {
       mountedProjectPicker,
       expect(role('button', { name: 'Add Task' })).toBeDisabled(),
       type(label('Title'), 'Ship it'),
+      expect(role('button', { name: 'Add Task' })).toBeDisabled(),
+      focus(label('Project')),
+      openedProjectPicker,
+      click(role('option', { name: 'Launch' })),
+      Command.resolve(
+        Combobox.FocusInput,
+        Combobox.Message.CompletedFocusInput(),
+      ),
+      Mount.expectEnded(
+        Combobox.PortalComboboxBackdrop,
+        Combobox.AnchorCombobox,
+      ),
       expect(role('button', { name: 'Add Task' })).toBeEnabled(),
     )
   })
@@ -421,14 +435,14 @@ describe('board page', () => {
       fetchedProjects([launch, beta]),
       mountedProjectPicker,
       expect(role('option', { name: 'Launch' })).not.toExist(),
-      focus(label('Project (optional)')),
+      focus(label('Project')),
       openedProjectPicker,
       expect(role('option', { name: 'Launch' })).toExist(),
       expect(role('option', { name: 'Beta' })).toExist(),
     )
   })
 
-  test('a Task can be added without a Project', () => {
+  test('a Task cannot be added until there is a Project', () => {
     scene(
       { update, view },
       given(loadedRoadmap),
@@ -440,30 +454,16 @@ describe('board page', () => {
       fetchedProjects([]),
       inside(
         role('form', { name: 'New Task in To do' }),
-        expect(text('There are no Projects yet.')).toExist(),
+        expect(text(/Every Task needs a Project/)).toExist(),
+        expect(role('link', { name: 'Create a Project' })).toHaveAttr(
+          'href',
+          '/projects',
+        ),
         type(label('Title'), 'Ship it'),
+        expect(role('button', { name: 'Add Task' })).toBeDisabled(),
       ),
       submit(role('form', { name: 'New Task in To do' })),
-      Command.expectExact(
-        CreateTask({
-          token: adaSession.token,
-          columnId: toDo.column.id,
-          title: 'Ship it',
-          description: null,
-          projectId: null,
-        }),
-      ),
-      Command.resolve(
-        CreateTask,
-        NewTask.Message.SucceededCreateTask({
-          columnId: toDo.column.id,
-          task: writeSpec,
-        }),
-      ),
-      Command.resolve(
-        FocusAddTaskButton,
-        NewTask.Message.CompletedFocusAddTaskButton(),
-      ),
+      Command.expectNone(),
     )
   })
 
@@ -490,7 +490,7 @@ describe('board page', () => {
       ),
       fetchedProjects([launch]),
       mountedProjectPicker,
-      expect(label('Project (optional)')).toExist(),
+      expect(label('Project')).toExist(),
     )
   })
 })

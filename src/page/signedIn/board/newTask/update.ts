@@ -70,17 +70,14 @@ const isSubmittingIn = (model: Model, columnId: string): boolean =>
 
 const withMaybeProjectId = (
   model: Model,
-  toMaybeProjectId: (
-    maybeProjectId: Option.Option<string>,
-  ) => Option.Option<string>,
+  maybeProjectId: Option.Option<string>,
 ): Update.Return<Model, Message> => ({
   model:
     model._tag === 'Open'
-      ? modifyFields(model, { maybeProjectId: toMaybeProjectId })
+      ? modifyFields(model, { maybeProjectId: () => maybeProjectId })
       : model,
 })
 
-/** Picking the chosen Project again clears it, so a Task can have none. */
 const foldProjectPickerOutMessage = Combobox.OutMessage.match<
   Update.Step<Model, Message>,
   Combobox.OutMessage<string>
@@ -88,13 +85,9 @@ const foldProjectPickerOutMessage = Combobox.OutMessage.match<
   Selected:
     ({ value }) =>
     stepModel =>
-      withMaybeProjectId(stepModel, maybeProjectId =>
-        Option.contains(maybeProjectId, value)
-          ? Option.none()
-          : Option.some(value),
-      ),
+      withMaybeProjectId(stepModel, Option.some(value)),
   ClearedSelection: () => stepModel =>
-    withMaybeProjectId(stepModel, () => Option.none()),
+    withMaybeProjectId(stepModel, Option.none()),
 })
 
 const foldProjectPicker = Update.foldChild({
@@ -164,7 +157,7 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
 
     SubmittedForm: () =>
       whenOpen(model, open => {
-        if (!canSubmit(open)) {
+        if (!canSubmit(open) || Option.isNone(open.maybeProjectId)) {
           return { model }
         }
         const description = String.trim(open.description)
@@ -178,7 +171,7 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
               columnId: open.columnId,
               title: String.trim(open.title),
               description: String.isNonEmpty(description) ? description : null,
-              projectId: Option.getOrNull(open.maybeProjectId),
+              projectId: open.maybeProjectId.value,
             }),
           ],
         }

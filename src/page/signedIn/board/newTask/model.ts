@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Option, Schema } from 'effect'
 import { defineTaggedUnion } from 'foldkit/schema'
 
 import { Combobox } from '@foldkit/ui'
@@ -22,8 +22,8 @@ export const ProjectChoices = ApiData(Schema.Array(Project))
 export type ProjectChoices = ApiData<ReadonlyArray<Project>>
 
 /**
- * At most one Column at a time shows the New Task form. Its Project is
- * optional: `maybeProjectId` stays empty unless one is picked.
+ * At most one Column at a time shows the New Task form. Every Task needs a
+ * Project, so `maybeProjectId` must be picked before the form can be sent.
  */
 export const Model = defineTaggedUnion({
   Closed: {},
@@ -46,10 +46,14 @@ export const init = (): Model => Model.Closed()
 /** The single-select Combobox the form picks a Project with, by Project id. */
 export const ProjectPicker = Combobox.create<string>()
 
-/** A Project picker with nothing typed or picked; picking again clears it. */
+/** A Project picker with nothing typed or picked. */
 export const initProjectPicker = (): Combobox.Model =>
-  Combobox.init({ id: PROJECT_PICKER_ID, nullable: true })
+  Combobox.init({ id: PROJECT_PICKER_ID })
 
-/** The form can be sent once it has a title and is not already sending. */
+/**
+ * The form can be sent once it has a title and a Project and is not already
+ * sending.
+ */
 export const canSubmit = (open: typeof Model.Open.Type): boolean =>
+  Option.isSome(open.maybeProjectId) &&
   canSubmitWith(open.submission, [open.title])

@@ -46,8 +46,15 @@ const roadmapColumn = (id: string, name: string, position: number): Column => ({
   updated_at: '2026-11-24T10:00:00Z',
 })
 
-const task = (id: string, title: string, description: string): Task => ({
+const task = (
+  id: string,
+  referenceNumber: number,
+  title: string,
+  description: string,
+): Task => ({
   id,
+  reference: `LNCH-${referenceNumber}`,
+  reference_number: referenceNumber,
   title,
   description,
   created_at: '2026-11-24T10:00:00Z',
@@ -56,11 +63,13 @@ const task = (id: string, title: string, description: string): Task => ({
 
 export const writeSpec = task(
   '9c4e1a2b-3d5f-4a6b-8c7d-1e2f3a4b5c01',
+  1,
   'Write the spec',
   'Agree on scope before building',
 )
 export const buildSidebar = task(
   '9c4e1a2b-3d5f-4a6b-8c7d-1e2f3a4b5c02',
+  2,
   'Build the sidebar',
   '',
 )
@@ -85,6 +94,7 @@ export const done: BoardColumn = {
 export const launch: Project = {
   id: '3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c60',
   name: 'Launch',
+  prefix: 'LNCH',
   description: 'Everything for the first release',
   created_at: '2026-11-24T10:00:00Z',
   updated_at: '2026-11-24T10:00:00Z',

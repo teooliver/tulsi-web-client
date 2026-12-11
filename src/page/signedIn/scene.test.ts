@@ -218,6 +218,9 @@ describe('new Project', () => {
       expect(role('dialog', { name: 'New Project' })).toExist(),
       expect(role('button', { name: 'Create Project' })).toBeDisabled(),
       type(label('Name'), 'Launch'),
+      expect(label('Prefix')).toHaveValue('LAUN'),
+      type(label('Prefix'), 'lnch'),
+      expect(label('Prefix')).toHaveValue('LNCH'),
       type(label('Description'), 'Everything for the first release'),
       submit(role('form')),
       Command.expectExact(CreateProject),
@@ -235,7 +238,7 @@ describe('new Project', () => {
     )
   })
 
-  test('shows why a Project could not be created', () => {
+  test('says why a Prefix is taken', () => {
     scene(
       { update, view },
       given(onProjects(ProjectList.Success({ data: [] }))),
@@ -256,7 +259,40 @@ describe('new Project', () => {
       inside(
         role('dialog'),
         expect(role('alert')).toHaveText(
-          'Something went wrong. Please try again.',
+          'Another Project already uses the Prefix LAUN. Pick another one.',
+        ),
+      ),
+    )
+  })
+
+  test('says why a Prefix is refused', () => {
+    scene(
+      { update, view },
+      given(onProjects(ProjectList.Success({ data: [] }))),
+      click(role('button', { name: 'New Project' })),
+      Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
+      Mount.resolve(
+        Dialog.AcquireResources,
+        Dialog.Message.SucceededAcquireResources(),
+      ),
+      type(label('Name'), 'Launch'),
+      type(label('Prefix'), 'tul'),
+      expect(label('Prefix')).toHaveAccessibleDescription(
+        'TUL is reserved for Tickets. Pick another Prefix.',
+      ),
+      expect(role('button', { name: 'Create Project' })).toBeDisabled(),
+      type(label('Prefix'), 'L1'),
+      submit(role('form')),
+      Command.resolve(
+        CreateProject,
+        NewProject.Message.FailedCreateProject({
+          error: ApiError.BadRequest({ message: 'The request was not valid.' }),
+        }),
+      ),
+      inside(
+        role('dialog'),
+        expect(role('alert')).toHaveText(
+          "L1 can't be used as a Prefix. A Prefix is 2–5 capital letters or digits, starting with a letter.",
         ),
       ),
     )

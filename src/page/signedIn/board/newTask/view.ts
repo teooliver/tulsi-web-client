@@ -5,6 +5,7 @@ import { Html, HtmlBuilder, childAttributes } from 'foldkit/html'
 import { Button, Combobox } from '@foldkit/ui'
 
 import { type Project } from '../../../../api/generated'
+import { projectsRouter } from '../../../../route'
 import {
   formStyles,
   submitButtonView,
@@ -37,6 +38,7 @@ export type ViewInputs = Readonly<{ columnId: string; columnName: string }>
 
 const errorTexts: ErrorTextOverrides = {
   NotFound: () => 'This Column no longer exists.',
+  BadRequest: () => 'This Project no longer exists. Pick another one.',
 }
 
 const addTaskButtonView = (inputs: ViewInputs, h: HtmlBuilder<Message>): Html =>
@@ -86,7 +88,7 @@ const descriptionFieldView = (open: OpenModel, h: HtmlBuilder<Message>): Html =>
 
 // PROJECT
 
-const PROJECT_LABEL = 'Project (optional)'
+const PROJECT_LABEL = 'Project'
 
 const PROJECT_PICKER_ANCHOR = {
   placement: 'bottom-start' as const,
@@ -144,6 +146,25 @@ const projectNoteView = (text: string, h: HtmlBuilder<Message>): Html =>
     [
       h.span([h.Class(formStyles.label)], [PROJECT_LABEL]),
       h.p([h.Class(styles.projectNote)], [text]),
+    ],
+  )
+
+const noProjectsView = (h: HtmlBuilder<Message>): Html =>
+  h.div(
+    [h.Class(formStyles.field)],
+    [
+      h.span([h.Class(formStyles.label)], [PROJECT_LABEL]),
+      h.p(
+        [h.Class(styles.projectNote)],
+        [
+          'Every Task needs a Project, and there are none yet. ',
+          h.a(
+            [h.Href(projectsRouter()), h.Class(formStyles.link)],
+            ['Create a Project'],
+          ),
+          ' first.',
+        ],
+      ),
     ],
   )
 
@@ -237,7 +258,7 @@ const projectFieldView = (open: OpenModel, h: HtmlBuilder<Message>): Html =>
       ),
     onData: projects =>
       Array.match(projects, {
-        onEmpty: () => projectNoteView('There are no Projects yet.', h),
+        onEmpty: () => noProjectsView(h),
         onNonEmpty: projects => projectPickerView(open, projects, h),
       }),
   })

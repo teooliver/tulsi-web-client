@@ -7,14 +7,20 @@ import { Message } from './message'
 
 /** An empty description is sent as none. */
 export const CreateProject = Command.define('CreateProject', {
-  args: { token: AccessToken, name: Schema.String, description: Schema.String },
+  args: {
+    token: AccessToken,
+    name: Schema.String,
+    prefix: Schema.String,
+    description: Schema.String,
+  },
   messages: [Message.SucceededCreateProject, Message.FailedCreateProject],
-  execute: ({ token, name, description }) =>
+  execute: ({ token, name, prefix, description }) =>
     Effect.gen(function* () {
       const api = yield* authorizedApi(token)
       const project = yield* api.createProject({
         payload: {
           name,
+          prefix,
           description: String.isEmpty(description) ? null : description,
         },
       })

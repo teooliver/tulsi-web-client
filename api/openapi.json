@@ -799,6 +799,12 @@
               }
             }
           },
+          "409": {
+            "description": "Another Project already has this prefix"
+          },
+          "422": {
+            "description": "Invalid or reserved prefix"
+          },
           "500": {
             "description": "Internal server error"
           }
@@ -879,6 +885,12 @@
           "404": {
             "description": "Project not found"
           },
+          "409": {
+            "description": "Prefix taken by another Project, or this Project already has Tasks"
+          },
+          "422": {
+            "description": "Invalid or reserved prefix"
+          },
           "500": {
             "description": "Internal server error"
           }
@@ -905,6 +917,9 @@
           },
           "404": {
             "description": "Project not found"
+          },
+          "409": {
+            "description": "Project still has Tasks; move or delete them first"
           },
           "500": {
             "description": "Internal server error"
@@ -1196,6 +1211,44 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Missing `project_id`, or no such Project"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/tasks/by-reference/{reference}": {
+      "get": {
+        "tags": ["Tasks"],
+        "operationId": "get_task_by_reference",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "description": "Task Reference, e.g. `WEB-42` (case-insensitive)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Task found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found"
           },
           "500": {
             "description": "Internal server error"
@@ -1821,13 +1874,18 @@
       },
       "CreateProject": {
         "type": "object",
-        "required": ["name"],
+        "required": ["name", "prefix"],
         "properties": {
           "description": {
             "type": ["string", "null"]
           },
           "name": {
             "type": "string"
+          },
+          "prefix": {
+            "type": "string",
+            "description": "2-5 uppercase letters or digits, starting with a letter, unique across\nProjects. `TUL` is reserved. Can be changed until the Project has Tasks.",
+            "example": "WEB"
           }
         }
       },
@@ -1848,7 +1906,7 @@
       },
       "CreateTask": {
         "type": "object",
-        "required": ["title"],
+        "required": ["title", "project_id"],
         "properties": {
           "assigned_to": {
             "type": ["string", "null"],
@@ -1862,8 +1920,9 @@
             "type": ["string", "null"]
           },
           "project_id": {
-            "type": ["string", "null"],
-            "format": "uuid"
+            "type": "string",
+            "format": "uuid",
+            "description": "Required. Its prefix starts the new Task's Task Reference."
           },
           "title": {
             "type": "string"
@@ -1918,7 +1977,14 @@
       },
       "Project": {
         "type": "object",
-        "required": ["id", "name", "description", "created_at", "updated_at"],
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "description",
+          "created_at",
+          "updated_at"
+        ],
         "properties": {
           "created_at": {
             "type": "string",
@@ -1933,6 +1999,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "prefix": {
+            "type": "string",
+            "description": "Starts the Task Reference of every Task created in this Project\n(`WEB` in `WEB-42`). Fixed once the Project has Tasks."
           },
           "updated_at": {
             "type": "string",
@@ -2044,7 +2114,15 @@
       },
       "Task": {
         "type": "object",
-        "required": ["id", "title", "description", "created_at", "updated_at"],
+        "required": [
+          "id",
+          "reference",
+          "reference_number",
+          "title",
+          "description",
+          "created_at",
+          "updated_at"
+        ],
         "properties": {
           "assigned_to": {
             "type": ["string", "null"],
@@ -2072,6 +2150,17 @@
           "project_id": {
             "type": ["string", "null"],
             "format": "uuid"
+          },
+          "reference": {
+            "type": "string",
+            "description": "The Task Reference, e.g. `WEB-42`: the prefix of the Project the Task\nwas created in plus `reference_number`. Never changes, even if the\nTask changes Project, and is never reused.",
+            "example": "WEB-42"
+          },
+          "reference_number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number part of `reference`, counting up per prefix.",
+            "example": 42
           },
           "title": {
             "type": "string"
@@ -2168,6 +2257,11 @@
           },
           "name": {
             "type": ["string", "null"]
+          },
+          "prefix": {
+            "type": ["string", "null"],
+            "description": "A new prefix, same rules as on create. Only allowed while the Project\nhas no Tasks (Deleted ones included), since their Task References use\nthe current prefix.",
+            "example": "WEB"
           }
         }
       },
