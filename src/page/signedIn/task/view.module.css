@@ -63,6 +63,8 @@
 
 .label {
   display: inline-flex;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: var(--space-1);
   padding: 0 var(--space-2);
@@ -73,6 +75,7 @@
 }
 
 .labelSwatch {
+  flex-shrink: 0;
   width: 0.625rem;
   height: 0.625rem;
   border-radius: 50%;
@@ -104,6 +107,7 @@
 
 .historyEvent {
   display: flex;
+  overflow-wrap: anywhere;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-1) var(--space-3);

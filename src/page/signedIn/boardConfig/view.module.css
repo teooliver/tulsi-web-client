@@ -62,16 +62,21 @@
 
 .columnSummary {
   display: flex;
+  min-width: 0;
   align-items: baseline;
   gap: var(--space-3);
 }
 
 .columnName {
+  min-width: 0;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .taskCount {
+  flex-shrink: 0;
   font-size: var(--text-sm);
+  white-space: nowrap;
   color: var(--color-text-muted);
 }
 
