@@ -13,7 +13,7 @@ import { describe, expect, test } from 'vitest'
 import { Dialog } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
-import { adaSession, launch } from '../../../testing/fixture'
+import { launch } from '../../../testing/fixture'
 import { Submission } from '../../../ui/submission'
 import { CreateProject } from './command'
 import { Message, OutMessage } from './message'
@@ -23,7 +23,7 @@ import { update as updateNewProject } from './update'
 const update = (
   newProject: ReturnType<typeof init>,
   newProjectMessage: Message,
-) => updateNewProject(newProject, newProjectMessage, adaSession.token)
+) => updateNewProject(newProject, newProjectMessage)
 
 const opened = update(init(), Message.ClickedNewProject()).model
 
@@ -120,7 +120,6 @@ describe('new Project', () => {
       }),
       Command.expectExact(
         CreateProject({
-          token: adaSession.token,
           name: 'Launch',
           prefix: 'LAUN',
           description: 'Everything for the first release',

@@ -6,17 +6,12 @@ import { Dialog } from '@foldkit/ui'
 
 import { type Api } from '../../api/client'
 import { type Board, type Project } from '../../api/generated'
-import { type AccessToken, type Session } from '../../domain/session'
+import { type Session } from '../../domain/session'
 import { type LoggedInRoute } from '../../route'
 import { overlayFolds } from '../../ui/overlay'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
-import {
-  FetchBoards,
-  FetchCurrentUser,
-  FetchProjects,
-  NavigateToBoard,
-} from './command'
+import { FetchBoards, FetchProjects, NavigateToBoard } from './command'
 import * as EditProject from './editProject'
 import { Message, OutMessage } from './message'
 import { BoardList, Model, ProjectList, init } from './model'
@@ -28,14 +23,9 @@ type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
 type RouteReturn = Update.Return<Model, Message, Api>
 type RouteStep = Update.Step<Model, Message, Api>
 
-/** Confirms a restored Session is still accepted by the API. */
-export const verifySession = (model: Model) => [
-  FetchCurrentUser({ token: model.session.token }),
-]
-
 const fetchBoards = (model: Model): RouteReturn => ({
   model: modifyFields(model, { boardList: () => BoardList.Loading() }),
-  commands: [FetchBoards({ token: model.session.token })],
+  commands: [FetchBoards()],
 })
 
 /**
@@ -53,24 +43,21 @@ const addCreatedBoard =
         }
       : fetchBoards(model)
 
-const foldNewBoard = (token: AccessToken) =>
-  Update.foldChild({
-    update: (newBoard: NewBoard.Model, message: NewBoard.Message) =>
-      NewBoard.update(newBoard, message, token),
-    read: (model: Model) => Option.some(model.newBoard),
-    write: (model, nextNewBoard) =>
-      modifyFields(model, { newBoard: () => nextNewBoard }),
-    toParentMessage: message => Message.GotNewBoardMessage({ message }),
-    foldOutMessage: NewBoard.OutMessage.match<Update.Step<Model, Message, Api>>(
-      {
-        CreatedBoard: ({ board }) => addCreatedBoard(board),
-      },
-    ),
-  })
+const foldNewBoard = Update.foldChild({
+  update: (newBoard: NewBoard.Model, message: NewBoard.Message) =>
+    NewBoard.update(newBoard, message),
+  read: (model: Model) => Option.some(model.newBoard),
+  write: (model, nextNewBoard) =>
+    modifyFields(model, { newBoard: () => nextNewBoard }),
+  toParentMessage: message => Message.GotNewBoardMessage({ message }),
+  foldOutMessage: NewBoard.OutMessage.match<Update.Step<Model, Message, Api>>({
+    CreatedBoard: ({ board }) => addCreatedBoard(board),
+  }),
+})
 
 const fetchProjects = (model: Model): RouteReturn => ({
   model: modifyFields(model, { projectList: () => ProjectList.Loading() }),
-  commands: [FetchProjects({ token: model.session.token })],
+  commands: [FetchProjects()],
 })
 
 /**
@@ -88,20 +75,19 @@ const addCreatedProject =
         }
       : fetchProjects(model)
 
-const foldNewProject = (token: AccessToken) =>
-  Update.foldChild({
-    update: (newProject: NewProject.Model, message: NewProject.Message) =>
-      NewProject.update(newProject, message, token),
-    read: (model: Model) => Option.some(model.newProject),
-    write: (model, nextNewProject) =>
-      modifyFields(model, { newProject: () => nextNewProject }),
-    toParentMessage: message => Message.GotNewProjectMessage({ message }),
-    foldOutMessage: NewProject.OutMessage.match<
-      Update.Step<Model, Message, Api>
-    >({
+const foldNewProject = Update.foldChild({
+  update: (newProject: NewProject.Model, message: NewProject.Message) =>
+    NewProject.update(newProject, message),
+  read: (model: Model) => Option.some(model.newProject),
+  write: (model, nextNewProject) =>
+    modifyFields(model, { newProject: () => nextNewProject }),
+  toParentMessage: message => Message.GotNewProjectMessage({ message }),
+  foldOutMessage: NewProject.OutMessage.match<Update.Step<Model, Message, Api>>(
+    {
       CreatedProject: ({ project }) => addCreatedProject(project),
-    }),
-  })
+    },
+  ),
+})
 
 /** A saved Project replaces its old self, and a deleted one leaves the list. */
 const changeShownProjects =
@@ -116,25 +102,24 @@ const changeShownProjects =
     }),
   })
 
-const foldEditProject = (token: AccessToken) =>
-  Update.foldChild({
-    update: (editProject: EditProject.Model, message: EditProject.Message) =>
-      EditProject.update(editProject, message, token),
-    read: (model: Model) => Option.some(model.editProject),
-    write: (model, nextEditProject) =>
-      modifyFields(model, { editProject: () => nextEditProject }),
-    toParentMessage: message => Message.GotEditProjectMessage({ message }),
-    foldOutMessage: EditProject.OutMessage.match<
-      Update.Step<Model, Message, Api>
-    >({
-      SavedProject: ({ project }) =>
-        changeShownProjects(
-          Array.map(shown => (shown.id === project.id ? project : shown)),
-        ),
-      DeletedProject: ({ projectId }) =>
-        changeShownProjects(Array.filter(shown => shown.id !== projectId)),
-    }),
-  })
+const foldEditProject = Update.foldChild({
+  update: (editProject: EditProject.Model, message: EditProject.Message) =>
+    EditProject.update(editProject, message),
+  read: (model: Model) => Option.some(model.editProject),
+  write: (model, nextEditProject) =>
+    modifyFields(model, { editProject: () => nextEditProject }),
+  toParentMessage: message => Message.GotEditProjectMessage({ message }),
+  foldOutMessage: EditProject.OutMessage.match<
+    Update.Step<Model, Message, Api>
+  >({
+    SavedProject: ({ project }) =>
+      changeShownProjects(
+        Array.map(shown => (shown.id === project.id ? project : shown)),
+      ),
+    DeletedProject: ({ projectId }) =>
+      changeShownProjects(Array.filter(shown => shown.id !== projectId)),
+  }),
+})
 
 // ROUTE
 
@@ -169,15 +154,11 @@ const loadBoard =
   model =>
     wasShown(maybeFromRoute, shownBoardId, boardId)
       ? { model }
-      : Update.foldChildInit(
-          BoardPage.load(model.boardPage, boardId, model.session.token),
-          {
-            toParentModel: nextBoardPage =>
-              modifyFields(model, { boardPage: () => nextBoardPage }),
-            toParentMessage: message =>
-              Message.GotBoardPageMessage({ message }),
-          },
-        )
+      : Update.foldChildInit(BoardPage.load(model.boardPage, boardId), {
+          toParentModel: nextBoardPage =>
+            modifyFields(model, { boardPage: () => nextBoardPage }),
+          toParentMessage: message => Message.GotBoardPageMessage({ message }),
+        })
 
 const loadTask =
   (
@@ -187,14 +168,11 @@ const loadTask =
   model =>
     wasShown(maybeFromRoute, shownTask, taskIdOrReference)
       ? { model }
-      : Update.foldChildInit(
-          TaskPage.load(model.taskPage, taskIdOrReference, model.session.token),
-          {
-            toParentModel: nextTaskPage =>
-              modifyFields(model, { taskPage: () => nextTaskPage }),
-            toParentMessage: message => Message.GotTaskPageMessage({ message }),
-          },
-        )
+      : Update.foldChildInit(TaskPage.load(model.taskPage, taskIdOrReference), {
+          toParentModel: nextTaskPage =>
+            modifyFields(model, { taskPage: () => nextTaskPage }),
+          toParentMessage: message => Message.GotTaskPageMessage({ message }),
+        })
 
 const loadRoute =
   (route: LoggedInRoute, maybeFromRoute: Option.Option<LoggedInRoute>) =>
@@ -208,11 +186,7 @@ const loadRoute =
       ),
       Match.tag('BoardConfig', ({ boardId }) =>
         Update.foldChildInit(
-          BoardConfigPage.load(
-            model.boardConfigPage,
-            boardId,
-            model.session.token,
-          ),
+          BoardConfigPage.load(model.boardConfigPage, boardId),
           {
             toParentModel: nextBoardConfigPage =>
               modifyFields(model, {
@@ -278,37 +252,34 @@ export const changeRoute = (model: Model, route: LoggedInRoute): RouteReturn =>
 export const boot = (route: LoggedInRoute, session: Session): RouteReturn =>
   enterRoute(init(route, session), route, Option.none())
 
-const foldTaskPage = (token: AccessToken) =>
-  Update.foldChild({
-    update: (taskPage: TaskPage.Model, message: TaskPage.Message) =>
-      TaskPage.update(taskPage, message, token),
-    read: (model: Model) => Option.some(model.taskPage),
-    write: (model, nextTaskPage) =>
-      modifyFields(model, { taskPage: () => nextTaskPage }),
-    toParentMessage: message => Message.GotTaskPageMessage({ message }),
-  })
+const foldTaskPage = Update.foldChild({
+  update: (taskPage: TaskPage.Model, message: TaskPage.Message) =>
+    TaskPage.update(taskPage, message),
+  read: (model: Model) => Option.some(model.taskPage),
+  write: (model, nextTaskPage) =>
+    modifyFields(model, { taskPage: () => nextTaskPage }),
+  toParentMessage: message => Message.GotTaskPageMessage({ message }),
+})
 
-const foldBoardPage = (token: AccessToken) =>
-  Update.foldChild({
-    update: (boardPage: BoardPage.Model, message: BoardPage.Message) =>
-      BoardPage.update(boardPage, message, token),
-    read: (model: Model) => Option.some(model.boardPage),
-    write: (model, nextBoardPage) =>
-      modifyFields(model, { boardPage: () => nextBoardPage }),
-    toParentMessage: message => Message.GotBoardPageMessage({ message }),
-  })
+const foldBoardPage = Update.foldChild({
+  update: (boardPage: BoardPage.Model, message: BoardPage.Message) =>
+    BoardPage.update(boardPage, message),
+  read: (model: Model) => Option.some(model.boardPage),
+  write: (model, nextBoardPage) =>
+    modifyFields(model, { boardPage: () => nextBoardPage }),
+  toParentMessage: message => Message.GotBoardPageMessage({ message }),
+})
 
-const foldBoardConfigPage = (token: AccessToken) =>
-  Update.foldChild({
-    update: (
-      boardConfigPage: BoardConfigPage.Model,
-      message: BoardConfigPage.Message,
-    ) => BoardConfigPage.update(boardConfigPage, message, token),
-    read: (model: Model) => Option.some(model.boardConfigPage),
-    write: (model, nextBoardConfigPage) =>
-      modifyFields(model, { boardConfigPage: () => nextBoardConfigPage }),
-    toParentMessage: message => Message.GotBoardConfigPageMessage({ message }),
-  })
+const foldBoardConfigPage = Update.foldChild({
+  update: (
+    boardConfigPage: BoardConfigPage.Model,
+    message: BoardConfigPage.Message,
+  ) => BoardConfigPage.update(boardConfigPage, message),
+  read: (model: Model) => Option.some(model.boardConfigPage),
+  write: (model, nextBoardConfigPage) =>
+    modifyFields(model, { boardConfigPage: () => nextBoardConfigPage }),
+  toParentMessage: message => Message.GotBoardConfigPageMessage({ message }),
+})
 
 export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
@@ -320,14 +291,6 @@ export const update = (model: Model, message: Message) =>
     ClickedRetryFetchBoards: () => fetchBoards(model),
 
     ClickedRetryFetchProjects: () => fetchProjects(model),
-
-    SucceededFetchCurrentUser: ({ user }) => ({
-      model: modifyFields(model, {
-        session: session => modifyFields(session, { user: () => user }),
-      }),
-    }),
-
-    FailedFetchCurrentUser: () => ({ model }),
 
     SucceededFetchBoards: ({ boards }) => ({
       model: modifyFields(model, {
@@ -353,34 +316,25 @@ export const update = (model: Model, message: Message) =>
       }),
     }),
 
-    GotNewBoardMessage: ({ message }) =>
-      foldNewBoard(model.session.token)(model, message),
+    GotNewBoardMessage: ({ message }) => foldNewBoard(model, message),
 
-    GotNewProjectMessage: ({ message }) =>
-      foldNewProject(model.session.token)(model, message),
+    GotNewProjectMessage: ({ message }) => foldNewProject(model, message),
 
     ClickedEditProject: ({ project }) =>
-      Update.foldChildInit(
-        EditProject.open(model.editProject, project, model.session.token),
-        {
-          toParentModel: nextEditProject =>
-            modifyFields(model, { editProject: () => nextEditProject }),
-          toParentMessage: message =>
-            Message.GotEditProjectMessage({ message }),
-        },
-      ),
+      Update.foldChildInit(EditProject.open(model.editProject, project), {
+        toParentModel: nextEditProject =>
+          modifyFields(model, { editProject: () => nextEditProject }),
+        toParentMessage: message => Message.GotEditProjectMessage({ message }),
+      }),
 
-    GotEditProjectMessage: ({ message }) =>
-      foldEditProject(model.session.token)(model, message),
+    GotEditProjectMessage: ({ message }) => foldEditProject(model, message),
 
-    GotBoardPageMessage: ({ message }) =>
-      foldBoardPage(model.session.token)(model, message),
+    GotBoardPageMessage: ({ message }) => foldBoardPage(model, message),
 
     GotBoardConfigPageMessage: ({ message }) =>
-      foldBoardConfigPage(model.session.token)(model, message),
+      foldBoardConfigPage(model, message),
 
-    GotTaskPageMessage: ({ message }) =>
-      foldTaskPage(model.session.token)(model, message),
+    GotTaskPageMessage: ({ message }) => foldTaskPage(model, message),
 
     GotTaskDialogMessage: ({ message }) => foldTaskDialogs.fold(model, message),
 

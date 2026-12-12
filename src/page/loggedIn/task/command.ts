@@ -2,13 +2,12 @@ import { Array, Effect, Option, Schema } from 'effect'
 import { Command } from 'foldkit'
 
 import {
-  type ApiClient,
   ApiError,
+  type AuthorizedApi,
   authorizedApi,
   catchApiError,
   failWithApiError,
 } from '../../../api/client'
-import { AccessToken } from '../../../domain/session'
 import { isTaskId } from '../../../domain/task'
 import { HistoryNames } from '../../../domain/taskHistory'
 import { Message } from './message'
@@ -31,11 +30,11 @@ const lookUp = <A, E>(
 
 /** Fetches a Task by its id or its Task Reference. */
 export const FetchTask = Command.define('FetchTask', {
-  args: { token: AccessToken, taskIdOrReference: Schema.String },
+  args: { taskIdOrReference: Schema.String },
   messages: [Message.SucceededFetchTask, Message.FailedFetchTask],
-  execute: ({ token, taskIdOrReference }) =>
+  execute: ({ taskIdOrReference }) =>
     Effect.gen(function* () {
-      const api = yield* authorizedApi(token)
+      const api = yield* authorizedApi
       const task = yield* (
         isTaskId(taskIdOrReference)
           ? api.getTask(taskIdOrReference, undefined)
@@ -78,8 +77,6 @@ export const HISTORY_PAGE_SIZE = 50
 /** Stays under the browser's limit of parallel requests to one host. */
 const BOARD_COLUMNS_CONCURRENCY = 4
 
-type AuthorizedApi = ReturnType<ApiClient['authorized']>
-
 /**
  * Every User, Project and Column, so History Events can name what their ids
  * refer to. The API only lists Columns per Board, so this lists every Board's.
@@ -109,11 +106,11 @@ const fetchHistoryPage = (api: AuthorizedApi, taskId: string, offset: number) =>
   })
 
 export const FetchHistory = Command.define('FetchHistory', {
-  args: { token: AccessToken, taskId: Schema.String },
+  args: { taskId: Schema.String },
   messages: [Message.SucceededFetchHistory, Message.FailedFetchHistory],
-  execute: ({ token, taskId }) =>
+  execute: ({ taskId }) =>
     Effect.gen(function* () {
-      const api = yield* authorizedApi(token)
+      const api = yield* authorizedApi
       const { historyEvents, historyNames } = yield* Effect.all(
         {
           historyEvents: fetchHistoryPage(api, taskId, 0),
@@ -132,14 +129,14 @@ export const FetchHistory = Command.define('FetchHistory', {
 })
 
 export const FetchOlderHistory = Command.define('FetchOlderHistory', {
-  args: { token: AccessToken, taskId: Schema.String, offset: Schema.Number },
+  args: { taskId: Schema.String, offset: Schema.Number },
   messages: [
     Message.SucceededFetchOlderHistory,
     Message.FailedFetchOlderHistory,
   ],
-  execute: ({ token, taskId, offset }) =>
+  execute: ({ taskId, offset }) =>
     Effect.gen(function* () {
-      const api = yield* authorizedApi(token)
+      const api = yield* authorizedApi
       const historyEvents = yield* fetchHistoryPage(api, taskId, offset)
       return Message.SucceededFetchOlderHistory({ taskId, historyEvents })
     }).pipe(

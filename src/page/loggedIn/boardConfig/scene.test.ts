@@ -18,13 +18,7 @@ import { modifyFields } from 'foldkit/struct'
 import { describe, test } from 'vitest'
 
 import { ApiError } from '../../../api/client'
-import {
-  adaSession,
-  done,
-  inProgress,
-  roadmap,
-  toDo,
-} from '../../../testing/fixture'
+import { done, inProgress, roadmap, toDo } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
 import * as BoardDetail from '../boardDetail'
 import { FetchBoard } from '../boardDetail/command'
@@ -43,7 +37,7 @@ import { update as boardConfigUpdate } from './update'
 import { view } from './view'
 
 const update = (model: Model, message: Message) =>
-  boardConfigUpdate(model, message, adaSession.token)
+  boardConfigUpdate(model, message)
 
 const withBoardDetail = (boardDetail: BoardDetail.Model): Model =>
   modifyFields(init(), { boardDetail: () => boardDetail })
@@ -84,7 +78,6 @@ describe('board config', () => {
       submit(role('form', { name: 'New Column' })),
       Command.expectExact(
         CreateColumn({
-          token: adaSession.token,
           boardId: roadmap.id,
           name: 'Done',
           position: 2,
@@ -123,7 +116,6 @@ describe('board config', () => {
       submit(role('form', { name: 'New Column' })),
       Command.expectExact(
         CreateColumn({
-          token: adaSession.token,
           boardId: roadmap.id,
           name: 'To do',
           position: 0,
@@ -173,7 +165,6 @@ describe('reordering Columns', () => {
       click(role('button', { name: 'Move In progress left' })),
       Command.expectExact(
         SaveColumnOrder({
-          token: adaSession.token,
           boardId: roadmap.id,
           columnPositions: [
             { columnId: inProgress.column.id, position: 0 },
@@ -232,7 +223,6 @@ describe('renaming a Column', () => {
       submit(role('form', { name: 'Rename To do' })),
       Command.expectExact(
         RenameColumn({
-          token: adaSession.token,
           boardId: roadmap.id,
           columnId: toDo.column.id,
           name: 'Backlog',
@@ -307,7 +297,6 @@ describe('deleting a Column', () => {
       click(role('button', { name: 'Delete Column' })),
       Command.expectExact(
         DeleteColumn({
-          token: adaSession.token,
           boardId: roadmap.id,
           columnId: toDo.column.id,
           taskIds: Array.map(toDo.tasks, task => task.id),
@@ -342,7 +331,6 @@ describe('deleting a Column', () => {
       click(role('button', { name: 'Delete Column' })),
       Command.expectExact(
         DeleteColumn({
-          token: adaSession.token,
           boardId: roadmap.id,
           columnId: toDo.column.id,
           taskIds: Array.map(toDo.tasks, task => task.id),

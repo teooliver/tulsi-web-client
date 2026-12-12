@@ -12,7 +12,7 @@ import { describe, expect, test } from 'vitest'
 import { Dialog } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
-import { adaSession, launch } from '../../../testing/fixture'
+import { launch } from '../../../testing/fixture'
 import { Submission } from '../../../ui/submission'
 import { CheckTasks, DeleteProject, UpdateProject } from './command'
 import { Message, OutMessage } from './message'
@@ -27,9 +27,9 @@ import {
 import { open, update as updateEditProject } from './update'
 
 const update = (editProject: Model, editProjectMessage: Message) =>
-  updateEditProject(editProject, editProjectMessage, adaSession.token)
+  updateEditProject(editProject, editProjectMessage)
 
-const opened = open(init(), launch, adaSession.token).model
+const opened = open(init(), launch).model
 
 const openForm = (model: Model): OpenForm => {
   const { form } = model
@@ -46,7 +46,7 @@ const renamedLaunch = { ...launch, name: 'Launch v1', prefix: 'LV1' }
 
 describe('edit Project', () => {
   test('opening starts from the Project and checks whether it has Tasks', () => {
-    const openLaunch = open(init(), launch, adaSession.token)
+    const openLaunch = open(init(), launch)
     expect(openLaunch.model.dialog.isOpen).toBe(true)
     expect(openForm(openLaunch.model)).toMatchObject({
       name: 'Launch',
@@ -59,7 +59,6 @@ describe('edit Project', () => {
       CheckTasks.name,
     ])
     expect(openLaunch.commands?.[1]?.args).toEqual({
-      token: adaSession.token,
       projectId: launch.id,
     })
   })
@@ -78,7 +77,6 @@ describe('edit Project', () => {
       message(Message.SubmittedForm()),
       Command.expectExact(
         UpdateProject({
-          token: adaSession.token,
           projectId: launch.id,
           name: 'Launch v1',
           prefix: 'LV1',
@@ -182,9 +180,7 @@ describe('edit Project', () => {
       }),
       Command.expectNone(),
       message(Message.ClickedConfirmDelete()),
-      Command.expectExact(
-        DeleteProject({ token: adaSession.token, projectId: launch.id }),
-      ),
+      Command.expectExact(DeleteProject({ projectId: launch.id })),
       Command.resolve(
         DeleteProject,
         Message.SucceededDeleteProject({ projectId: launch.id }),

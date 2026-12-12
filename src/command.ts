@@ -5,41 +5,48 @@ import { load, pushUrl, replaceUrl } from 'foldkit/navigation'
 
 import { BrowserKeyValueStore } from '@effect/platform-browser'
 
-import { SESSION_STORAGE_KEY } from './constant'
-import { Session, StoredSessionJson, toStoredSession } from './domain/session'
+import { Api, catchApiError } from './api/client'
+import { LEGACY_SESSION_STORAGE_KEY } from './constant'
+import { makeSession } from './domain/session'
 import { Message } from './message'
 import { homeRouter, logInRouter } from './route'
 
 // SESSION
 
-export const SaveSession = Command.define('SaveSession', {
-  args: { session: Session },
-  messages: [Message.SucceededSaveSession, Message.FailedSaveSession],
-  execute: ({ session }) =>
-    Effect.gen(function* () {
-      const store = yield* KeyValueStore.KeyValueStore
-      const json = yield* Schema.encodeEffect(StoredSessionJson)(
-        toStoredSession(session),
-      )
-      yield* store.set(SESSION_STORAGE_KEY, json)
-      return Message.SucceededSaveSession()
-    }).pipe(
-      Effect.catch(error =>
-        Effect.succeed(Message.FailedSaveSession({ error: String(error) })),
-      ),
-      Effect.provide(BrowserKeyValueStore.layerLocalStorage),
-    ),
+export const RestoreSession = Command.define('RestoreSession', {
+  messages: [Message.SucceededRestoreSession, Message.FailedRestoreSession],
+  execute: Effect.gen(function* () {
+    const api = yield* Api
+    const user = yield* api.restoreSession
+    return Message.SucceededRestoreSession({ session: makeSession(user) })
+  }).pipe(catchApiError(error => Message.FailedRestoreSession({ error }))),
 })
 
-export const ClearSession = Command.define('ClearSession', {
-  messages: [Message.SucceededClearSession, Message.FailedClearSession],
+export const LogOut = Command.define('LogOut', {
+  messages: [Message.CompletedLogOut, Message.FailedLogOut],
+  execute: Effect.gen(function* () {
+    const api = yield* Api
+    yield* api.logOut
+    return Message.CompletedLogOut()
+  }).pipe(catchApiError(error => Message.FailedLogOut({ error }))),
+})
+
+/** Removes the Session an earlier version of the client stored, so no access
+ * token is left in localStorage. */
+export const ForgetStoredSession = Command.define('ForgetStoredSession', {
+  messages: [
+    Message.SucceededForgetStoredSession,
+    Message.FailedForgetStoredSession,
+  ],
   execute: Effect.gen(function* () {
     const store = yield* KeyValueStore.KeyValueStore
-    yield* store.remove(SESSION_STORAGE_KEY)
-    return Message.SucceededClearSession()
+    yield* store.remove(LEGACY_SESSION_STORAGE_KEY)
+    return Message.SucceededForgetStoredSession()
   }).pipe(
     Effect.catch(error =>
-      Effect.succeed(Message.FailedClearSession({ error: String(error) })),
+      Effect.succeed(
+        Message.FailedForgetStoredSession({ error: String(error) }),
+      ),
     ),
     Effect.provide(BrowserKeyValueStore.layerLocalStorage),
   ),

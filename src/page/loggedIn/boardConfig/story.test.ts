@@ -4,13 +4,7 @@ import { modifyFields } from 'foldkit/struct'
 import { describe, expect, test } from 'vitest'
 
 import { ApiError } from '../../../api/client'
-import {
-  adaSession,
-  done,
-  inProgress,
-  roadmap,
-  toDo,
-} from '../../../testing/fixture'
+import { done, inProgress, roadmap, toDo } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
 import { Submission } from '../../../ui/submission'
 import * as BoardDetail from '../boardDetail'
@@ -29,7 +23,7 @@ import * as NewColumn from './newColumn'
 import { update as boardConfigUpdate, load } from './update'
 
 const update = (model: Model, message: Message) =>
-  boardConfigUpdate(model, message, adaSession.token)
+  boardConfigUpdate(model, message)
 
 const roadmapConfig = modifyFields(init(), {
   boardDetail: () =>
@@ -138,7 +132,6 @@ describe('reordering', () => {
       ),
       Command.expectExact(
         SaveColumnOrder({
-          token: adaSession.token,
           boardId: roadmap.id,
           columnPositions: [
             { columnId: done.column.id, position: 1 },
@@ -280,7 +273,7 @@ describe('board config', () => {
       columnOrder: () => ColumnOrder.Saving(),
       maybeFailedChange: () => Option.some(FailedChange.Reorder()),
     })
-    const load_ = load(busyConfig, roadmap.id, adaSession.token)
+    const load_ = load(busyConfig, roadmap.id)
     expect(load_.model.newColumn).toEqual(NewColumn.Model.Closed())
     expect(load_.model.columnAction).toEqual(ColumnAction.Idle())
     expect(load_.model.columnOrder).toEqual(ColumnOrder.Saved())

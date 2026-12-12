@@ -2,7 +2,6 @@ import { Effect, Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { ApiError } from '../../../api/client'
-import { makeAccessToken } from '../../../domain/session'
 import { HistoryNames } from '../../../domain/taskHistory'
 import { type FakeRoute, fakeApi } from '../../../testing/fakeApi'
 import {
@@ -24,14 +23,12 @@ import { FetchHistory, FetchTask } from './command'
 import { Message } from './message'
 import { TaskDetails } from './model'
 
-const token = makeAccessToken('jwt')
-
 const fetchTaskAgainst = (
   taskIdOrReference: string,
   routes: Readonly<Record<string, FakeRoute>>,
 ) =>
   Effect.runPromise(
-    FetchTask({ token, taskIdOrReference }).effect.pipe(
+    FetchTask({ taskIdOrReference }).effect.pipe(
       Effect.provide(fakeApi(routes)),
     ),
   )
@@ -162,7 +159,7 @@ describe('FetchHistory', () => {
     })
 
     const message = await Effect.runPromise(
-      FetchHistory({ token, taskId: writeSpec.id }).effect.pipe(
+      FetchHistory({ taskId: writeSpec.id }).effect.pipe(
         Effect.provide(
           fakeApi({
             [`/tasks/${writeSpec.id}/history`]: { status: 200, body: [moved] },
@@ -189,7 +186,7 @@ describe('FetchHistory', () => {
 
   test('fails when a name cannot be fetched', async () => {
     const message = await Effect.runPromise(
-      FetchHistory({ token, taskId: writeSpec.id }).effect.pipe(
+      FetchHistory({ taskId: writeSpec.id }).effect.pipe(
         Effect.provide(
           fakeApi({
             [`/tasks/${writeSpec.id}/history`]: { status: 200, body: [] },

@@ -2,20 +2,20 @@ import { given, message, model, story } from 'foldkit/story'
 import { describe, expect, test } from 'vitest'
 
 import { ApiError } from '../../../api/client'
-import { adaSession, roadmap, toDo } from '../../../testing/fixture'
+import { roadmap, toDo } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
 import { Message } from './message'
 import { init } from './model'
 import { load, retry, update } from './update'
 
-const loadingRoadmap = load(roadmap.id, adaSession.token).model
+const loadingRoadmap = load(roadmap.id).model
 
 describe('loading a Board', () => {
   test('fetches the Board with its Columns and Tasks', () => {
-    const load_ = load(roadmap.id, adaSession.token)
+    const load_ = load(roadmap.id)
     expect(load_.model).toEqual(RemoteData.load(roadmap.id))
     expect(load_.commands?.map(command => command.args)).toEqual([
-      { token: adaSession.token, boardId: roadmap.id },
+      { boardId: roadmap.id },
     ])
   })
 
@@ -40,7 +40,7 @@ describe('loading a Board', () => {
   test('ignores a Board that arrives after another Board was asked for', () => {
     story(
       update,
-      given(load('another-board', adaSession.token).model),
+      given(load('another-board').model),
       message(
         Message.SucceededFetchBoard({ board: roadmap, boardColumns: [toDo] }),
       ),
@@ -75,19 +75,16 @@ describe('loading a Board', () => {
   })
 
   test('retry loads a failed Board again', () => {
-    const retry_ = retry(
-      RemoteData.failed(roadmap.id, ApiError.ServerError()),
-      adaSession.token,
-    )
+    const retry_ = retry(RemoteData.failed(roadmap.id, ApiError.ServerError()))
     expect(retry_.model).toEqual(RemoteData.load(roadmap.id))
     expect(retry_.commands?.map(command => command.args)).toEqual([
-      { token: adaSession.token, boardId: roadmap.id },
+      { boardId: roadmap.id },
     ])
   })
 
   test('retry does nothing unless a fetch failed', () => {
-    expect(retry(init(), adaSession.token)).toEqual({ model: init() })
-    expect(retry(loadingRoadmap, adaSession.token)).toEqual({
+    expect(retry(init())).toEqual({ model: init() })
+    expect(retry(loadingRoadmap)).toEqual({
       model: loadingRoadmap,
     })
   })

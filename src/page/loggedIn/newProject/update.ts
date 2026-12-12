@@ -5,7 +5,6 @@ import { modifyFields } from 'foldkit/struct'
 import { Dialog } from '@foldkit/ui'
 
 import { type Api } from '../../../api/client'
-import { type AccessToken } from '../../../domain/session'
 import { overlayFolds } from '../../../ui/overlay'
 import { Submission, isSubmitting, recordFailure } from '../../../ui/submission'
 import { CreateProject } from './command'
@@ -40,7 +39,7 @@ const foldDialogs = overlayFolds(Dialog, {
  * The form starts empty each time the dialog opens. A result that arrives
  * after its dialog was closed or opened again leaves the form alone.
  */
-export const update = (model: Model, message: Message, token: AccessToken) =>
+export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
     ClickedNewProject: () => foldDialogs.open(clearForm(model)),
 
@@ -72,7 +71,6 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
         }),
         commands: [
           CreateProject({
-            token,
             name: String.trim(model.name),
             prefix: prefixOf(model),
             description: String.trim(model.description),

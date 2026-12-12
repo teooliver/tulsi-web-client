@@ -12,14 +12,9 @@ import {
 } from 'foldkit/scene'
 import { describe, test } from 'vitest'
 
-import {
-  ClearSession,
-  RedirectToHome,
-  RedirectToLogIn,
-  SaveSession,
-} from './command'
+import { LogOut, RedirectToHome, RedirectToLogIn } from './command'
 import { Message } from './message'
-import { LoggedIn, LoggedOut } from './model'
+import { LoggedIn, LoggedOut, Restoring } from './model'
 import { LogIn, Message as LogInMessage } from './page/loggedOut/page/logIn'
 import { AppRoute } from './route'
 import { adaSession } from './testing/fixture'
@@ -27,7 +22,16 @@ import { update } from './update'
 import { view } from './view'
 
 describe('session flow', () => {
-  test('logging in saves the Session and lands on Home', () => {
+  test('a page load shows that it is loading, not Log in, until the API answers', () => {
+    scene(
+      { update, view },
+      given(Restoring({ route: AppRoute.Home() })),
+      expect(role('status')).toHaveText('Loading…'),
+      expect(role('heading', { name: 'Log in' })).not.toExist(),
+    )
+  })
+
+  test('logging in lands on Home', () => {
     scene(
       { update, view },
       given(LoggedOut.init(AppRoute.LogIn())),
@@ -38,24 +42,20 @@ describe('session flow', () => {
         LogIn,
         LogInMessage.SucceededLogIn({ session: adaSession }),
       ),
-      Command.expectExact(SaveSession, RedirectToHome),
-      Command.resolveAll(
-        [SaveSession, Message.SucceededSaveSession()],
-        [RedirectToHome, Message.CompletedNavigateInternal()],
-      ),
+      Command.resolve(RedirectToHome, Message.CompletedNavigateInternal()),
       expect(role('heading', { name: 'Welcome, Ada.' })).toExist(),
       expect(text('Logged in as ada@example.com')).toExist(),
     )
   })
 
-  test('logging out clears the Session and returns to log in', () => {
+  test('logging out returns to Log in', () => {
     scene(
       { update, view },
       given(LoggedIn.init(AppRoute.Home(), adaSession)),
       click(role('button', { name: 'Log out' })),
-      Command.expectExact(ClearSession, RedirectToLogIn),
+      Command.expectExact(LogOut, RedirectToLogIn),
       Command.resolveAll(
-        [ClearSession, Message.SucceededClearSession()],
+        [LogOut, Message.CompletedLogOut()],
         [RedirectToLogIn, Message.CompletedNavigateInternal()],
       ),
       expect(role('heading', { name: 'Log in' })).toExist(),

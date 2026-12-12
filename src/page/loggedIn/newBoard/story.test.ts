@@ -13,7 +13,7 @@ import { describe, expect, test } from 'vitest'
 import { Dialog } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
-import { adaSession, roadmap } from '../../../testing/fixture'
+import { roadmap } from '../../../testing/fixture'
 import { Submission } from '../../../ui/submission'
 import { CreateBoard } from './command'
 import { Message, OutMessage } from './message'
@@ -21,7 +21,7 @@ import { init } from './model'
 import { update as updateNewBoard } from './update'
 
 const update = (newBoard: ReturnType<typeof init>, newBoardMessage: Message) =>
-  updateNewBoard(newBoard, newBoardMessage, adaSession.token)
+  updateNewBoard(newBoard, newBoardMessage)
 
 const opened = update(init(), Message.ClickedNewBoard()).model
 
@@ -68,7 +68,6 @@ describe('new Board', () => {
       }),
       Command.expectExact(
         CreateBoard({
-          token: adaSession.token,
           name: 'Roadmap',
           description: 'What we are building next',
         }),

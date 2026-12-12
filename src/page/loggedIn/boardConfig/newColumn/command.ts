@@ -2,21 +2,19 @@ import { Effect, Schema } from 'effect'
 import { Command, Dom } from 'foldkit'
 
 import { authorizedApi, catchApiError } from '../../../../api/client'
-import { AccessToken } from '../../../../domain/session'
 import { Message } from './message'
 import { NAME_INPUT_ID } from './model'
 
 export const CreateColumn = Command.define('CreateColumn', {
   args: {
-    token: AccessToken,
     boardId: Schema.String,
     name: Schema.String,
     position: Schema.Number,
   },
   messages: [Message.SucceededCreateColumn, Message.FailedCreateColumn],
-  execute: ({ token, boardId, name, position }) =>
+  execute: ({ boardId, name, position }) =>
     Effect.gen(function* () {
-      const api = yield* authorizedApi(token)
+      const api = yield* authorizedApi
       const column = yield* api.createColumn(boardId, {
         payload: { name, position },
       })

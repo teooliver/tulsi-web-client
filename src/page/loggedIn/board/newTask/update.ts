@@ -5,7 +5,6 @@ import { modifyFields } from 'foldkit/struct'
 import { Combobox } from '@foldkit/ui'
 
 import { type Api } from '../../../../api/client'
-import { type AccessToken } from '../../../../domain/session'
 import {
   Submission,
   isSubmitting,
@@ -35,10 +34,7 @@ const closedForm = (columnId: string): Update.Return<Model, Message> => ({
   commands: [FocusAddTaskButton({ columnId })],
 })
 
-const emptyForm = (
-  columnId: string,
-  token: AccessToken,
-): Update.Return<Model, Message, Api> => ({
+const emptyForm = (columnId: string): Update.Return<Model, Message, Api> => ({
   model: Model.Open({
     columnId,
     title: '',
@@ -48,7 +44,7 @@ const emptyForm = (
     maybeProjectId: Option.none(),
     submission: Submission.Idle(),
   }),
-  commands: [FocusTitleInput(), FetchProjects({ token })],
+  commands: [FocusTitleInput(), FetchProjects()],
 })
 
 const whenOpen = (
@@ -108,9 +104,9 @@ const foldProjectPicker = Update.foldChild({
  * The form closes once its Task is added. A result that arrives after the form
  * was closed, moved to another Column or sent again leaves the form alone.
  */
-export const update = (model: Model, message: Message, token: AccessToken) =>
+export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
-    ClickedAddTask: ({ columnId }) => emptyForm(columnId, token),
+    ClickedAddTask: ({ columnId }) => emptyForm(columnId),
 
     CancelledNewTask: () =>
       Match.value(model).pipe(
@@ -137,7 +133,7 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
         model: modifyFields(open, {
           projectChoices: () => ProjectChoices.Loading(),
         }),
-        commands: [FetchProjects({ token })],
+        commands: [FetchProjects()],
       })),
 
     SucceededFetchProjects: ({ projects }) =>
@@ -167,7 +163,6 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
           }),
           commands: [
             CreateTask({
-              token,
               columnId: open.columnId,
               title: String.trim(open.title),
               description: String.isNonEmpty(description) ? description : null,

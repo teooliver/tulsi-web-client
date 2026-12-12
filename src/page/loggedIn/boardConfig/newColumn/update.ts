@@ -3,7 +3,6 @@ import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
 import { type Api } from '../../../../api/client'
-import { type AccessToken } from '../../../../domain/session'
 import {
   Submission,
   isSubmitting,
@@ -19,7 +18,6 @@ type OpenModel = typeof Model.Open.Type
 
 /** Where a new Column goes: the Board it joins and its Position there. */
 export type Placement = Readonly<{
-  token: AccessToken
   boardId: string
   position: number
 }>
@@ -71,7 +69,6 @@ export const update = (model: Model, message: Message, placement: Placement) =>
           }),
           commands: [
             CreateColumn({
-              token: placement.token,
               boardId: placement.boardId,
               name: String.trim(open.name),
               position: placement.position,

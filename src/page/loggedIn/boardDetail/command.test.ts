@@ -2,7 +2,6 @@ import { Effect } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { ApiError } from '../../../api/client'
-import { makeAccessToken } from '../../../domain/session'
 import { type FakeRoute, fakeApi } from '../../../testing/fakeApi'
 import { inProgress, roadmap, toDo } from '../../../testing/fixture'
 import { FetchBoard } from './command'
@@ -12,11 +11,9 @@ const boardsPath = `/boards/${roadmap.id}`
 const columnsPath = `${boardsPath}/columns`
 const tasksPath = (columnId: string) => `${columnsPath}/${columnId}/tasks`
 
-const token = makeAccessToken('jwt')
-
 const fetchBoardAgainst = (routes: Readonly<Record<string, FakeRoute>>) =>
   Effect.runPromise(
-    FetchBoard({ token, boardId: roadmap.id }).effect.pipe(
+    FetchBoard({ boardId: roadmap.id }).effect.pipe(
       Effect.provide(fakeApi(routes)),
     ),
   )

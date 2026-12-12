@@ -13,7 +13,6 @@ import {
   moveTask,
   taskBelow,
 } from '../../../domain/board'
-import { type AccessToken } from '../../../domain/session'
 import { overlayFolds } from '../../../ui/overlay'
 import * as BoardDetail from '../boardDetail'
 import { MoveTask, NavigateToBoardTask } from './command'
@@ -29,12 +28,8 @@ type DroppedTask = typeof TaskDrag.OutMessage.DroppedTask.Type
 // LOAD
 
 /** Starts showing a Board: fetches it with its Columns and their Tasks. */
-export const load = (
-  model: Model,
-  boardId: string,
-  token: AccessToken,
-): LoadReturn =>
-  Update.foldChildInit(BoardDetail.load(boardId, token), {
+export const load = (model: Model, boardId: string): LoadReturn =>
+  Update.foldChildInit(BoardDetail.load(boardId), {
     toParentModel: boardDetail =>
       modifyFields(model, {
         boardDetail: () => boardDetail,
@@ -66,7 +61,6 @@ const withBoardColumns = (
 const moveDroppedTask = (
   model: Model,
   droppedTask: DroppedTask,
-  token: AccessToken,
 ): LoadReturn => {
   const { taskId, fromColumnId, fromIndex, toColumnId, toIndex } = droppedTask
 
@@ -90,7 +84,6 @@ const moveDroppedTask = (
     model: nextModel,
     commands: [
       MoveTask({
-        token,
         taskId,
         fromColumnId,
         fromIndex,
@@ -143,15 +136,11 @@ const undoMove = (
  * dropped next to is no longer in that Column: someone else changed the
  * Column, so the Board on screen is out of date.
  */
-const reloadChangedBoard = (
-  model: Model,
-  taskId: string,
-  token: AccessToken,
-): LoadReturn =>
+const reloadChangedBoard = (model: Model, taskId: string): LoadReturn =>
   Option.match(BoardDetail.loadedBoard(model.boardDetail), {
     onNone: (): LoadReturn => ({ model }),
     onSome: ({ board, boardColumns }) => {
-      const boardLoad = load(model, board.id, token)
+      const boardLoad = load(model, board.id)
       return {
         ...boardLoad,
         model: modifyFields(boardLoad.model, {
@@ -181,27 +170,22 @@ const foldBoardDetail = Update.foldChild({
   ...boardDetailFold,
 })
 
-const retryBoardDetail = (token: AccessToken) =>
-  Update.foldChildStep({
-    update: (boardDetail: BoardDetail.Model) =>
-      BoardDetail.retry(boardDetail, token),
-    ...boardDetailFold,
-  })
+const retryBoardDetail = Update.foldChildStep({
+  update: (boardDetail: BoardDetail.Model) => BoardDetail.retry(boardDetail),
+  ...boardDetailFold,
+})
 
-const foldTaskDrag = (token: AccessToken) =>
-  Update.foldChild({
-    update: TaskDrag.update,
-    read: (model: Model) => Option.some(model.taskDrag),
-    write: (model, nextTaskDrag) =>
-      modifyFields(model, { taskDrag: () => nextTaskDrag }),
-    toParentMessage: message => Message.GotTaskDragMessage({ message }),
-    foldOutMessage: TaskDrag.OutMessage.match<Update.Step<Model, Message, Api>>(
-      {
-        DroppedTask: droppedTask => stepModel =>
-          moveDroppedTask(stepModel, droppedTask, token),
-      },
-    ),
-  })
+const foldTaskDrag = Update.foldChild({
+  update: TaskDrag.update,
+  read: (model: Model) => Option.some(model.taskDrag),
+  write: (model, nextTaskDrag) =>
+    modifyFields(model, { taskDrag: () => nextTaskDrag }),
+  toParentMessage: message => Message.GotTaskDragMessage({ message }),
+  foldOutMessage: TaskDrag.OutMessage.match<Update.Step<Model, Message, Api>>({
+    DroppedTask: droppedTask => stepModel =>
+      moveDroppedTask(stepModel, droppedTask),
+  }),
+})
 
 const foldKeyboardControls = overlayFolds(Popover, {
   read: (model: Model) => model.keyboardControls,
@@ -211,26 +195,25 @@ const foldKeyboardControls = overlayFolds(Popover, {
     Message.GotKeyboardControlsMessage({ message }),
 })
 
-const foldNewTask = (token: AccessToken) =>
-  Update.foldChild({
-    update: (newTask: NewTask.Model, message: NewTask.Message) =>
-      NewTask.update(newTask, message, token),
-    read: (model: Model) => Option.some(model.newTask),
-    write: (model, nextNewTask) =>
-      modifyFields(model, { newTask: () => nextNewTask }),
-    toParentMessage: message => Message.GotNewTaskMessage({ message }),
-    foldOutMessage: NewTask.OutMessage.match<Update.Step<Model, Message>>({
-      CreatedTask:
-        ({ columnId, task }) =>
-        stepModel => ({
-          model: withBoardColumns(stepModel, boardColumns =>
-            addTask(boardColumns, columnId, task),
-          ),
-        }),
-    }),
-  })
+const foldNewTask = Update.foldChild({
+  update: (newTask: NewTask.Model, message: NewTask.Message) =>
+    NewTask.update(newTask, message),
+  read: (model: Model) => Option.some(model.newTask),
+  write: (model, nextNewTask) =>
+    modifyFields(model, { newTask: () => nextNewTask }),
+  toParentMessage: message => Message.GotNewTaskMessage({ message }),
+  foldOutMessage: NewTask.OutMessage.match<Update.Step<Model, Message>>({
+    CreatedTask:
+      ({ columnId, task }) =>
+      stepModel => ({
+        model: withBoardColumns(stepModel, boardColumns =>
+          addTask(boardColumns, columnId, task),
+        ),
+      }),
+  }),
+})
 
-export const update = (model: Model, message: Message, token: AccessToken) =>
+export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
     ClickedDismissFailedMove: () => ({
       model: modifyFields(model, { maybeFailedMove: () => Option.none() }),
@@ -247,16 +230,16 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
 
     CompletedNavigateToBoardTask: () => ({ model }),
 
-    ClickedRetryFetchBoard: () => retryBoardDetail(token)(model),
+    ClickedRetryFetchBoard: () => retryBoardDetail(model),
 
     GotBoardDetailMessage: ({ message }) => foldBoardDetail(model, message),
 
-    GotTaskDragMessage: ({ message }) => foldTaskDrag(token)(model, message),
+    GotTaskDragMessage: ({ message }) => foldTaskDrag(model, message),
 
     GotKeyboardControlsMessage: ({ message }) =>
       foldKeyboardControls.fold(model, message),
 
-    GotNewTaskMessage: ({ message }) => foldNewTask(token)(model, message),
+    GotNewTaskMessage: ({ message }) => foldNewTask(model, message),
 
     PressedKeyboardControlsShortcut: () =>
       model.keyboardControls.isOpen
@@ -267,7 +250,7 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
 
     FailedMoveTask: ({ taskId, fromColumnId, fromIndex, error }) =>
       isConflict(error)
-        ? reloadChangedBoard(model, taskId, token)
+        ? reloadChangedBoard(model, taskId)
         : {
             model: undoMove(model, taskId, fromColumnId, fromIndex),
             commands: [

@@ -14,7 +14,6 @@ import {
   neighbourColumn,
   nextColumnPosition,
 } from '../../../domain/board'
-import { type AccessToken } from '../../../domain/session'
 import { Submission, isSubmitting, recordFailure } from '../../../ui/submission'
 import * as BoardDetail from '../boardDetail'
 import {
@@ -42,12 +41,8 @@ type Renaming = typeof ColumnAction.Renaming.Type
 // LOAD
 
 /** Starts showing a Board's config: fetches its Columns and their Tasks. */
-export const load = (
-  model: Model,
-  boardId: string,
-  token: AccessToken,
-): LoadReturn =>
-  Update.foldChildInit(BoardDetail.load(boardId, token), {
+export const load = (model: Model, boardId: string): LoadReturn =>
+  Update.foldChildInit(BoardDetail.load(boardId), {
     toParentModel: boardDetail =>
       modifyFields(model, {
         boardDetail: () => boardDetail,
@@ -60,16 +55,12 @@ export const load = (
   })
 
 /** Fetches the Columns again after a change failed part way, and says so. */
-const reloadAfter = (
-  model: Model,
-  failedChange: FailedChange,
-  token: AccessToken,
-): LoadReturn =>
+const reloadAfter = (model: Model, failedChange: FailedChange): LoadReturn =>
   Option.match(loadedBoard(model), {
     onNone: () => ({ model }),
     onSome: ({ board }) =>
       Update.combine(model, [
-        stepModel => load(stepModel, board.id, token),
+        stepModel => load(stepModel, board.id),
         stepModel => ({
           model: modifyFields(stepModel, {
             maybeFailedChange: () => Option.some(failedChange),
@@ -140,7 +131,6 @@ const moveColumnTo = (
   model: Model,
   columnId: string,
   direction: ColumnDirection,
-  token: AccessToken,
 ): UpdateReturn => {
   if (model.columnOrder._tag === 'Saving' || isDeletingAColumn(model)) {
     return { model }
@@ -162,7 +152,6 @@ const moveColumnTo = (
         ),
         commands: [
           SaveColumnOrder({
-            token,
             boardId: board.id,
             columnPositions: changedPositions(boardColumns, movedColumns),
           }),
@@ -184,11 +173,7 @@ const withRenaming = (
     Match.orElse(() => ({ model })),
   )
 
-const submitRename = (
-  model: Model,
-  renaming: Renaming,
-  token: AccessToken,
-): UpdateReturn => {
+const submitRename = (model: Model, renaming: Renaming): UpdateReturn => {
   const name = String.trim(renaming.name)
   const isUnchanged = Option.exists(
     findColumn(model, renaming.columnId),
@@ -215,7 +200,6 @@ const submitRename = (
       }),
       commands: [
         RenameColumn({
-          token,
           boardId: board.id,
           columnId: renaming.columnId,
           name,
@@ -251,7 +235,7 @@ const defaultDestination = (model: Model, columnId: string): TaskDestination =>
     },
   )
 
-const confirmDelete = (model: Model, token: AccessToken): UpdateReturn =>
+const confirmDelete = (model: Model): UpdateReturn =>
   Match.value(model.columnAction).pipe(
     Match.withReturnType<UpdateReturn>(),
     Match.tag('ConfirmingDelete', ({ columnId, destination }) =>
@@ -269,7 +253,6 @@ const confirmDelete = (model: Model, token: AccessToken): UpdateReturn =>
             }),
             commands: [
               DeleteColumn({
-                token,
                 boardId: loaded.board.id,
                 columnId,
                 taskIds: Array.map(boardColumn.tasks, task => task.id),
@@ -322,12 +305,10 @@ const foldBoardDetail = Update.foldChild({
   ...boardDetailFold,
 })
 
-const retryBoardDetail = (token: AccessToken) =>
-  Update.foldChildStep({
-    update: (boardDetail: BoardDetail.Model) =>
-      BoardDetail.retry(boardDetail, token),
-    ...boardDetailFold,
-  })
+const retryBoardDetail = Update.foldChildStep({
+  update: (boardDetail: BoardDetail.Model) => BoardDetail.retry(boardDetail),
+  ...boardDetailFold,
+})
 
 // NEW COLUMN
 
@@ -348,9 +329,9 @@ const foldNewColumn = (placement: NewColumn.Placement) =>
 
 // UPDATE
 
-export const update = (model: Model, message: Message, token: AccessToken) =>
+export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
-    ClickedRetryFetchBoard: () => retryBoardDetail(token)(model),
+    ClickedRetryFetchBoard: () => retryBoardDetail(model),
 
     GotBoardDetailMessage: ({ message }) => foldBoardDetail(model, message),
 
@@ -359,7 +340,6 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
         onNone: () => ({ model }),
         onSome: ({ board, boardColumns }) =>
           foldNewColumn({
-            token,
             boardId: board.id,
             position: nextColumnPosition(boardColumns),
           })(model, message),
@@ -370,14 +350,13 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
     }),
 
     ClickedMoveColumn: ({ columnId, direction }) =>
-      moveColumnTo(model, columnId, direction, token),
+      moveColumnTo(model, columnId, direction),
 
     SucceededSaveColumnOrder: () => ({
       model: modifyFields(model, { columnOrder: () => ColumnOrder.Saved() }),
     }),
 
-    FailedSaveColumnOrder: () =>
-      reloadAfter(model, FailedChange.Reorder(), token),
+    FailedSaveColumnOrder: () => reloadAfter(model, FailedChange.Reorder()),
 
     ClickedRenameColumn: ({ columnId }) =>
       isDeletingAColumn(model)
@@ -405,7 +384,7 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
       })),
 
     SubmittedRenameColumn: () =>
-      withRenaming(model, renaming => submitRename(model, renaming, token)),
+      withRenaming(model, renaming => submitRename(model, renaming)),
 
     CancelledRenameColumn: () =>
       withRenaming(model, renaming =>
@@ -469,7 +448,7 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
         Match.orElse(() => ({ model })),
       ),
 
-    ClickedConfirmDeleteColumn: () => confirmDelete(model, token),
+    ClickedConfirmDeleteColumn: () => confirmDelete(model),
 
     ClickedCancelDeleteColumn: () =>
       model.columnAction._tag === 'ConfirmingDelete'
@@ -491,6 +470,6 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
         onNone: () => 'The Column',
         onSome: ({ column }) => `"${column.name}"`,
       })
-      return reloadAfter(model, FailedChange.Delete({ columnName }), token)
+      return reloadAfter(model, FailedChange.Delete({ columnName }))
     },
   })

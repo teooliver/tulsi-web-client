@@ -17,7 +17,6 @@ import { ApiError } from '../../../api/client'
 import { type TaskHistory as HistoryEvent } from '../../../api/generated'
 import {
   ada,
-  adaSession,
   assignedWriteSpec,
   grace,
   historyEvent,
@@ -37,10 +36,9 @@ import { Message } from './message'
 import { type Model, OlderHistory, TaskDetails, init } from './model'
 import { load, update as taskUpdate } from './update'
 
-const update = (model: Model, message: Message) =>
-  taskUpdate(model, message, adaSession.token)
+const update = (model: Model, message: Message) => taskUpdate(model, message)
 
-const loadingWriteSpec = load(init(), writeSpec.id, adaSession.token).model
+const loadingWriteSpec = load(init(), writeSpec.id).model
 
 const writeSpecDetails = TaskDetails.make({
   task: assignedWriteSpec,
@@ -66,7 +64,7 @@ const selectedTaskAction = (item: 'ShowHistory' | 'HideHistory') =>
 
 describe('task page', () => {
   test('loading a Task fetches it, without its History', () => {
-    const load_ = load(init(), writeSpec.id, adaSession.token)
+    const load_ = load(init(), writeSpec.id)
     expect(load_.model.taskDetail).toEqual(RemoteData.load(writeSpec.id))
     expect(load_.model.historyDetail).toEqual(RemoteData.idle())
     expect(load_.commands?.map(command => command.name)).toEqual([
@@ -75,7 +73,7 @@ describe('task page', () => {
   })
 
   test('loading another Task hides the History of the last one', () => {
-    const load_ = load(loadingHistory, 'another-task', adaSession.token)
+    const load_ = load(loadingHistory, 'another-task')
     expect(load_.model.historyDetail).toEqual(RemoteData.idle())
   })
 
@@ -101,7 +99,7 @@ describe('task page', () => {
   test('a Task fetched after moving on to another Task is ignored', () => {
     story(
       update,
-      given(load(init(), 'another-task', adaSession.token).model),
+      given(load(init(), 'another-task').model),
       message(
         Message.SucceededFetchTask({
           taskIdOrReference: writeSpec.id,
@@ -151,9 +149,7 @@ describe('task history', () => {
       update,
       given(loadedWriteSpec),
       message(selectedTaskAction('ShowHistory')),
-      Command.expectExact(
-        FetchHistory({ token: adaSession.token, taskId: writeSpec.id }),
-      ),
+      Command.expectExact(FetchHistory({ taskId: writeSpec.id })),
       model(model => {
         expect(model.historyDetail).toEqual(RemoteData.load(writeSpec.id))
       }),
@@ -270,7 +266,6 @@ describe('task history', () => {
       message(Message.ClickedShowOlderHistory()),
       Command.expectExact(
         FetchOlderHistory({
-          token: adaSession.token,
           taskId: writeSpec.id,
           offset: HISTORY_PAGE_SIZE,
         }),

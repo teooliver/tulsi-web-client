@@ -5,21 +5,23 @@ import { describe, expect, test } from 'vitest'
 import { Dialog } from '@foldkit/ui'
 
 import { ApiError } from './api/client'
-import { ClearSession, RedirectToHome, RedirectToLogIn } from './command'
-import { makeAccessToken } from './domain/session'
+import {
+  ForgetStoredSession,
+  LogError,
+  LogOut,
+  RedirectToHome,
+  RedirectToLogIn,
+  RestoreSession,
+} from './command'
 import { init } from './main'
 import { Message } from './message'
-import { LoggedIn, LoggedOut } from './model'
+import { LoggedIn, LoggedOut, Restoring } from './model'
 import { FetchBoard } from './page/loggedIn/boardDetail/command'
-import {
-  FetchBoards,
-  FetchCurrentUser,
-  FetchProjects,
-} from './page/loggedIn/command'
+import { FetchBoards, FetchProjects } from './page/loggedIn/command'
 import { Message as LoggedInMessage } from './page/loggedIn/message'
 import { FetchTask } from './page/loggedIn/task/command'
-import { AppRoute } from './route'
-import { ada, adaSession, launch, roadmap, writeSpec } from './testing/fixture'
+import { AppRoute, urlToAppRoute } from './route'
+import { adaSession, launch, roadmap, writeSpec } from './testing/fixture'
 import { update } from './update'
 
 const url = (pathname: string) => ({
@@ -31,78 +33,66 @@ const url = (pathname: string) => ({
   hash: Option.none(),
 })
 
+const restoringAt = (pathname: string) =>
+  Restoring({ route: urlToAppRoute(url(pathname)) })
+
 describe('init', () => {
-  test('without a Session, Home redirects to log in', () => {
-    const init_ = init({ maybeSession: Option.none() }, url('/'))
-    expect(init_.model._tag).toBe('LoggedOut')
+  test('a page load asks the API for a Session and shows it is loading', () => {
+    const init_ = init(url('/boards'))
+    expect(init_.model).toEqual(Restoring({ route: AppRoute.Boards() }))
     expect(init_.commands?.map(command => command.name)).toEqual([
-      RedirectToLogIn.name,
+      ForgetStoredSession.name,
+      RestoreSession.name,
     ])
   })
+})
 
-  test('a restored Session is verified against the API', () => {
-    const init_ = init({ maybeSession: Option.some(adaSession) }, url('/'))
-    expect(init_.model._tag).toBe('LoggedIn')
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
-    ])
+const commandNames = (return_: ReturnType<typeof update>) =>
+  return_.commands?.map(command => command.name) ?? []
+
+const restoredSession = Message.SucceededRestoreSession({ session: adaSession })
+
+const noSession = Message.FailedRestoreSession({
+  error: ApiError.Unauthorized(),
+})
+
+describe('restoring a Session', () => {
+  test('a restored Session on Home shows Home', () => {
+    const restored = update(restoringAt('/'), restoredSession)
+    expect(restored.model).toEqual(LoggedIn.init(AppRoute.Home(), adaSession))
+    expect(commandNames(restored)).toEqual([])
   })
 
-  test('a restored Session on Boards verifies it and fetches the Boards', () => {
-    const init_ = init(
-      { maybeSession: Option.some(adaSession) },
-      url('/boards'),
-    )
-    expect(init_.model._tag === 'LoggedIn' && init_.model.route).toEqual(
+  test('a restored Session on Boards fetches the Boards', () => {
+    const restored = update(restoringAt('/boards'), restoredSession)
+    expect(restored.model._tag === 'LoggedIn' && restored.model.route).toEqual(
       AppRoute.Boards(),
     )
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
-      FetchBoards.name,
-    ])
+    expect(commandNames(restored)).toEqual([FetchBoards.name])
   })
 
-  test('a restored Session on Projects verifies it and fetches the Projects', () => {
-    const init_ = init(
-      { maybeSession: Option.some(adaSession) },
-      url('/projects'),
-    )
-    expect(init_.model._tag === 'LoggedIn' && init_.model.route).toEqual(
-      AppRoute.Projects(),
-    )
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
-      FetchProjects.name,
-    ])
+  test('a restored Session on Projects fetches the Projects', () => {
+    const restored = update(restoringAt('/projects'), restoredSession)
+    expect(commandNames(restored)).toEqual([FetchProjects.name])
   })
 
   test('a restored Session on a Board fetches that Board', () => {
-    const init_ = init(
-      { maybeSession: Option.some(adaSession) },
-      url(`/boards/${roadmap.id}`),
+    const restored = update(
+      restoringAt(`/boards/${roadmap.id}`),
+      restoredSession,
     )
-    expect(init_.model._tag === 'LoggedIn' && init_.model.route).toEqual(
+    expect(restored.model._tag === 'LoggedIn' && restored.model.route).toEqual(
       AppRoute.Board({ boardId: roadmap.id }),
     )
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
-      FetchBoard.name,
-    ])
+    expect(commandNames(restored)).toEqual([FetchBoard.name])
   })
 
   test('a restored Session on a Task over its Board fetches both', () => {
-    const init_ = init(
-      { maybeSession: Option.some(adaSession) },
-      url(`/boards/${roadmap.id}/tasks/${writeSpec.id}`),
+    const restored = update(
+      restoringAt(`/boards/${roadmap.id}/tasks/${writeSpec.id}`),
+      restoredSession,
     )
-    expect(init_.model._tag === 'LoggedIn' && init_.model.route).toEqual(
-      AppRoute.BoardTask({
-        boardId: roadmap.id,
-        taskIdOrReference: writeSpec.id,
-      }),
-    )
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
+    expect(commandNames(restored)).toEqual([
       FetchBoard.name,
       FetchTask.name,
       Dialog.ShowDialog.name,
@@ -110,28 +100,66 @@ describe('init', () => {
   })
 
   test('a restored Session on a Task page fetches that Task', () => {
-    const init_ = init(
-      { maybeSession: Option.some(adaSession) },
-      url(`/tasks/${writeSpec.id}`),
+    const restored = update(
+      restoringAt(`/tasks/${writeSpec.id}`),
+      restoredSession,
     )
-    expect(init_.model._tag === 'LoggedIn' && init_.model.route).toEqual(
-      AppRoute.Task({ taskIdOrReference: writeSpec.id }),
-    )
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
-      FetchTask.name,
-    ])
+    expect(commandNames(restored)).toEqual([FetchTask.name])
   })
 
-  test('a restored Session on the log in page redirects Home', () => {
-    const init_ = init(
-      { maybeSession: Option.some(adaSession) },
-      url('/log-in'),
+  test('a restored Session on the Log in page redirects Home', () => {
+    const restored = update(restoringAt('/log-in'), restoredSession)
+    expect(restored.model).toEqual(LoggedIn.init(AppRoute.Home(), adaSession))
+    expect(commandNames(restored)).toEqual([RedirectToHome.name])
+  })
+
+  test('without a Session, Home redirects to Log in', () => {
+    const notRestored = update(restoringAt('/'), noSession)
+    expect(notRestored.model).toEqual(LoggedOut.init(AppRoute.LogIn()))
+    expect(commandNames(notRestored)).toEqual([RedirectToLogIn.name])
+  })
+
+  test('without a Session, Register stays on Register', () => {
+    const notRestored = update(restoringAt('/register'), noSession)
+    expect(notRestored.model).toEqual(LoggedOut.init(AppRoute.Register()))
+    expect(commandNames(notRestored)).toEqual([])
+  })
+
+  test('a refresh that fails for another reason shows Log in and logs the error', () => {
+    const failed = update(
+      restoringAt('/'),
+      Message.FailedRestoreSession({ error: ApiError.NetworkError() }),
     )
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
-      RedirectToHome.name,
-    ])
+    expect(failed.model).toEqual(LoggedOut.init(AppRoute.LogIn()))
+    expect(commandNames(failed)).toEqual([RedirectToLogIn.name, LogError.name])
+  })
+
+  test('moving to another page while restoring restores to that page', () => {
+    story(
+      update,
+      given(restoringAt('/')),
+      message(Message.ChangedUrl({ url: url('/projects') })),
+      Command.expectNone(),
+      message(restoredSession),
+      Command.expectExact(FetchProjects),
+      Command.resolve(
+        FetchProjects,
+        LoggedInMessage.SucceededFetchProjects({ projects: [launch] }),
+      ),
+    )
+  })
+
+  test('a restored Session after the app has started is ignored', () => {
+    const loggedOut = LoggedOut.init(AppRoute.LogIn())
+    story(
+      update,
+      given(loggedOut),
+      message(restoredSession),
+      Command.expectNone(),
+      model(model => {
+        expect(model).toEqual(loggedOut)
+      }),
+    )
   })
 })
 
@@ -178,44 +206,25 @@ describe('update', () => {
     )
   })
 
-  test('a rejected access token of the current Session signs the User out', () => {
+  test('a Session the API ended shows Log in', () => {
     story(
       update,
       given(LoggedIn.init(AppRoute.Home(), adaSession)),
-      message(Message.ExpiredSession({ token: adaSession.token })),
-      Command.expectExact(ClearSession, RedirectToLogIn),
+      message(Message.ExpiredSession()),
+      Command.expectExact(RedirectToLogIn),
       model(model => {
-        expect(model._tag).toBe('LoggedOut')
-        expect(model.route).toEqual(AppRoute.LogIn())
+        expect(model).toEqual(LoggedOut.init(AppRoute.LogIn()))
       }),
-      Command.resolveAll(
-        [ClearSession, Message.SucceededClearSession()],
-        [RedirectToLogIn, Message.CompletedNavigateInternal()],
-      ),
+      Command.resolve(RedirectToLogIn, Message.CompletedNavigateInternal()),
     )
   })
 
-  test('a rejected access token from an earlier Session is ignored', () => {
-    const loggedIn = LoggedIn.init(AppRoute.Home(), adaSession)
-    story(
-      update,
-      given(loggedIn),
-      message(
-        Message.ExpiredSession({ token: makeAccessToken('earlier-token') }),
-      ),
-      Command.expectNone(),
-      model(model => {
-        expect(model).toEqual(loggedIn)
-      }),
-    )
-  })
-
-  test('a rejected access token while logged out is ignored', () => {
+  test('an ended Session while logged out is ignored', () => {
     const loggedOut = LoggedOut.init(AppRoute.LogIn())
     story(
       update,
       given(loggedOut),
-      message(Message.ExpiredSession({ token: adaSession.token })),
+      message(Message.ExpiredSession()),
       Command.expectNone(),
       model(model => {
         expect(model).toEqual(loggedOut)
@@ -223,40 +232,36 @@ describe('update', () => {
     )
   })
 
-  test('a network failure while verifying keeps the User logged in', () => {
+  test('Log out revokes the Session with the API and shows Log in', () => {
     story(
       update,
       given(LoggedIn.init(AppRoute.Home(), adaSession)),
       message(
         Message.GotLoggedInMessage({
-          message: LoggedInMessage.FailedFetchCurrentUser({
-            error: ApiError.NetworkError(),
-          }),
+          message: LoggedInMessage.ClickedLogOut(),
         }),
       ),
-      Command.expectNone(),
+      Command.expectExact(LogOut, RedirectToLogIn),
       model(model => {
-        expect(model._tag).toBe('LoggedIn')
+        expect(model).toEqual(LoggedOut.init(AppRoute.LogIn()))
       }),
+      Command.resolveAll(
+        [LogOut, Message.CompletedLogOut()],
+        [RedirectToLogIn, Message.CompletedNavigateInternal()],
+      ),
     )
   })
 
-  test('verifying refreshes the User', () => {
+  test('a failed Log out request still logs the User out and logs the error', () => {
     story(
       update,
-      given(LoggedIn.init(AppRoute.Home(), adaSession)),
-      message(
-        Message.GotLoggedInMessage({
-          message: LoggedInMessage.SucceededFetchCurrentUser({
-            user: { ...ada, name: 'Ada Lovelace' },
-          }),
-        }),
-      ),
+      given(LoggedOut.init(AppRoute.LogIn())),
+      message(Message.FailedLogOut({ error: ApiError.NetworkError() })),
+      Command.expectExact(LogError),
       model(model => {
-        expect(model._tag === 'LoggedIn' && model.session.user.name).toBe(
-          'Ada Lovelace',
-        )
+        expect(model._tag).toBe('LoggedOut')
       }),
+      Command.resolve(LogError, Message.CompletedLogError()),
     )
   })
 })

@@ -4,7 +4,6 @@ import { modifyFields } from 'foldkit/struct'
 
 import { type Api } from '../../../api/client'
 import { type TaskHistory as HistoryEvent } from '../../../api/generated'
-import { type AccessToken } from '../../../domain/session'
 import * as RemoteData from '../../../ui/remoteData'
 import {
   FetchHistory,
@@ -25,37 +24,24 @@ type LoadReturn = Update.Return<Model, Message, Api>
  * the Users, Project and Labels it refers to. Its History stays hidden until a
  * User asks for it.
  */
-export const load = (
-  model: Model,
-  taskIdOrReference: string,
-  token: AccessToken,
-): LoadReturn =>
+export const load = (model: Model, taskIdOrReference: string): LoadReturn =>
   fetchTask(
     modifyFields(model, { historyDetail: () => RemoteData.idle() }),
     taskIdOrReference,
-    token,
   )
 
-const fetchTask = (
-  model: Model,
-  taskIdOrReference: string,
-  token: AccessToken,
-): LoadReturn => ({
+const fetchTask = (model: Model, taskIdOrReference: string): LoadReturn => ({
   model: modifyFields(model, {
     taskDetail: () => RemoteData.load(taskIdOrReference),
   }),
-  commands: [FetchTask({ token, taskIdOrReference })],
+  commands: [FetchTask({ taskIdOrReference })],
 })
 
-const fetchHistory = (
-  model: Model,
-  taskId: string,
-  token: AccessToken,
-): LoadReturn => ({
+const fetchHistory = (model: Model, taskId: string): LoadReturn => ({
   model: modifyFields(model, {
     historyDetail: () => RemoteData.load(taskId),
   }),
-  commands: [FetchHistory({ token, taskId })],
+  commands: [FetchHistory({ taskId })],
 })
 
 /** A full page means there may be older History Events to fetch. */
@@ -104,10 +90,10 @@ const withLoadedHistory = (
 const loadedTaskId = (model: Model): Option.Option<string> =>
   Option.map(RemoteData.getData(model.taskDetail), ({ task }) => task.id)
 
-const showHistory = (model: Model, token: AccessToken): LoadReturn =>
+const showHistory = (model: Model): LoadReturn =>
   Option.match(loadedTaskId(model), {
     onNone: () => ({ model }),
-    onSome: taskId => fetchHistory(model, taskId, token),
+    onSome: taskId => fetchHistory(model, taskId),
   })
 
 const hideHistory = (model: Model): LoadReturn => ({
@@ -116,36 +102,32 @@ const hideHistory = (model: Model): LoadReturn => ({
   }),
 })
 
-const foldActionsMenu = (token: AccessToken) =>
-  Update.foldChild({
-    update: ActionsMenu.update,
-    read: (model: Model) => Option.some(model.actionsMenu),
-    write: (model, nextActionsMenu) =>
-      modifyFields(model, { actionsMenu: () => nextActionsMenu }),
-    toParentMessage: message => Message.GotActionsMenuMessage({ message }),
-    foldOutMessage: ({ value }) =>
-      Match.value(value).pipe(
-        Match.withReturnType<Update.Step<Model, Message, Api>>(),
-        Match.when(
-          'ShowHistory',
-          () => stepModel => showHistory(stepModel, token),
-        ),
-        Match.when('HideHistory', () => hideHistory),
-        Match.exhaustive,
-      ),
-  })
+const foldActionsMenu = Update.foldChild({
+  update: ActionsMenu.update,
+  read: (model: Model) => Option.some(model.actionsMenu),
+  write: (model, nextActionsMenu) =>
+    modifyFields(model, { actionsMenu: () => nextActionsMenu }),
+  toParentMessage: message => Message.GotActionsMenuMessage({ message }),
+  foldOutMessage: ({ value }) =>
+    Match.value(value).pipe(
+      Match.withReturnType<Update.Step<Model, Message, Api>>(),
+      Match.when('ShowHistory', () => stepModel => showHistory(stepModel)),
+      Match.when('HideHistory', () => hideHistory),
+      Match.exhaustive,
+    ),
+})
 
 // UPDATE
 
-export const update = (model: Model, message: Message, token: AccessToken) =>
+export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
     GotActionsMenuMessage: ({ message: actionsMenuMessage }) =>
-      foldActionsMenu(token)(model, actionsMenuMessage),
+      foldActionsMenu(model, actionsMenuMessage),
 
     ClickedRetryFetchTask: () =>
       Option.match(RemoteData.failedKey(model.taskDetail), {
         onNone: (): UpdateReturn => ({ model }),
-        onSome: taskIdOrReference => fetchTask(model, taskIdOrReference, token),
+        onSome: taskIdOrReference => fetchTask(model, taskIdOrReference),
       }),
 
     SucceededFetchTask: ({ taskIdOrReference, taskDetails }) => ({
@@ -173,7 +155,7 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
     ClickedRetryFetchHistory: () =>
       Option.match(RemoteData.failedKey(model.historyDetail), {
         onNone: (): UpdateReturn => ({ model }),
-        onSome: taskId => fetchHistory(model, taskId, token),
+        onSome: taskId => fetchHistory(model, taskId),
       }),
 
     SucceededFetchHistory: ({ taskId, historyEvents, historyNames }) => ({
@@ -219,7 +201,6 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
                 ),
                 commands: [
                   FetchOlderHistory({
-                    token,
                     taskId,
                     offset: loaded.historyEvents.length,
                   }),

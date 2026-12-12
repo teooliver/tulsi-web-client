@@ -2,22 +2,20 @@ import { Effect, Schema } from 'effect'
 import { Command, Dom } from 'foldkit'
 
 import { authorizedApi, catchApiError } from '../../../../api/client'
-import { AccessToken } from '../../../../domain/session'
 import { Message } from './message'
 import { TITLE_INPUT_ID, addTaskButtonId } from './model'
 
 export const CreateTask = Command.define('CreateTask', {
   args: {
-    token: AccessToken,
     columnId: Schema.String,
     title: Schema.String,
     description: Schema.NullOr(Schema.String),
     projectId: Schema.String,
   },
   messages: [Message.SucceededCreateTask, Message.FailedCreateTask],
-  execute: ({ token, columnId, title, description, projectId }) =>
+  execute: ({ columnId, title, description, projectId }) =>
     Effect.gen(function* () {
-      const api = yield* authorizedApi(token)
+      const api = yield* authorizedApi
       const task = yield* api.createTask({
         payload: {
           title,
@@ -33,14 +31,12 @@ export const CreateTask = Command.define('CreateTask', {
 })
 
 export const FetchProjects = Command.define('FetchProjects', {
-  args: { token: AccessToken },
   messages: [Message.SucceededFetchProjects, Message.FailedFetchProjects],
-  execute: ({ token }) =>
-    Effect.gen(function* () {
-      const api = yield* authorizedApi(token)
-      const projects = yield* api.listProjects(undefined)
-      return Message.SucceededFetchProjects({ projects })
-    }).pipe(catchApiError(error => Message.FailedFetchProjects({ error }))),
+  execute: Effect.gen(function* () {
+    const api = yield* authorizedApi
+    const projects = yield* api.listProjects(undefined)
+    return Message.SucceededFetchProjects({ projects })
+  }).pipe(catchApiError(error => Message.FailedFetchProjects({ error }))),
 })
 
 export const FocusAddTaskButton = Command.define('FocusAddTaskButton', {

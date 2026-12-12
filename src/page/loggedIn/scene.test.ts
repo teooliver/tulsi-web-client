@@ -347,7 +347,6 @@ describe('edit Project', () => {
       submit(role('form')),
       Command.expectExact(
         UpdateProject({
-          token: adaSession.token,
           projectId: launch.id,
           name: 'Launch v1',
           prefix: 'LV1',
@@ -391,9 +390,7 @@ describe('edit Project', () => {
       click(role('button', { name: 'Delete Project' })),
       expect(text("Delete Launch? This can't be undone.")).toExist(),
       click(role('button', { name: 'Delete Project' })),
-      Command.expectExact(
-        DeleteProject({ token: adaSession.token, projectId: launch.id }),
-      ),
+      Command.expectExact(DeleteProject({ projectId: launch.id })),
       Command.resolve(
         DeleteProject,
         EditProject.Message.SucceededDeleteProject({ projectId: launch.id }),

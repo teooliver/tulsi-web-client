@@ -3,7 +3,6 @@ import { Command } from 'foldkit'
 import { pushUrl } from 'foldkit/navigation'
 
 import { authorizedApi, toApiError } from '../../../api/client'
-import { AccessToken } from '../../../domain/session'
 import { boardTaskRouter } from '../../../route'
 import { Message } from './message'
 
@@ -14,7 +13,6 @@ import { Message } from './message'
  */
 export const MoveTask = Command.define('MoveTask', {
   args: {
-    token: AccessToken,
     taskId: Schema.String,
     fromColumnId: Schema.String,
     fromIndex: Schema.Number,
@@ -23,7 +21,6 @@ export const MoveTask = Command.define('MoveTask', {
   },
   messages: [Message.SucceededMoveTask, Message.FailedMoveTask],
   execute: ({
-    token,
     taskId,
     fromColumnId,
     fromIndex,
@@ -31,7 +28,7 @@ export const MoveTask = Command.define('MoveTask', {
     maybeBeforeTaskId,
   }) =>
     Effect.gen(function* () {
-      const api = yield* authorizedApi(token)
+      const api = yield* authorizedApi
       const task = yield* api.moveTaskToColumn(taskId, {
         payload: {
           column_id: toColumnId,

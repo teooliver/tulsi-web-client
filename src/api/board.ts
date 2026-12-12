@@ -1,7 +1,6 @@
 import { Effect } from 'effect'
 
 import { BoardColumn } from '../domain/board'
-import { type AccessToken } from '../domain/session'
 import { Api, ApiError, authorizedApi, failWithApiError } from './client'
 import { type Board } from './generated'
 
@@ -15,11 +14,10 @@ export type BoardWithColumns = Readonly<{
 
 /** Fetches a Board with its Columns and the Tasks in each Column. */
 export const fetchBoardWithColumns = (
-  token: AccessToken,
   boardId: string,
 ): Effect.Effect<BoardWithColumns, ApiError, Api> =>
   Effect.gen(function* () {
-    const api = yield* authorizedApi(token)
+    const api = yield* authorizedApi
     const [board, columns] = yield* Effect.all(
       [
         api.getBoard(boardId, undefined),

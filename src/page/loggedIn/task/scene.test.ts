@@ -23,7 +23,6 @@ import { Menu } from '@foldkit/ui'
 import { ApiError } from '../../../api/client'
 import {
   ada,
-  adaSession,
   assignedWriteSpec,
   buildSidebar,
   grace,
@@ -49,8 +48,7 @@ import {
 import { update as taskUpdate } from './update'
 import { type Placement, view as taskView } from './view'
 
-const update = (model: Model, message: Message) =>
-  taskUpdate(model, message, adaSession.token)
+const update = (model: Model, message: Message) => taskUpdate(model, message)
 
 const viewIn = (placement: Placement) =>
   Submodel.defineView<Model, Message>((model, h): Html =>

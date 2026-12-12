@@ -58,10 +58,11 @@ export const LogIn = Command.define('LogIn', {
   execute: ({ email, password }) =>
     Effect.gen(function* () {
       const api = yield* Api
-      const response = yield* api.anonymous.login({
-        payload: { email, password: Redacted.value(password) },
+      const user = yield* api.logIn({
+        email,
+        password: Redacted.value(password),
       })
-      return Message.SucceededLogIn({ session: makeSession(response) })
+      return Message.SucceededLogIn({ session: makeSession(user) })
     }).pipe(catchApiError(error => Message.FailedLogIn({ error }))),
 })
 

@@ -3,7 +3,8 @@ import { defineMessageUnion } from 'foldkit/message'
 import { UrlRequest } from 'foldkit/navigation'
 import { Url } from 'foldkit/url'
 
-import { AccessToken } from './domain/session'
+import { ApiError } from './api/client'
+import { Session } from './domain/session'
 import { LoggedIn, LoggedOut } from './page'
 
 export const Message = defineMessageUnion({
@@ -11,13 +12,15 @@ export const Message = defineMessageUnion({
   ChangedUrl: { url: Url },
   CompletedNavigateInternal: {},
   CompletedLoadExternal: {},
-  SucceededSaveSession: {},
-  FailedSaveSession: { error: Schema.String },
-  SucceededClearSession: {},
-  FailedClearSession: { error: Schema.String },
+  SucceededRestoreSession: { session: Session },
+  FailedRestoreSession: { error: ApiError },
+  CompletedLogOut: {},
+  FailedLogOut: { error: ApiError },
+  SucceededForgetStoredSession: {},
+  FailedForgetStoredSession: { error: Schema.String },
   CompletedLogError: {},
   GotLoggedOutMessage: { message: LoggedOut.Message },
   GotLoggedInMessage: { message: LoggedIn.Message },
-  ExpiredSession: { token: AccessToken },
+  ExpiredSession: {},
 })
 export type Message = typeof Message.Type

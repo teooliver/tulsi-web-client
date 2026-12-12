@@ -10,7 +10,7 @@ import {
 import { describe, expect, test } from 'vitest'
 
 import { ApiError } from '../../../../api/client'
-import { adaSession, done, roadmap } from '../../../../testing/fixture'
+import { done, roadmap } from '../../../../testing/fixture'
 import { Submission } from '../../../../ui/submission'
 import { CreateColumn, FocusNameInput } from './command'
 import { Message, OutMessage } from './message'
@@ -18,7 +18,6 @@ import { Model, init } from './model'
 import { type Placement, update as updateNewColumn } from './update'
 
 const placement: Placement = {
-  token: adaSession.token,
   boardId: roadmap.id,
   position: 2,
 }
@@ -67,7 +66,6 @@ describe('new Column', () => {
       message(Message.SubmittedForm()),
       Command.expectExact(
         CreateColumn({
-          token: adaSession.token,
           boardId: roadmap.id,
           name: 'Done',
           position: 2,

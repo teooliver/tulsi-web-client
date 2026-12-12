@@ -7,7 +7,6 @@ import {
   failWithApiError,
 } from '../../../api/client'
 import { ColumnPosition } from '../../../domain/board'
-import { AccessToken } from '../../../domain/session'
 import { Message } from './message'
 import {
   CANCEL_DELETE_COLUMN_ID,
@@ -20,14 +19,13 @@ const REQUEST_CONCURRENCY = 4
 
 export const SaveColumnOrder = Command.define('SaveColumnOrder', {
   args: {
-    token: AccessToken,
     boardId: Schema.String,
     columnPositions: Schema.Array(ColumnPosition),
   },
   messages: [Message.SucceededSaveColumnOrder, Message.FailedSaveColumnOrder],
-  execute: ({ token, boardId, columnPositions }) =>
+  execute: ({ boardId, columnPositions }) =>
     Effect.gen(function* () {
-      const api = yield* authorizedApi(token)
+      const api = yield* authorizedApi
       yield* Effect.forEach(
         columnPositions,
         ({ columnId, position }) =>
@@ -42,15 +40,14 @@ export const SaveColumnOrder = Command.define('SaveColumnOrder', {
 
 export const RenameColumn = Command.define('RenameColumn', {
   args: {
-    token: AccessToken,
     boardId: Schema.String,
     columnId: Schema.String,
     name: Schema.String,
   },
   messages: [Message.SucceededRenameColumn, Message.FailedRenameColumn],
-  execute: ({ token, boardId, columnId, name }) =>
+  execute: ({ boardId, columnId, name }) =>
     Effect.gen(function* () {
-      const api = yield* authorizedApi(token)
+      const api = yield* authorizedApi
       const column = yield* api.updateColumn(boardId, columnId, {
         payload: { name },
       })
@@ -70,16 +67,15 @@ export const RenameColumn = Command.define('RenameColumn', {
  */
 export const DeleteColumn = Command.define('DeleteColumn', {
   args: {
-    token: AccessToken,
     boardId: Schema.String,
     columnId: Schema.String,
     taskIds: Schema.Array(Schema.String),
     destination: TaskDestination,
   },
   messages: [Message.SucceededDeleteColumn, Message.FailedDeleteColumn],
-  execute: ({ token, boardId, columnId, taskIds, destination }) =>
+  execute: ({ boardId, columnId, taskIds, destination }) =>
     Effect.gen(function* () {
-      const api = yield* authorizedApi(token)
+      const api = yield* authorizedApi
       yield* TaskDestination.match(destination, {
         OffBoard: () => Effect.void,
         Column: ({ columnId: toColumnId }) =>

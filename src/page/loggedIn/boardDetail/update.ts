@@ -4,7 +4,6 @@ import { modifyFields } from 'foldkit/struct'
 
 import { type Api } from '../../../api/client'
 import { type BoardColumn } from '../../../domain/board'
-import { type AccessToken } from '../../../domain/session'
 import * as RemoteData from '../../../ui/remoteData'
 import { FetchBoard } from './command'
 import { Message } from './message'
@@ -16,16 +15,16 @@ type UpdateReturn = Update.Return<Model, Message, Api>
  * Starts loading a Board with its Columns and their Tasks, dropping whatever
  * was loaded before. A response for an earlier Board is ignored.
  */
-export const load = (boardId: string, token: AccessToken): UpdateReturn => ({
+export const load = (boardId: string): UpdateReturn => ({
   model: RemoteData.load(boardId),
-  commands: [FetchBoard({ token, boardId })],
+  commands: [FetchBoard({ boardId })],
 })
 
 /** Loads a Board again after its fetch failed. Does nothing otherwise. */
-export const retry = (model: Model, token: AccessToken): UpdateReturn =>
+export const retry = (model: Model): UpdateReturn =>
   Option.match(RemoteData.failedKey(model), {
     onNone: () => ({ model }),
-    onSome: boardId => load(boardId, token),
+    onSome: boardId => load(boardId),
   })
 
 /** The loaded Board, if there is one. */

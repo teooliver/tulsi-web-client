@@ -61,10 +61,12 @@ export const Register = Command.define('Register', {
   execute: ({ name, email, password }) =>
     Effect.gen(function* () {
       const api = yield* Api
-      const response = yield* api.anonymous.register({
-        payload: { name, email, password: Redacted.value(password) },
+      const user = yield* api.register({
+        name,
+        email,
+        password: Redacted.value(password),
       })
-      return Message.SucceededRegister({ session: makeSession(response) })
+      return Message.SucceededRegister({ session: makeSession(user) })
     }).pipe(catchApiError(error => Message.FailedRegister({ error }))),
 })
 

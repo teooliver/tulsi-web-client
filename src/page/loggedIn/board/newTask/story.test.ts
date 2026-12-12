@@ -16,7 +16,6 @@ import { Combobox } from '@foldkit/ui'
 import { ApiError } from '../../../../api/client'
 import { type Project } from '../../../../api/generated'
 import {
-  adaSession,
   inProgress,
   launch,
   toDo,
@@ -34,7 +33,7 @@ import { Model, ProjectChoices, init, initProjectPicker } from './model'
 import { update as updateNewTask } from './update'
 
 const update = (newTask: Model, newTaskMessage: Message) =>
-  updateNewTask(newTask, newTaskMessage, adaSession.token)
+  updateNewTask(newTask, newTaskMessage)
 
 const openIn = (
   columnId: string,
@@ -116,10 +115,7 @@ describe('new Task', () => {
       model(model => {
         expect(model).toEqual(openIn(toDo.column.id, ''))
       }),
-      Command.expectExact(
-        FocusTitleInput,
-        FetchProjects({ token: adaSession.token }),
-      ),
+      Command.expectExact(FocusTitleInput, FetchProjects()),
       Command.resolve(FocusTitleInput, Message.CompletedFocusTitleInput()),
       Command.resolve(
         FetchProjects,
@@ -178,7 +174,6 @@ describe('new Task', () => {
       message(Message.SubmittedForm()),
       Command.expectExact(
         CreateTask({
-          token: adaSession.token,
           columnId: toDo.column.id,
           title: 'Write the spec',
           description: 'Agree on scope',
@@ -213,7 +208,6 @@ describe('new Task', () => {
       message(Message.SubmittedForm()),
       Command.expectExact(
         CreateTask({
-          token: adaSession.token,
           columnId: toDo.column.id,
           title: 'Write the spec',
           description: null,
@@ -310,7 +304,6 @@ describe('new Task', () => {
       message(Message.SubmittedForm()),
       Command.expectExact(
         CreateTask({
-          token: adaSession.token,
           columnId: toDo.column.id,
           title: 'Write the spec',
           description: null,
@@ -408,7 +401,7 @@ describe('new Task', () => {
           ProjectChoices.Loading(),
         )
       }),
-      Command.expectExact(FetchProjects({ token: adaSession.token })),
+      Command.expectExact(FetchProjects()),
       Command.resolve(
         FetchProjects,
         Message.SucceededFetchProjects({ projects: [launch] }),

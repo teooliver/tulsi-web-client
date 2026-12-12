@@ -26,7 +26,6 @@ import { Combobox, Popover } from '@foldkit/ui'
 import { ApiError } from '../../../api/client'
 import { Task } from '../../../api/generated'
 import {
-  adaSession,
   done,
   inProgress,
   launch,
@@ -51,8 +50,7 @@ import { ProjectChoices, initProjectPicker } from './newTask/model'
 import { update as boardUpdate } from './update'
 import { view } from './view'
 
-const update = (model: Model, message: Message) =>
-  boardUpdate(model, message, adaSession.token)
+const update = (model: Model, message: Message) => boardUpdate(model, message)
 
 const withBoardDetail = (boardDetail: BoardDetail.Model): Model =>
   modifyFields(init(), { boardDetail: () => boardDetail })
@@ -335,7 +333,6 @@ describe('board page', () => {
       submit(role('form', { name: 'New Task in In progress' })),
       Command.expectExact(
         CreateTask({
-          token: adaSession.token,
           columnId: inProgress.column.id,
           title: 'Ship it',
           description: 'Release to everyone',

@@ -2,7 +2,6 @@ import { Effect, Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { ApiError } from '../../../api/client'
-import { makeAccessToken } from '../../../domain/session'
 import { type FakeRoute, fakeApi } from '../../../testing/fakeApi'
 import {
   buildSidebar,
@@ -13,8 +12,6 @@ import {
 import { MoveTask } from './command'
 import { Message } from './message'
 
-const token = makeAccessToken('jwt')
-
 const moveWriteSpecAgainst = (
   routes: Readonly<Record<string, FakeRoute>>,
   maybeBeforeTaskId: Option.Option<string> = Option.none(),
@@ -22,7 +19,6 @@ const moveWriteSpecAgainst = (
 ) =>
   Effect.runPromise(
     MoveTask({
-      token,
       taskId: writeSpec.id,
       fromColumnId: toDo.column.id,
       fromIndex: 0,

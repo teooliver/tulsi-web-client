@@ -6,7 +6,6 @@ import { Dialog } from '@foldkit/ui'
 
 import { type Api } from '../../../api/client'
 import { type Project } from '../../../api/generated'
-import { type AccessToken } from '../../../domain/session'
 import { overlayFolds } from '../../../ui/overlay'
 import { Submission, isSubmitting, recordFailure } from '../../../ui/submission'
 import { CheckTasks, DeleteProject, UpdateProject } from './command'
@@ -94,13 +93,12 @@ const withTasks = (form: OpenForm): OpenForm =>
 export const open = (
   model: Model,
   project: Project,
-  token: AccessToken,
 ): Update.Return<Model, Message, Api> =>
   Update.combine(withForm(model, openFor(project)), [
     foldDialogs.open,
     stepModel => ({
       model: stepModel,
-      commands: [CheckTasks({ token, projectId: project.id })],
+      commands: [CheckTasks({ projectId: project.id })],
     }),
   ])
 
@@ -111,7 +109,7 @@ export const open = (
  * a Project that is no longer being edited only reports the change. Deleting
  * a Project that still has Tasks fails with a 409, which also fixes its Prefix.
  */
-export const update = (model: Model, message: Message, token: AccessToken) =>
+export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
     GotDialogMessage: ({ message: dialogMessage }) =>
       foldDialogs.fold(model, dialogMessage),
@@ -174,7 +172,6 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
               ),
               commands: [
                 UpdateProject({
-                  token,
                   projectId: form.project.id,
                   name: String.trim(form.name),
                   prefix: form.prefix,
@@ -254,7 +251,7 @@ export const update = (model: Model, message: Message, token: AccessToken) =>
                     }),
                 }),
               ),
-              commands: [DeleteProject({ token, projectId: form.project.id })],
+              commands: [DeleteProject({ projectId: form.project.id })],
             }
           : { model },
       ),

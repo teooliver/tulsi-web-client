@@ -8,7 +8,6 @@ import { Popover } from '@foldkit/ui'
 import { ApiError } from '../../../api/client'
 import { type Task } from '../../../api/generated'
 import {
-  adaSession,
   buildSidebar,
   inProgress,
   roadmap,
@@ -24,8 +23,7 @@ import { FailedMove, type Model, init } from './model'
 import * as TaskDrag from './taskDrag'
 import { update as boardUpdate } from './update'
 
-const update = (model: Model, message: Message) =>
-  boardUpdate(model, message, adaSession.token)
+const update = (model: Model, message: Message) => boardUpdate(model, message)
 
 const loadedRoadmap = modifyFields(init(), {
   boardDetail: () =>
@@ -99,7 +97,6 @@ describe('moving a Task', () => {
       }),
       Command.expectExact(
         MoveTask({
-          token: adaSession.token,
           taskId: writeSpec.id,
           fromColumnId: toDo.column.id,
           fromIndex: 0,
@@ -130,7 +127,6 @@ describe('moving a Task', () => {
       }),
       Command.expectExact(
         MoveTask({
-          token: adaSession.token,
           taskId: writeSpec.id,
           fromColumnId: toDo.column.id,
           fromIndex: 0,
@@ -155,7 +151,6 @@ describe('moving a Task', () => {
       }),
       Command.expectExact(
         MoveTask({
-          token: adaSession.token,
           taskId: buildSidebar.id,
           fromColumnId: toDo.column.id,
           fromIndex: 1,
@@ -194,7 +189,6 @@ describe('moving a Task', () => {
       }),
       Command.expectExact(
         MoveTask({
-          token: adaSession.token,
           taskId: writeSpec.id,
           fromColumnId: toDo.column.id,
           fromIndex: 0,
@@ -235,9 +229,7 @@ describe('moving a Task', () => {
           error: ApiError.Conflict(),
         }),
       ),
-      Command.expectExact(
-        FetchBoard({ token: adaSession.token, boardId: roadmap.id }),
-      ),
+      Command.expectExact(FetchBoard({ boardId: roadmap.id })),
       model(model => {
         expect(RemoteData.isLoadingFor(model.boardDetail, roadmap.id)).toBe(
           true,

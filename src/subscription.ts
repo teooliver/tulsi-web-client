@@ -12,6 +12,7 @@ const loggedInSubscriptions = Subscription.lift(LoggedIn.subscriptions)<
   read: model =>
     Match.value(model).pipe(
       Match.tagsExhaustive({
+        Restoring: () => Option.none(),
         LoggedOut: () => Option.none(),
         LoggedIn: loggedInModel => Option.some(loggedInModel),
       }),
@@ -19,13 +20,10 @@ const loggedInSubscriptions = Subscription.lift(LoggedIn.subscriptions)<
   toParentMessage: message => Message.GotLoggedInMessage({ message }),
 })
 
-/**
- * While a User is logged in, every access token the API rejects is reported.
- * update decides whether it is the current Session's token.
- */
-const sessionExpirySubscriptions = Subscription.make<Model, Message, Api>()(
+/** While a User is logged in, reports when the API ends their Session. */
+const sessionEndSubscriptions = Subscription.make<Model, Message, Api>()(
   entry => ({
-    sessionExpiry: entry(
+    sessionEnd: entry(
       { isLoggedIn: Schema.Boolean },
       {
         modelToDependencies: model => ({
@@ -35,9 +33,7 @@ const sessionExpirySubscriptions = Subscription.make<Model, Message, Api>()(
           isLoggedIn
             ? Stream.unwrap(
                 Effect.map(Api, api =>
-                  Stream.map(api.rejectedTokens, token =>
-                    Message.ExpiredSession({ token }),
-                  ),
+                  Stream.map(api.endedSessions, () => Message.ExpiredSession()),
                 ),
               )
             : Stream.empty,
@@ -48,5 +44,5 @@ const sessionExpirySubscriptions = Subscription.make<Model, Message, Api>()(
 
 export const subscriptions = Subscription.aggregate(
   loggedInSubscriptions,
-  sessionExpirySubscriptions,
+  sessionEndSubscriptions,
 )
