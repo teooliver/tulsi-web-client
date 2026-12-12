@@ -5,17 +5,17 @@ import { modifyFields } from 'foldkit/struct'
 import { type Api } from '../../api/client'
 import { Message, OutMessage } from './message'
 import { Model } from './model'
+import * as LogIn from './page/logIn'
 import * as Register from './page/register'
-import * as SignIn from './page/signIn'
 
-const foldSignIn = Update.foldChild({
-  update: SignIn.update,
-  read: (model: Model) => Option.some(model.signInModel),
-  write: (model, nextSignInModel) =>
-    modifyFields(model, { signInModel: () => nextSignInModel }),
-  toParentMessage: message => Message.GotSignInMessage({ message }),
-  toParentOutMessage: SignIn.OutMessage.match<OutMessage>({
-    SucceededSignIn: ({ session }) =>
+const foldLogIn = Update.foldChild({
+  update: LogIn.update,
+  read: (model: Model) => Option.some(model.logInModel),
+  write: (model, nextLogInModel) =>
+    modifyFields(model, { logInModel: () => nextLogInModel }),
+  toParentMessage: message => Message.GotLogInMessage({ message }),
+  toParentOutMessage: LogIn.OutMessage.match<OutMessage>({
+    SucceededLogIn: ({ session }) =>
       OutMessage.SucceededAuthentication({ session }),
   }),
 })
@@ -36,7 +36,7 @@ export const update = (model: Model, message: Message) =>
   Message.match<Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>>(
     message,
     {
-      GotSignInMessage: ({ message }) => foldSignIn(model, message),
+      GotLogInMessage: ({ message }) => foldLogIn(model, message),
       GotRegisterMessage: ({ message }) => foldRegister(model, message),
     },
   )

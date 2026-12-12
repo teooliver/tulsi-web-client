@@ -23,7 +23,7 @@
   color: var(--color-text-muted);
 }
 
-.signOut {
+.logOut {
   flex-shrink: 0;
   padding: var(--space-1) var(--space-3);
   font: inherit;

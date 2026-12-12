@@ -6,14 +6,14 @@ import { describe, expect, test } from 'vitest'
 import { ApiError } from '../../../api/client'
 import { makePassword } from '../../../domain/password'
 import { Submission } from '../../../ui/submission'
-import { Message, SignIn, initModel, update } from './signIn'
+import { LogIn, Message, initModel, update } from './logIn'
 
 const filledIn = modifyFields(initModel(), {
   email: () => '  ada@example.com ',
   password: () => makePassword('secret'),
 })
 
-describe('sign in', () => {
+describe('log in', () => {
   test('submitting an incomplete form does nothing', () => {
     story(
       update,
@@ -32,7 +32,7 @@ describe('sign in', () => {
     expect(Redacted.isRedacted(args?.['password'])).toBe(true)
   })
 
-  test('submitting again while a sign in is in flight does nothing', () => {
+  test('submitting again while a log in is in flight does nothing', () => {
     story(
       update,
       given(
@@ -43,14 +43,14 @@ describe('sign in', () => {
     )
   })
 
-  test('a failed sign in keeps the form and records the error', () => {
+  test('a failed log in keeps the form and records the error', () => {
     story(
       update,
       given(filledIn),
       message(Message.SubmittedForm()),
       Command.resolve(
-        SignIn,
-        Message.FailedSignIn({ error: ApiError.Unauthorized() }),
+        LogIn,
+        Message.FailedLogIn({ error: ApiError.Unauthorized() }),
       ),
       model(model => {
         expect(model.email).toBe('  ada@example.com ')

@@ -1,7 +1,7 @@
 # Keep New Board and New Project as separate Submodels
 
-The New Board and New Project dialogs (`src/page/signedIn/newBoard` and
-`src/page/signedIn/newProject`) are the same today apart from names: a Name, a
+The New Board and New Project dialogs (`src/page/loggedIn/newBoard` and
+`src/page/loggedIn/newProject`) are the same today apart from names: a Name, a
 Description and a Create button. We keep them as two Submodels, each with its
 own Model, Messages, Command, update and tests. Boards and Projects are
 different things in the glossary and we expect them to diverge (creating a
@@ -25,7 +25,7 @@ wiring (`src/ui/overlay.ts`), the dialog shell (`formDialogView` in
 ## Consequences
 
 - The two `update.ts`, `message.ts` and `command.ts` files, their story tests
-  and their wiring in `src/page/signedIn/update.ts` stay near-identical on
+  and their wiring in `src/page/loggedIn/update.ts` stay near-identical on
   purpose. Architecture reviews should not suggest merging them while this
   ADR stands.
 - When the two start to differ, each Submodel changes on its own; the shared

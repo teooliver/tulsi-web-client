@@ -4,7 +4,7 @@ import { UrlRequest } from 'foldkit/navigation'
 import { Url } from 'foldkit/url'
 
 import { AccessToken } from './domain/session'
-import { SignedIn, SignedOut } from './page'
+import { LoggedIn, LoggedOut } from './page'
 
 export const Message = defineMessageUnion({
   ClickedLink: { request: UrlRequest },
@@ -16,8 +16,8 @@ export const Message = defineMessageUnion({
   SucceededClearSession: {},
   FailedClearSession: { error: Schema.String },
   CompletedLogError: {},
-  GotSignedOutMessage: { message: SignedOut.Message },
-  GotSignedInMessage: { message: SignedIn.Message },
+  GotLoggedOutMessage: { message: LoggedOut.Message },
+  GotLoggedInMessage: { message: LoggedIn.Message },
   ExpiredSession: { token: AccessToken },
 })
 export type Message = typeof Message.Type

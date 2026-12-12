@@ -5,7 +5,7 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 import { Button, Dialog } from '@foldkit/ui'
 
 import {
-  type SignedInRoute,
+  type LoggedInRoute,
   boardsRouter,
   homeRouter,
   projectsRouter,
@@ -27,8 +27,8 @@ import styles from './view.module.css'
 type NavItem = Readonly<{
   label: string
   href: string
-  routeTag: SignedInRoute['_tag']
-  nestedRouteTags: ReadonlyArray<SignedInRoute['_tag']>
+  routeTag: LoggedInRoute['_tag']
+  nestedRouteTags: ReadonlyArray<LoggedInRoute['_tag']>
 }>
 
 const navItems: ReadonlyArray<NavItem> = [
@@ -50,7 +50,7 @@ const navItems: ReadonlyArray<NavItem> = [
 /** Marks the link to the current page, or to the section it sits in. */
 const currentAttributes = (
   item: NavItem,
-  route: SignedInRoute,
+  route: LoggedInRoute,
   h: HtmlBuilder<Message>,
 ) => {
   if (route._tag === item.routeTag) {
@@ -64,7 +64,7 @@ const currentAttributes = (
 
 const navItemView = (
   item: NavItem,
-  route: SignedInRoute,
+  route: LoggedInRoute,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.keyed('li')(
@@ -82,7 +82,7 @@ const navItemView = (
     ],
   )
 
-const sidebarView = (route: SignedInRoute, h: HtmlBuilder<Message>): Html =>
+const sidebarView = (route: LoggedInRoute, h: HtmlBuilder<Message>): Html =>
   h.nav(
     [h.Class(styles.sidebar), h.AriaLabel('Main')],
     [
@@ -101,14 +101,14 @@ const headerView = (model: Model, h: HtmlBuilder<Message>): Html =>
       h.div(
         [h.Class(styles.account)],
         [
-          h.span([], [`Signed in as ${model.session.user.email}`]),
+          h.span([], [`Logged in as ${model.session.user.email}`]),
           Button.view(
             {
-              onClick: Message.ClickedSignOut(),
+              onClick: Message.ClickedLogOut(),
               toView: attributes =>
                 h.button(
-                  [...attributes.button, h.Class(styles.signOut)],
-                  ['Sign out'],
+                  [...attributes.button, h.Class(styles.logOut)],
+                  ['Log out'],
                 ),
             },
             h,

@@ -7,7 +7,7 @@ import { Dialog } from '@foldkit/ui'
 import { type Api } from '../../api/client'
 import { type Board, type Project } from '../../api/generated'
 import { type AccessToken, type Session } from '../../domain/session'
-import { type SignedInRoute } from '../../route'
+import { type LoggedInRoute } from '../../route'
 import { overlayFolds } from '../../ui/overlay'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
@@ -138,14 +138,14 @@ const foldEditProject = (token: AccessToken) =>
 
 // ROUTE
 
-const shownBoardId = (route: SignedInRoute): Option.Option<string> =>
+const shownBoardId = (route: LoggedInRoute): Option.Option<string> =>
   Match.value(route).pipe(
     Match.withReturnType<Option.Option<string>>(),
     Match.tag('Board', 'BoardTask', ({ boardId }) => Option.some(boardId)),
     Match.orElse(() => Option.none()),
   )
 
-const shownTask = (route: SignedInRoute): Option.Option<string> =>
+const shownTask = (route: LoggedInRoute): Option.Option<string> =>
   Match.value(route).pipe(
     Match.withReturnType<Option.Option<string>>(),
     Match.tag('BoardTask', 'Task', ({ taskIdOrReference }) =>
@@ -159,13 +159,13 @@ const shownTask = (route: SignedInRoute): Option.Option<string> =>
  * or closing a Task over its Board does not fetch the Board again.
  */
 const wasShown = (
-  maybeFromRoute: Option.Option<SignedInRoute>,
-  toShownId: (route: SignedInRoute) => Option.Option<string>,
+  maybeFromRoute: Option.Option<LoggedInRoute>,
+  toShownId: (route: LoggedInRoute) => Option.Option<string>,
   id: string,
 ): boolean => Option.contains(Option.flatMap(maybeFromRoute, toShownId), id)
 
 const loadBoard =
-  (boardId: string, maybeFromRoute: Option.Option<SignedInRoute>): RouteStep =>
+  (boardId: string, maybeFromRoute: Option.Option<LoggedInRoute>): RouteStep =>
   model =>
     wasShown(maybeFromRoute, shownBoardId, boardId)
       ? { model }
@@ -182,7 +182,7 @@ const loadBoard =
 const loadTask =
   (
     taskIdOrReference: string,
-    maybeFromRoute: Option.Option<SignedInRoute>,
+    maybeFromRoute: Option.Option<LoggedInRoute>,
   ): RouteStep =>
   model =>
     wasShown(maybeFromRoute, shownTask, taskIdOrReference)
@@ -197,7 +197,7 @@ const loadTask =
         )
 
 const loadRoute =
-  (route: SignedInRoute, maybeFromRoute: Option.Option<SignedInRoute>) =>
+  (route: LoggedInRoute, maybeFromRoute: Option.Option<LoggedInRoute>) =>
   (model: Model): RouteReturn =>
     Match.value(route).pipe(
       Match.withReturnType<RouteReturn>(),
@@ -258,13 +258,13 @@ const foldTaskDialogs = overlayFolds(Dialog, {
 })
 
 /** The Task dialog is open exactly while the route is a Task on its Board. */
-const syncTaskDialog = (route: SignedInRoute): Update.Step<Model, Message> =>
+const syncTaskDialog = (route: LoggedInRoute): Update.Step<Model, Message> =>
   route._tag === 'BoardTask' ? foldTaskDialogs.open : foldTaskDialogs.close
 
 const enterRoute = (
   model: Model,
-  route: SignedInRoute,
-  maybeFromRoute: Option.Option<SignedInRoute>,
+  route: LoggedInRoute,
+  maybeFromRoute: Option.Option<LoggedInRoute>,
 ): RouteReturn =>
   Update.combine(modifyFields(model, { route: () => route }), [
     loadRoute(route, maybeFromRoute),
@@ -272,10 +272,10 @@ const enterRoute = (
   ])
 
 /** Moves to a route and loads the data that route shows. */
-export const changeRoute = (model: Model, route: SignedInRoute): RouteReturn =>
+export const changeRoute = (model: Model, route: LoggedInRoute): RouteReturn =>
   enterRoute(model, route, Option.some(model.route))
 
-export const boot = (route: SignedInRoute, session: Session): RouteReturn =>
+export const boot = (route: LoggedInRoute, session: Session): RouteReturn =>
   enterRoute(init(route, session), route, Option.none())
 
 const foldTaskPage = (token: AccessToken) =>
@@ -312,9 +312,9 @@ const foldBoardConfigPage = (token: AccessToken) =>
 
 export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
-    ClickedSignOut: () => ({
+    ClickedLogOut: () => ({
       model,
-      outMessage: OutMessage.RequestedSignOut(),
+      outMessage: OutMessage.RequestedLogOut(),
     }),
 
     ClickedRetryFetchBoards: () => fetchBoards(model),

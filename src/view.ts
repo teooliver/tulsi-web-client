@@ -2,7 +2,7 @@ import { Match } from 'effect'
 import { type Document, HtmlBuilder } from 'foldkit/html'
 
 import { Message } from './message'
-import { Model, SignedIn, SignedOut } from './model'
+import { LoggedIn, LoggedOut, Model } from './model'
 
 const title = (model: Model): string =>
   Match.value(model.route).pipe(
@@ -14,7 +14,7 @@ const title = (model: Model): string =>
       BoardTask: () => 'Task | Tulsi',
       Task: () => 'Task | Tulsi',
       Projects: () => 'Projects | Tulsi',
-      SignIn: () => 'Sign in | Tulsi',
+      LogIn: () => 'Log in | Tulsi',
       Register: () => 'Register | Tulsi',
       NotFound: () => 'Page not found | Tulsi',
     }),
@@ -24,19 +24,19 @@ export const view = (model: Model, h: HtmlBuilder<Message>): Document => ({
   title: title(model),
   body: Match.value(model).pipe(
     Match.tagsExhaustive({
-      SignedOut: signedOutModel =>
+      LoggedOut: loggedOutModel =>
         h.submodel({
-          slotId: 'signed-out',
-          model: signedOutModel,
-          view: SignedOut.view,
-          toParentMessage: message => Message.GotSignedOutMessage({ message }),
+          slotId: 'logged-out',
+          model: loggedOutModel,
+          view: LoggedOut.view,
+          toParentMessage: message => Message.GotLoggedOutMessage({ message }),
         }),
-      SignedIn: signedInModel =>
+      LoggedIn: loggedInModel =>
         h.submodel({
-          slotId: 'signed-in',
-          model: signedInModel,
-          view: SignedIn.view,
-          toParentMessage: message => Message.GotSignedInMessage({ message }),
+          slotId: 'logged-in',
+          model: loggedInModel,
+          view: LoggedIn.view,
+          toParentMessage: message => Message.GotLoggedInMessage({ message }),
         }),
     }),
   ),

@@ -155,7 +155,7 @@ export class Api extends Context.Service<Api, ApiClient>()('Api') {
 
 // COMMANDS
 
-/** The client for requests made as the signed-in User. */
+/** The client for requests made as the logged-in User. */
 export const authorizedApi = (
   token: Redacted.Redacted<string>,
 ): Effect.Effect<TulsiApi, never, Api> =>

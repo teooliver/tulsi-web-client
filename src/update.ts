@@ -11,62 +11,62 @@ import {
   LogError,
   NavigateInternal,
   RedirectToHome,
-  RedirectToSignIn,
+  RedirectToLogIn,
   SaveSession,
 } from './command'
 import { type Session, isSameAccessToken } from './domain/session'
 import { Message } from './message'
-import { Model, SignedIn, SignedOut } from './model'
+import { LoggedIn, LoggedOut, Model } from './model'
 import { AppRoute, urlToAppRoute } from './route'
 
 export type UpdateReturn = Update.Return<Model, Message, Api>
 const withUpdateReturn = Match.withReturnType<UpdateReturn>()
 
-const signOut = (): UpdateReturn => ({
-  model: SignedOut.init(AppRoute.SignIn()),
-  commands: [ClearSession(), RedirectToSignIn()],
+const logOut = (): UpdateReturn => ({
+  model: LoggedOut.init(AppRoute.LogIn()),
+  commands: [ClearSession(), RedirectToLogIn()],
 })
 
-const foldSignedOut = Update.foldChild({
-  update: SignedOut.update,
+const foldLoggedOut = Update.foldChild({
+  update: LoggedOut.update,
   read: (model: Model) =>
     Match.value(model).pipe(
       Match.tagsExhaustive({
-        SignedOut: signedOutModel => Option.some(signedOutModel),
-        SignedIn: () => Option.none(),
+        LoggedOut: loggedOutModel => Option.some(loggedOutModel),
+        LoggedIn: () => Option.none(),
       }),
     ),
-  write: (_model, nextSignedOut) => nextSignedOut,
-  toParentMessage: message => Message.GotSignedOutMessage({ message }),
-  foldOutMessage: SignedOut.OutMessage.match<Update.Step<Model, Message, Api>>({
+  write: (_model, nextLoggedOut) => nextLoggedOut,
+  toParentMessage: message => Message.GotLoggedOutMessage({ message }),
+  foldOutMessage: LoggedOut.OutMessage.match<Update.Step<Model, Message, Api>>({
     SucceededAuthentication:
       ({ session }) =>
       () => ({
-        model: SignedIn.init(AppRoute.Home(), session),
+        model: LoggedIn.init(AppRoute.Home(), session),
         commands: [SaveSession({ session }), RedirectToHome()],
       }),
   }),
 })
 
-const foldSignedIn = Update.foldChild({
-  update: SignedIn.update,
+const foldLoggedIn = Update.foldChild({
+  update: LoggedIn.update,
   read: (model: Model) =>
     Match.value(model).pipe(
       Match.tagsExhaustive({
-        SignedOut: () => Option.none(),
-        SignedIn: signedInModel => Option.some(signedInModel),
+        LoggedOut: () => Option.none(),
+        LoggedIn: loggedInModel => Option.some(loggedInModel),
       }),
     ),
-  write: (_model, nextSignedIn) => nextSignedIn,
-  toParentMessage: message => Message.GotSignedInMessage({ message }),
-  foldOutMessage: SignedIn.OutMessage.match<Update.Step<Model, Message, Api>>({
-    RequestedSignOut: () => signOut,
+  write: (_model, nextLoggedIn) => nextLoggedIn,
+  toParentMessage: message => Message.GotLoggedInMessage({ message }),
+  foldOutMessage: LoggedIn.OutMessage.match<Update.Step<Model, Message, Api>>({
+    RequestedLogOut: () => logOut,
   }),
 })
 
-export const verifySession = (signedInModel: SignedIn.Model) =>
-  Command.mapMessages(SignedIn.verifySession(signedInModel), message =>
-    Message.GotSignedInMessage({ message }),
+export const verifySession = (loggedInModel: LoggedIn.Model) =>
+  Command.mapMessages(LoggedIn.verifySession(loggedInModel), message =>
+    Message.GotLoggedInMessage({ message }),
   )
 
 export const update = (model: Model, message: Message) =>
@@ -89,16 +89,16 @@ export const update = (model: Model, message: Message) =>
       return Match.value(model).pipe(
         withUpdateReturn,
         Match.tagsExhaustive({
-          SignedOut: signedOutModel =>
+          LoggedOut: loggedOutModel =>
             Match.value(route).pipe(
               withUpdateReturn,
-              Match.tag('SignIn', 'Register', 'NotFound', route => ({
-                model: modifyFields(signedOutModel, { route: () => route }),
+              Match.tag('LogIn', 'Register', 'NotFound', route => ({
+                model: modifyFields(loggedOutModel, { route: () => route }),
               })),
-              Match.orElse(() => ({ model, commands: [RedirectToSignIn()] })),
+              Match.orElse(() => ({ model, commands: [RedirectToLogIn()] })),
             ),
 
-          SignedIn: signedInModel =>
+          LoggedIn: loggedInModel =>
             Match.value(route).pipe(
               withUpdateReturn,
               Match.tag(
@@ -112,11 +112,11 @@ export const update = (model: Model, message: Message) =>
                 'NotFound',
                 route =>
                   Update.foldChildInit(
-                    SignedIn.changeRoute(signedInModel, route),
+                    LoggedIn.changeRoute(loggedInModel, route),
                     {
-                      toParentModel: nextSignedIn => nextSignedIn,
+                      toParentModel: nextLoggedIn => nextLoggedIn,
                       toParentMessage: message =>
-                        Message.GotSignedInMessage({ message }),
+                        Message.GotLoggedInMessage({ message }),
                     },
                   ),
               ),
@@ -138,14 +138,14 @@ export const update = (model: Model, message: Message) =>
       ],
     }),
 
-    GotSignedOutMessage: ({ message }) => foldSignedOut(model, message),
-    GotSignedInMessage: ({ message }) => foldSignedIn(model, message),
+    GotLoggedOutMessage: ({ message }) => foldLoggedOut(model, message),
+    GotLoggedInMessage: ({ message }) => foldLoggedIn(model, message),
 
     ExpiredSession: ({ token }) =>
       Match.value(model).pipe(
         withUpdateReturn,
-        Match.tag('SignedIn', ({ session }) =>
-          isSameAccessToken(session.token, token) ? signOut() : { model },
+        Match.tag('LoggedIn', ({ session }) =>
+          isSameAccessToken(session.token, token) ? logOut() : { model },
         ),
         Match.orElse(() => ({ model })),
       ),
@@ -157,11 +157,11 @@ export const update = (model: Model, message: Message) =>
     CompletedLogError: () => ({ model }),
   })
 
-export const bootSignedIn = (
-  route: SignedIn.Model['route'],
+export const bootLoggedIn = (
+  route: LoggedIn.Model['route'],
   session: Session,
 ) =>
-  Update.foldChildInit(SignedIn.boot(route, session), {
-    toParentModel: (signedInModel): SignedIn.Model => signedInModel,
-    toParentMessage: message => Message.GotSignedInMessage({ message }),
+  Update.foldChildInit(LoggedIn.boot(route, session), {
+    toParentModel: (loggedInModel): LoggedIn.Model => loggedInModel,
+    toParentMessage: message => Message.GotLoggedInMessage({ message }),
   })

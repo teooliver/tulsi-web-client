@@ -52,7 +52,7 @@ See `docs/adr/0001-api-client-generation.md` for why it works this way.
 - `src/api/client.ts` owns everything else:
   - `Api`, the shared client provided once as a Foldkit Resource in
     `entry.ts` (base URL from `VITE_API_URL`, default `http://localhost:8080`).
-    Use `api.anonymous` for sign in and register, `api.authorized(token)` for
+    Use `api.anonymous` for Log in and register, `api.authorized(token)` for
     everything else.
   - `toApiError`, which maps every failure into the `ApiError` union
     (`Unauthorized | NotFound | Conflict | BadRequest | ServerError |
@@ -60,7 +60,7 @@ NetworkError | InvalidResponse`).
   - `rejectedTokens`, the stream of access tokens the API rejected with a 401
     (see Session below).
 - API calls are Commands: yield `authorizedApi(token)` (or `Api` and its
-  `anonymous` client for sign in and register), call the generated functions,
+  `anonymous` client for Log in and register), call the generated functions,
   and end with `.pipe(catchApiError(error => Message.FailedX({ error })))`.
   Inside an Effect that combines several calls, `Effect.catch(failWithApiError)`
   keeps each failure as an `ApiError`. An update whose Commands use `Api`
@@ -74,7 +74,7 @@ Api>`).
 
 ## Session
 
-- The Model is `SignedOut | SignedIn { session }`. The Session holds the access
+- The Model is `LoggedOut | LoggedIn { session }`. The Session holds the access
   token as `Redacted` (`AccessToken` in `src/domain/session.ts`) so devtools and
   logs never show it. Passwords typed into forms are `Redacted` too.
 - The Session is read from localStorage at startup (Flags in `src/main.ts`) and
@@ -82,9 +82,9 @@ Api>`).
 - A 401 from any authorized request signs the User out, and Submodels do not
   handle it themselves: to them `Unauthorized` is an ordinary failure. The
   client reports the rejected token on `rejectedTokens`, a root Subscription
-  turns it into `ExpiredSession { token }`, and the root update signs out only
+  turns it into `ExpiredSession { token }`, and the root update logs the User out only
   if it is the current Session's token. A restored Session is checked with
-  `/auth/me`, which goes through the same path. A 401 from sign in is a form
+  `/auth/me`, which goes through the same path. A 401 from Log in is a form
   error. See `docs/adr/0004-session-expiry-through-the-api-client.md`.
 
 ## Styling

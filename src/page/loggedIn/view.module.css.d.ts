@@ -7,11 +7,11 @@ declare const styles: {
   readonly "dialogPanel": string;
   readonly "header": string;
   readonly "layout": string;
+  readonly "logOut": string;
   readonly "main": string;
   readonly "navLink": string;
   readonly "navList": string;
   readonly "sidebar": string;
-  readonly "signOut": string;
   readonly "taskLink": string;
   readonly "welcome": string;
 };

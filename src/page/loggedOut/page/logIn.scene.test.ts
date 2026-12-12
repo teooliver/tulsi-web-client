@@ -11,20 +11,20 @@ import {
 import { describe, test } from 'vitest'
 
 import { ApiError } from '../../../api/client'
-import { Message, SignIn, initModel, update, view } from './signIn'
+import { LogIn, Message, initModel, update, view } from './logIn'
 
-const signInButton = role('button', { name: 'Sign in' })
+const logInButton = role('button', { name: 'Log in' })
 
-describe('sign in', () => {
+describe('log in', () => {
   test('the button is disabled until both fields are filled in', () => {
     scene(
       { update, view },
       given(initModel()),
-      expect(signInButton).toBeDisabled(),
+      expect(logInButton).toBeDisabled(),
       type(label('Email'), 'ada@example.com'),
-      expect(signInButton).toBeDisabled(),
+      expect(logInButton).toBeDisabled(),
       type(label('Password'), 'secret'),
-      expect(signInButton).toBeEnabled(),
+      expect(logInButton).toBeEnabled(),
     )
   })
 
@@ -35,13 +35,13 @@ describe('sign in', () => {
       type(label('Email'), 'ada@example.com'),
       type(label('Password'), 'wrong'),
       submit(role('form')),
-      expect(role('button', { name: 'Signing in…' })).toBeDisabled(),
+      expect(role('button', { name: 'Logging in…' })).toBeDisabled(),
       Command.resolve(
-        SignIn,
-        Message.FailedSignIn({ error: ApiError.Unauthorized() }),
+        LogIn,
+        Message.FailedLogIn({ error: ApiError.Unauthorized() }),
       ),
       expect(role('alert')).toHaveText('Incorrect email or password.'),
-      expect(signInButton).toBeEnabled(),
+      expect(logInButton).toBeEnabled(),
     )
   })
 
@@ -53,8 +53,8 @@ describe('sign in', () => {
       type(label('Password'), 'secret'),
       submit(role('form')),
       Command.resolve(
-        SignIn,
-        Message.FailedSignIn({ error: ApiError.NetworkError() }),
+        LogIn,
+        Message.FailedLogIn({ error: ApiError.NetworkError() }),
       ),
       expect(role('alert')).toHaveText(
         "Can't reach Tulsi right now. Check your connection and try again.",

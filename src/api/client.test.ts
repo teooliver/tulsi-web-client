@@ -42,7 +42,7 @@ const user = {
   updated_at: '2026-11-24T10:00:00Z',
 }
 
-const signIn = { payload: { email: 'ada@example.com', password: 'secret' } }
+const logIn = { payload: { email: 'ada@example.com', password: 'secret' } }
 
 const failureOf = <A, E>(effect: Effect.Effect<A, E>) =>
   Effect.runPromise(
@@ -56,7 +56,7 @@ describe('makeApiClient', () => {
   test('prefixes the base URL and decodes a successful response', async () => {
     const { api, requests } = respondWith(200, { token: 'jwt', user })
 
-    const result = await Effect.runPromise(api.anonymous.login(signIn))
+    const result = await Effect.runPromise(api.anonymous.login(logIn))
 
     expect(result.token).toBe('jwt')
     expect(result.user.email).toBe('ada@example.com')
@@ -110,9 +110,9 @@ describe('rejectedTokens', () => {
     )
   })
 
-  test('a 401 to sign in reports nothing', async () => {
+  test('a 401 to log in reports nothing', async () => {
     const { api } = respondWith(401, { error: 'Invalid credentials' })
-    expect(await rejectedTokenAfter(api, api.anonymous.login(signIn))).toEqual(
+    expect(await rejectedTokenAfter(api, api.anonymous.login(logIn))).toEqual(
       Option.none(),
     )
   })
@@ -131,7 +131,7 @@ describe('rejectedTokens', () => {
 describe('toApiError', () => {
   test('a declared 401 becomes Unauthorized', async () => {
     const { api } = respondWith(401, { error: 'Invalid credentials' })
-    expect(await failureOf(api.anonymous.login(signIn))).toEqual(
+    expect(await failureOf(api.anonymous.login(logIn))).toEqual(
       ApiError.Unauthorized(),
     )
   })
@@ -185,14 +185,14 @@ describe('toApiError', () => {
 
   test('5xx becomes ServerError', async () => {
     const { api } = respondWith(500)
-    expect(await failureOf(api.anonymous.login(signIn))).toEqual(
+    expect(await failureOf(api.anonymous.login(logIn))).toEqual(
       ApiError.ServerError(),
     )
   })
 
   test('a body that does not match the schema becomes InvalidResponse', async () => {
     const { api } = respondWith(200, { token: 42 })
-    expect(await failureOf(api.anonymous.login(signIn))).toEqual(
+    expect(await failureOf(api.anonymous.login(logIn))).toEqual(
       ApiError.InvalidResponse(),
     )
   })
@@ -206,7 +206,7 @@ describe('toApiError', () => {
       ),
     )
     const api = Effect.runSync(makeApiClient(httpClient, BASE_URL))
-    expect(await failureOf(api.anonymous.login(signIn))).toEqual(
+    expect(await failureOf(api.anonymous.login(logIn))).toEqual(
       ApiError.NetworkError(),
     )
   })
@@ -221,7 +221,7 @@ describe('catchApiError', () => {
   test('turns a failed call into the failed Message', async () => {
     const { api } = respondWith(404)
     const command = api.anonymous
-      .login(signIn)
+      .login(logIn)
       .pipe(catchApiError(error => ({ failedWith: error })))
     expect(await Effect.runPromise(command)).toEqual({
       failedWith: ApiError.NotFound(),

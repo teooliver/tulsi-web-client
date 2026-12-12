@@ -6,7 +6,7 @@ import { modifyFields } from 'foldkit/struct'
 import { Api, ApiError, catchApiError } from '../../../api/client'
 import { Password, emptyPassword, makePassword } from '../../../domain/password'
 import { Session, makeSession } from '../../../domain/session'
-import { signInRouter } from '../../../route'
+import { registerRouter } from '../../../route'
 import { formStyles, submitButtonView, textFieldView } from '../../../ui/form'
 import {
   type ErrorTextOverrides,
@@ -20,7 +20,6 @@ import {
 // MODEL
 
 export const Model = Schema.Struct({
-  name: Schema.String,
   email: Schema.String,
   password: Password,
   submission: Submission,
@@ -28,7 +27,6 @@ export const Model = Schema.Struct({
 export type Model = typeof Model.Type
 
 export const initModel = (): Model => ({
-  name: '',
   email: '',
   password: emptyPassword(),
   submission: Submission.Idle(),
@@ -37,42 +35,41 @@ export const initModel = (): Model => ({
 // MESSAGE
 
 export const Message = defineMessageUnion({
-  UpdatedName: { value: Schema.String },
   UpdatedEmail: { value: Schema.String },
   UpdatedPassword: { value: Password },
   SubmittedForm: {},
-  SucceededRegister: { session: Session },
-  FailedRegister: { error: ApiError },
+  SucceededLogIn: { session: Session },
+  FailedLogIn: { error: ApiError },
 })
 export type Message = typeof Message.Type
 
 // OUT MESSAGE
 
 export const OutMessage = defineMessageUnion({
-  SucceededRegister: { session: Session },
+  SucceededLogIn: { session: Session },
 })
 export type OutMessage = typeof OutMessage.Type
 
 // COMMAND
 
-export const Register = Command.define('Register', {
-  args: { name: Schema.String, email: Schema.String, password: Password },
-  messages: [Message.SucceededRegister, Message.FailedRegister],
-  execute: ({ name, email, password }) =>
+export const LogIn = Command.define('LogIn', {
+  args: { email: Schema.String, password: Password },
+  messages: [Message.SucceededLogIn, Message.FailedLogIn],
+  execute: ({ email, password }) =>
     Effect.gen(function* () {
       const api = yield* Api
-      const response = yield* api.anonymous.register({
-        payload: { name, email, password: Redacted.value(password) },
+      const response = yield* api.anonymous.login({
+        payload: { email, password: Redacted.value(password) },
       })
-      return Message.SucceededRegister({ session: makeSession(response) })
-    }).pipe(catchApiError(error => Message.FailedRegister({ error }))),
+      return Message.SucceededLogIn({ session: makeSession(response) })
+    }).pipe(catchApiError(error => Message.FailedLogIn({ error }))),
 })
 
 // UPDATE
 
 /** The password is never trimmed: spaces in it are the User's to keep. */
 const canSubmit = (model: Model): boolean =>
-  canSubmitWith(model.submission, [model.name, model.email]) &&
+  canSubmitWith(model.submission, [model.email]) &&
   String.isNonEmpty(Redacted.value(model.password))
 
 export type UpdateReturn = Update.ReturnWithOutMessage<
@@ -84,10 +81,6 @@ export type UpdateReturn = Update.ReturnWithOutMessage<
 
 export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
-    UpdatedName: ({ value }) => ({
-      model: modifyFields(model, { name: () => value }),
-    }),
-
     UpdatedEmail: ({ value }) => ({
       model: modifyFields(model, { email: () => value }),
     }),
@@ -105,21 +98,17 @@ export const update = (model: Model, message: Message) =>
           submission: () => Submission.Submitting(),
         }),
         commands: [
-          Register({
-            name: String.trim(model.name),
-            email: String.trim(model.email),
-            password: model.password,
-          }),
+          LogIn({ email: String.trim(model.email), password: model.password }),
         ],
       }
     },
 
-    SucceededRegister: ({ session }) => ({
+    SucceededLogIn: ({ session }) => ({
       model: initModel(),
-      outMessage: OutMessage.SucceededRegister({ session }),
+      outMessage: OutMessage.SucceededLogIn({ session }),
     }),
 
-    FailedRegister: ({ error }) => ({
+    FailedLogIn: ({ error }) => ({
       model: modifyFields(model, {
         submission: submission => recordFailure(submission, error),
       }),
@@ -129,29 +118,18 @@ export const update = (model: Model, message: Message) =>
 // VIEW
 
 const errorTexts: ErrorTextOverrides = {
-  Conflict: () => 'That email is already registered.',
+  Unauthorized: () => 'Incorrect email or password.',
 }
 
 export const view = Submodel.defineView<Model, Message>((model, h) =>
   h.section(
     [h.Class(formStyles.card)],
     [
-      h.h1([h.Class(formStyles.title)], ['Register']),
+      h.h1([h.Class(formStyles.title)], ['Log in']),
       h.form(
         [h.Class(formStyles.form), h.OnSubmit(Message.SubmittedForm())],
         [
           submissionErrorView(model.submission, h, errorTexts),
-          textFieldView(
-            {
-              id: 'name',
-              label: 'Name',
-              type: 'text',
-              autocomplete: 'name',
-              value: model.name,
-              onInput: value => Message.UpdatedName({ value }),
-            },
-            h,
-          ),
           textFieldView(
             {
               id: 'email',
@@ -168,7 +146,7 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
               id: 'password',
               label: 'Password',
               type: 'password',
-              autocomplete: 'new-password',
+              autocomplete: 'current-password',
               value: Redacted.value(model.password),
               onInput: value =>
                 Message.UpdatedPassword({ value: makePassword(value) }),
@@ -176,7 +154,7 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
             h,
           ),
           submitButtonView(
-            isSubmitting(model.submission) ? 'Registering…' : 'Register',
+            isSubmitting(model.submission) ? 'Logging in…' : 'Log in',
             !canSubmit(model),
             h,
           ),
@@ -185,8 +163,11 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
       h.p(
         [h.Class(formStyles.footer)],
         [
-          'Already registered? ',
-          h.a([h.Href(signInRouter()), h.Class(formStyles.link)], ['Sign in']),
+          'New to Tulsi? ',
+          h.a(
+            [h.Href(registerRouter()), h.Class(formStyles.link)],
+            ['Register'],
+          ),
         ],
       ),
     ],

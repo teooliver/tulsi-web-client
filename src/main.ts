@@ -6,13 +6,13 @@ import { Url } from 'foldkit/url'
 import { BrowserKeyValueStore } from '@effect/platform-browser'
 
 import { type Api } from './api/client'
-import { RedirectToHome, RedirectToSignIn } from './command'
+import { RedirectToHome, RedirectToLogIn } from './command'
 import { SESSION_STORAGE_KEY } from './constant'
 import { Session, StoredSessionJson, makeSession } from './domain/session'
 import { Message } from './message'
-import { Model, SignedIn, SignedOut } from './model'
+import { LoggedIn, LoggedOut, Model } from './model'
 import { AppRoute, urlToAppRoute } from './route'
-import { type UpdateReturn, bootSignedIn, verifySession } from './update'
+import { type UpdateReturn, bootLoggedIn, verifySession } from './update'
 
 // FLAGS
 
@@ -49,12 +49,12 @@ export const init: Runtime.RoutingApplicationInit<
     onNone: () =>
       Match.value(route).pipe(
         withInitReturn,
-        Match.tag('SignIn', 'Register', 'NotFound', route => ({
-          model: SignedOut.init(route),
+        Match.tag('LogIn', 'Register', 'NotFound', route => ({
+          model: LoggedOut.init(route),
         })),
         Match.orElse(() => ({
-          model: SignedOut.init(AppRoute.SignIn()),
-          commands: [RedirectToSignIn()],
+          model: LoggedOut.init(AppRoute.LogIn()),
+          commands: [RedirectToLogIn()],
         })),
       ),
 
@@ -71,21 +71,21 @@ export const init: Runtime.RoutingApplicationInit<
           'Projects',
           'NotFound',
           route => {
-            const signedInBoot = bootSignedIn(route, session)
+            const loggedInBoot = bootLoggedIn(route, session)
             return {
-              model: signedInBoot.model,
+              model: loggedInBoot.model,
               commands: [
-                ...verifySession(signedInBoot.model),
-                ...(signedInBoot.commands ?? []),
+                ...verifySession(loggedInBoot.model),
+                ...(loggedInBoot.commands ?? []),
               ],
             }
           },
         ),
         Match.orElse(() => {
-          const signedInModel = SignedIn.init(AppRoute.Home(), session)
+          const loggedInModel = LoggedIn.init(AppRoute.Home(), session)
           return {
-            model: signedInModel,
-            commands: [...verifySession(signedInModel), RedirectToHome()],
+            model: loggedInModel,
+            commands: [...verifySession(loggedInModel), RedirectToHome()],
           }
         }),
       ),

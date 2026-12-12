@@ -6,7 +6,7 @@ import { Dialog } from '@foldkit/ui'
 
 import { Board, Project } from '../../api/generated'
 import { Session } from '../../domain/session'
-import { SignedInRoute } from '../../route'
+import { LoggedInRoute } from '../../route'
 import { ApiData } from '../../ui/remoteData'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
@@ -23,8 +23,8 @@ export type BoardList = ApiData<ReadonlyArray<Board>>
 export const ProjectList = ApiData(Schema.Array(Project))
 export type ProjectList = ApiData<ReadonlyArray<Project>>
 
-export const Model = taggedStruct('SignedIn', {
-  route: SignedInRoute,
+export const Model = taggedStruct('LoggedIn', {
+  route: LoggedInRoute,
   session: Session,
   boardList: BoardList.schema,
   newBoard: NewBoard.Model,
@@ -40,7 +40,7 @@ export type Model = typeof Model.Type
 
 // INIT
 
-export const init = (route: SignedInRoute, session: Session): Model =>
+export const init = (route: LoggedInRoute, session: Session): Model =>
   Model({
     route,
     session,

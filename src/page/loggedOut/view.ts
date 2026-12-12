@@ -1,22 +1,22 @@
 import { Match } from 'effect'
 import { Submodel } from 'foldkit'
 
-import { signInRouter } from '../../route'
+import { logInRouter } from '../../route'
 import { notFoundView } from '../notFound'
 import { Message } from './message'
 import { Model } from './model'
+import * as LogIn from './page/logIn'
 import * as Register from './page/register'
-import * as SignIn from './page/signIn'
 
 export const view = Submodel.defineView<Model, Message>((model, h) =>
   Match.value(model.route).pipe(
     Match.tagsExhaustive({
-      SignIn: () =>
+      LogIn: () =>
         h.submodel({
-          slotId: 'sign-in',
-          model: model.signInModel,
-          view: SignIn.view,
-          toParentMessage: message => Message.GotSignInMessage({ message }),
+          slotId: 'log-in',
+          model: model.logInModel,
+          view: LogIn.view,
+          toParentMessage: message => Message.GotLogInMessage({ message }),
         }),
       Register: () =>
         h.submodel({
@@ -26,7 +26,7 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
           toParentMessage: message => Message.GotRegisterMessage({ message }),
         }),
       NotFound: ({ path }) =>
-        notFoundView(path, signInRouter(), 'Go to sign in', h),
+        notFoundView(path, logInRouter(), 'Go to log in', h),
     }),
   ),
 )

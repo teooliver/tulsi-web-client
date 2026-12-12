@@ -8,7 +8,7 @@ import { BrowserKeyValueStore } from '@effect/platform-browser'
 import { SESSION_STORAGE_KEY } from './constant'
 import { Session, StoredSessionJson, toStoredSession } from './domain/session'
 import { Message } from './message'
-import { homeRouter, signInRouter } from './route'
+import { homeRouter, logInRouter } from './route'
 
 // SESSION
 
@@ -68,9 +68,9 @@ export const LoadExternal = Command.define('LoadExternal', {
     load(href).pipe(Effect.as(Message.CompletedLoadExternal())),
 })
 
-export const RedirectToSignIn = Command.define('RedirectToSignIn', {
+export const RedirectToLogIn = Command.define('RedirectToLogIn', {
   messages: [Message.CompletedNavigateInternal],
-  execute: replaceUrl(signInRouter()).pipe(
+  execute: replaceUrl(logInRouter()).pipe(
     Effect.as(Message.CompletedNavigateInternal()),
   ),
 })

@@ -15,7 +15,7 @@ import * as TaskPage from './task'
 // MESSAGE
 
 export const Message = defineMessageUnion({
-  ClickedSignOut: {},
+  ClickedLogOut: {},
   ClickedRetryFetchBoards: {},
   ClickedRetryFetchProjects: {},
   SucceededFetchCurrentUser: { user: User },
@@ -39,6 +39,6 @@ export type Message = typeof Message.Type
 // OUT MESSAGE
 
 export const OutMessage = defineMessageUnion({
-  RequestedSignOut: {},
+  RequestedLogOut: {},
 })
 export type OutMessage = typeof OutMessage.Type
