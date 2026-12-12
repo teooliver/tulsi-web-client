@@ -1,5 +1,7 @@
 # Sign out on a rejected access token through the API client, not OutMessages
 
+**Superseded** by [ADR 0005](./0005-access-token-in-memory-with-refresh-cookie.md): the API client now keeps the access token and refreshes it, so update no longer compares tokens.
+
 When the API rejects a signed-in request with a 401, the User's Session is
 over and the app signs them out. The signed-in API client
 (`api.authorized(token)` in `src/api/client.ts`) reports the token of every

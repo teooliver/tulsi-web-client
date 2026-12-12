@@ -52,15 +52,15 @@ See `docs/adr/0001-api-client-generation.md` for why it works this way.
 - `src/api/client.ts` owns everything else:
   - `Api`, the shared client provided once as a Foldkit Resource in
     `entry.ts` (base URL from `VITE_API_URL`, default `http://localhost:8080`).
-    Use `api.anonymous` for Log in and register, `api.authorized(token)` for
-    everything else.
+    It owns the access token (see Session below): use `api.logIn`,
+    `api.register`, `api.restoreSession` and `api.logOut` for the Session,
+    and `api.authorized` for everything else.
   - `toApiError`, which maps every failure into the `ApiError` union
     (`Unauthorized | NotFound | Conflict | BadRequest | ServerError |
 NetworkError | InvalidResponse`).
-  - `rejectedTokens`, the stream of access tokens the API rejected with a 401
-    (see Session below).
-- API calls are Commands: yield `authorizedApi(token)` (or `Api` and its
-  `anonymous` client for Log in and register), call the generated functions,
+  - `endedSessions`, the stream of Sessions the API ended (see Session below).
+- API calls are Commands: yield `authorizedApi` (or `Api` for the Session
+  operations), call the generated functions,
   and end with `.pipe(catchApiError(error => Message.FailedX({ error })))`.
   Inside an Effect that combines several calls, `Effect.catch(failWithApiError)`
   keeps each failure as an `ApiError`. An update whose Commands use `Api`
@@ -74,18 +74,27 @@ Api>`).
 
 ## Session
 
-- The Model is `LoggedOut | LoggedIn { session }`. The Session holds the access
-  token as `Redacted` (`AccessToken` in `src/domain/session.ts`) so devtools and
-  logs never show it. Passwords typed into forms are `Redacted` too.
-- The Session is read from localStorage at startup (Flags in `src/main.ts`) and
-  written or cleared only by the `SaveSession` / `ClearSession` Commands.
-- A 401 from any authorized request signs the User out, and Submodels do not
-  handle it themselves: to them `Unauthorized` is an ordinary failure. The
-  client reports the rejected token on `rejectedTokens`, a root Subscription
-  turns it into `ExpiredSession { token }`, and the root update logs the User out only
-  if it is the current Session's token. A restored Session is checked with
-  `/auth/me`, which goes through the same path. A 401 from Log in is a form
-  error. See `docs/adr/0004-session-expiry-through-the-api-client.md`.
+See `docs/adr/0005-access-token-in-memory-with-refresh-cookie.md`.
+
+- The Model is `Restoring { route } | LoggedOut | LoggedIn { session }`. The
+  Session is just the logged-in User. Passwords typed into forms are
+  `Redacted`.
+- The access token is kept only in memory, inside the API client, never in the
+  Model or in storage, and Commands never pass it around. The refresh token is
+  an httpOnly cookie that JavaScript can't read; every request uses
+  `credentials: 'include'` so the browser keeps and sends it.
+- A page load starts in `Restoring` (a loading view) and calls
+  `/auth/refresh`: the app on success, the Log in page otherwise. It also
+  removes the Session an earlier client stored in localStorage.
+- On a 401, the client refreshes the token and retries the request once. One
+  refresh serves every request rejected with the same token, because the API
+  revokes all of a User's refresh tokens when one is reused. When the refresh
+  is rejected, or the retry still gets a 401, the client reports it on
+  `endedSessions`; a root Subscription turns that into `ExpiredSession` and
+  the root update shows the Log in page. Submodels never handle this: to them
+  `Unauthorized` is an ordinary failure. A 401 from Log in is a form error.
+- Log out calls `POST /auth/logout` (the `LogOut` Command) so the refresh
+  token stops working, then shows the Log in page.
 
 ## Styling
 
