@@ -27,7 +27,7 @@ export const grace: User = {
   updated_at: '2026-11-24T10:00:00Z',
 }
 
-export const adaSession: Session = makeSession({ token: 'jwt', user: ada })
+export const adaSession: Session = makeSession(ada)
 
 export const roadmap: Board = {
   id: '0b8e2f4a-6c1d-4e3b-9a7f-2d5c8e1f4a60',

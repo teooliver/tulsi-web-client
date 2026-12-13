@@ -3,41 +3,37 @@ import { Subscription } from 'foldkit'
 
 import { Api } from './api/client'
 import { Message } from './message'
-import { Model, SignedIn } from './model'
+import { LoggedIn, Model } from './model'
 
-const signedInSubscriptions = Subscription.lift(SignedIn.subscriptions)<
+const loggedInSubscriptions = Subscription.lift(LoggedIn.subscriptions)<
   Model,
   Message
 >({
   read: model =>
     Match.value(model).pipe(
       Match.tagsExhaustive({
-        SignedOut: () => Option.none(),
-        SignedIn: signedInModel => Option.some(signedInModel),
+        Restoring: () => Option.none(),
+        LoggedOut: () => Option.none(),
+        LoggedIn: loggedInModel => Option.some(loggedInModel),
       }),
     ),
-  toParentMessage: message => Message.GotSignedInMessage({ message }),
+  toParentMessage: message => Message.GotLoggedInMessage({ message }),
 })
 
-/**
- * While a User is signed in, every access token the API rejects is reported.
- * update decides whether it is the current Session's token.
- */
-const sessionExpirySubscriptions = Subscription.make<Model, Message, Api>()(
+/** While a User is logged in, reports when the API ends their Session. */
+const sessionEndSubscriptions = Subscription.make<Model, Message, Api>()(
   entry => ({
-    sessionExpiry: entry(
-      { isSignedIn: Schema.Boolean },
+    sessionEnd: entry(
+      { isLoggedIn: Schema.Boolean },
       {
         modelToDependencies: model => ({
-          isSignedIn: model._tag === 'SignedIn',
+          isLoggedIn: model._tag === 'LoggedIn',
         }),
-        dependenciesToStream: ({ isSignedIn }) =>
-          isSignedIn
+        dependenciesToStream: ({ isLoggedIn }) =>
+          isLoggedIn
             ? Stream.unwrap(
                 Effect.map(Api, api =>
-                  Stream.map(api.rejectedTokens, token =>
-                    Message.ExpiredSession({ token }),
-                  ),
+                  Stream.map(api.endedSessions, () => Message.ExpiredSession()),
                 ),
               )
             : Stream.empty,
@@ -47,6 +43,6 @@ const sessionExpirySubscriptions = Subscription.make<Model, Message, Api>()(
 )
 
 export const subscriptions = Subscription.aggregate(
-  signedInSubscriptions,
-  sessionExpirySubscriptions,
+  loggedInSubscriptions,
+  sessionEndSubscriptions,
 )

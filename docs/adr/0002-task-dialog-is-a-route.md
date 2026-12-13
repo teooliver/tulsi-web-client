@@ -31,7 +31,7 @@ Back from the Board opens the Task again. Trello works the same way.
 - Opening or closing a Task over its Board does not fetch the Board again, and
   moving from the dialog to the Task page does not fetch the Task again.
   `changeRoute` compares the previous route with the new one to decide (see
-  `wasShown` in `src/page/signedIn/update.ts`).
+  `wasShown` in `src/page/loggedIn/update.ts`).
 - Board and BoardTask render through the same view function, so the Board's
   DOM (and its scroll position) survives opening and closing the dialog.
 - A route-driven close does not navigate. Only a close a person makes (the

@@ -6,10 +6,13 @@ import {
   Option,
   PubSub,
   Redacted,
+  Ref,
   Schema,
+  Semaphore,
   Stream,
 } from 'effect'
 import {
+  FetchHttpClient,
   HttpClient,
   HttpClientError,
   HttpClientRequest,
@@ -18,7 +21,7 @@ import {
 import { Http } from 'foldkit'
 import { defineTaggedUnion } from 'foldkit/schema'
 
-import { type TulsiApi, make } from './generated'
+import { type AuthResponse, type TulsiApi, make } from './generated'
 
 // CONFIG
 
@@ -108,40 +111,171 @@ export const toApiError = (error: unknown): Effect.Effect<ApiError> => {
 
 const UNAUTHORIZED_STATUS = 401
 
-export type ApiClient = Readonly<{
-  anonymous: TulsiApi
-  authorized: (token: Redacted.Redacted<string>) => TulsiApi
-  /** Each access token the API rejected with a 401, as it happens. */
-  rejectedTokens: Stream.Stream<Redacted.Redacted<string>>
-}>
+const ACCESS_TOKEN_LABEL = 'access token'
 
+/** Kept only inside the client, never in the Model or in storage. */
+type AccessToken = Redacted.Redacted<string>
+
+type LogInPayload = Parameters<TulsiApi['login']>[0]['payload']
+type RegisterPayload = Parameters<TulsiApi['register']>[0]['payload']
+
+/** Lets the browser store and send the httpOnly `refresh_token` cookie on
+ * cross-origin requests. The cookie's `Path=/auth` keeps it off the rest. */
+const REQUEST_INIT: globalThis.RequestInit = { credentials: 'include' }
+
+/**
+ * The one client for the Tulsi API. It owns the access token: `logIn`,
+ * `register` and `restoreSession` start a Session and return its User,
+ * `authorized` adds the token to every request, and `logOut` ends it.
+ *
+ * When an authorized request gets a 401, the client refreshes the access
+ * token with the `refresh_token` cookie and retries the request once. One
+ * refresh serves every request rejected with the same token. When the API
+ * rejects the refresh, or the retried request, the Session is over: the
+ * client forgets the token and reports it on `endedSessions`.
+ */
 export const makeApiClient = (
   httpClient: HttpClient.HttpClient,
   baseUrl: string,
-): Effect.Effect<ApiClient> =>
-  Effect.map(PubSub.unbounded<Redacted.Redacted<string>>(), rejected => {
-    const base = httpClient.pipe(
+) =>
+  Effect.gen(function* () {
+    const accessToken = yield* Ref.make(Option.none<AccessToken>())
+    const refreshPermit = yield* Semaphore.make(1)
+    const ended = yield* PubSub.unbounded<void>()
+
+    const withCredentials = httpClient.pipe(
+      HttpClient.transform(response =>
+        Effect.provideService(
+          response,
+          FetchHttpClient.RequestInit,
+          REQUEST_INIT,
+        ),
+      ),
+    )
+    const base = withCredentials.pipe(
       HttpClient.mapRequest(HttpClientRequest.prependUrl(baseUrl)),
       HttpClient.mapRequest(HttpClientRequest.acceptJson),
     )
-    const reportRejected =
-      (token: Redacted.Redacted<string>) =>
-      (response: HttpClientResponse.HttpClientResponse) =>
-        response.status === UNAUTHORIZED_STATUS
-          ? PubSub.publish(rejected, token)
-          : Effect.void
-    return {
-      anonymous: make(base),
-      authorized: token =>
-        make(
-          base.pipe(
-            HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
-            HttpClient.tap(reportRejected(token)),
+    const anonymous = make(base)
+
+    const startSession = (response: AuthResponse) =>
+      Effect.as(
+        Ref.set(
+          accessToken,
+          Option.some(
+            Redacted.make(response.token, { label: ACCESS_TOKEN_LABEL }),
           ),
         ),
-      rejectedTokens: Stream.fromPubSub(rejected),
+        response.user,
+      )
+
+    const endSession = Effect.andThen(
+      Ref.set(accessToken, Option.none()),
+      PubSub.publish(ended, undefined),
+    )
+
+    /** Ends the Session only if `token` is still its token, so a late 401
+     * never ends a newer Session. */
+    const endSessionOf = (token: AccessToken) =>
+      Effect.flatMap(Ref.get(accessToken), current =>
+        Option.contains(current, token) ? endSession : Effect.void,
+      )
+
+    /** A new access token and User from the refresh cookie, or None when the
+     * API rejects the cookie. */
+    const requestRefresh = anonymous.refresh(undefined).pipe(
+      Effect.map(Option.some),
+      Effect.catch(error =>
+        Effect.flatMap(toApiError(error), apiError =>
+          apiError._tag === 'Unauthorized'
+            ? Effect.succeedNone
+            : Effect.fail(error),
+        ),
+      ),
+    )
+
+    /** The token to retry with after `rejected` got a 401. Only the first
+     * request rejected with a token refreshes; the others find the new one. */
+    const tokenAfterRejection = (rejected: AccessToken) =>
+      refreshPermit.withPermits(1)(
+        Effect.gen(function* () {
+          const current = yield* Ref.get(accessToken)
+          if (Option.isNone(current) || current.value !== rejected) {
+            return current
+          }
+          const maybeRefreshed = yield* requestRefresh
+          if (Option.isNone(maybeRefreshed)) {
+            yield* endSession
+            return Option.none<AccessToken>()
+          }
+          yield* startSession(maybeRefreshed.value)
+          return yield* Ref.get(accessToken)
+        }),
+      )
+
+    /** Sends a request `base` has already prepared, with the current token. */
+    const sendAuthorized = (request: HttpClientRequest.HttpClientRequest) =>
+      Effect.gen(function* () {
+        const maybeToken = yield* Ref.get(accessToken)
+        if (Option.isNone(maybeToken)) {
+          return yield* withCredentials.execute(request)
+        }
+        const sendWith = (token: AccessToken) =>
+          withCredentials.execute(
+            request.pipe(HttpClientRequest.bearerToken(token)),
+          )
+
+        const response = yield* sendWith(maybeToken.value)
+        if (response.status !== UNAUTHORIZED_STATUS) {
+          return response
+        }
+        const maybeRetryToken = yield* tokenAfterRejection(maybeToken.value)
+        if (Option.isNone(maybeRetryToken)) {
+          return response
+        }
+        const retried = yield* sendWith(maybeRetryToken.value)
+        if (retried.status === UNAUTHORIZED_STATUS) {
+          yield* refreshPermit.withPermits(1)(
+            endSessionOf(maybeRetryToken.value),
+          )
+        }
+        return retried
+      })
+
+    const authorized = make(
+      base.pipe(HttpClient.transform((_, request) => sendAuthorized(request))),
+    )
+
+    return {
+      authorized,
+      logIn: (payload: LogInPayload) =>
+        Effect.flatMap(anonymous.login({ payload }), startSession),
+      register: (payload: RegisterPayload) =>
+        Effect.flatMap(anonymous.register({ payload }), startSession),
+      /** Starts a Session from the refresh cookie alone, as on page load.
+       * Fails with Unauthorized when there is no Session to restore. */
+      restoreSession: refreshPermit.withPermits(1)(
+        Effect.flatMap(requestRefresh, maybeRefreshed =>
+          Option.match(maybeRefreshed, {
+            onNone: () => Effect.fail(ApiError.Unauthorized()),
+            onSome: startSession,
+          }),
+        ),
+      ),
+      /** Revokes the refresh cookie, and forgets the access token even if
+       * that request fails. */
+      logOut: refreshPermit.withPermits(1)(
+        anonymous
+          .logout(undefined)
+          .pipe(Effect.ensuring(Ref.set(accessToken, Option.none()))),
+      ),
+      /** Each time the API ends the Session, as it happens. */
+      endedSessions: Stream.fromPubSub(ended),
     }
   })
+
+export type ApiClient = Effect.Success<ReturnType<typeof makeApiClient>>
+export type AuthorizedApi = ApiClient['authorized']
 
 export class Api extends Context.Service<Api, ApiClient>()('Api') {
   static readonly layer = Layer.effect(
@@ -155,11 +289,9 @@ export class Api extends Context.Service<Api, ApiClient>()('Api') {
 
 // COMMANDS
 
-/** The client for requests made as the signed-in User. */
-export const authorizedApi = (
-  token: Redacted.Redacted<string>,
-): Effect.Effect<TulsiApi, never, Api> =>
-  Effect.map(Api, api => api.authorized(token))
+/** The client for requests made as the logged-in User. */
+export const authorizedApi: Effect.Effect<AuthorizedApi, never, Api> =
+  Effect.map(Api, api => api.authorized)
 
 /** Turns a failed call's error into an ApiError, keeping it as a failure. Use
  * it inside an Effect that combines several calls. */

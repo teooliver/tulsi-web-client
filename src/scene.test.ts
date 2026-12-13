@@ -12,53 +12,53 @@ import {
 } from 'foldkit/scene'
 import { describe, test } from 'vitest'
 
-import {
-  ClearSession,
-  RedirectToHome,
-  RedirectToSignIn,
-  SaveSession,
-} from './command'
+import { LogOut, RedirectToHome, RedirectToLogIn } from './command'
 import { Message } from './message'
-import { SignedIn, SignedOut } from './model'
-import { SignIn, Message as SignInMessage } from './page/signedOut/page/signIn'
+import { LoggedIn, LoggedOut, Restoring } from './model'
+import { LogIn, Message as LogInMessage } from './page/loggedOut/page/logIn'
 import { AppRoute } from './route'
 import { adaSession } from './testing/fixture'
 import { update } from './update'
 import { view } from './view'
 
 describe('session flow', () => {
-  test('signing in saves the Session and lands on Home', () => {
+  test('a page load shows that it is loading, not Log in, until the API answers', () => {
     scene(
       { update, view },
-      given(SignedOut.init(AppRoute.SignIn())),
+      given(Restoring({ route: AppRoute.Home() })),
+      expect(role('status')).toHaveText('Loading…'),
+      expect(role('heading', { name: 'Log in' })).not.toExist(),
+    )
+  })
+
+  test('logging in lands on Home', () => {
+    scene(
+      { update, view },
+      given(LoggedOut.init(AppRoute.LogIn())),
       type(label('Email'), 'ada@example.com'),
       type(label('Password'), 'secret'),
       submit(role('form')),
       Command.resolve(
-        SignIn,
-        SignInMessage.SucceededSignIn({ session: adaSession }),
+        LogIn,
+        LogInMessage.SucceededLogIn({ session: adaSession }),
       ),
-      Command.expectExact(SaveSession, RedirectToHome),
-      Command.resolveAll(
-        [SaveSession, Message.SucceededSaveSession()],
-        [RedirectToHome, Message.CompletedNavigateInternal()],
-      ),
+      Command.resolve(RedirectToHome, Message.CompletedNavigateInternal()),
       expect(role('heading', { name: 'Welcome, Ada.' })).toExist(),
-      expect(text('Signed in as ada@example.com')).toExist(),
+      expect(text('Logged in as ada@example.com')).toExist(),
     )
   })
 
-  test('signing out clears the Session and returns to sign in', () => {
+  test('logging out returns to Log in', () => {
     scene(
       { update, view },
-      given(SignedIn.init(AppRoute.Home(), adaSession)),
-      click(role('button', { name: 'Sign out' })),
-      Command.expectExact(ClearSession, RedirectToSignIn),
+      given(LoggedIn.init(AppRoute.Home(), adaSession)),
+      click(role('button', { name: 'Log out' })),
+      Command.expectExact(LogOut, RedirectToLogIn),
       Command.resolveAll(
-        [ClearSession, Message.SucceededClearSession()],
-        [RedirectToSignIn, Message.CompletedNavigateInternal()],
+        [LogOut, Message.CompletedLogOut()],
+        [RedirectToLogIn, Message.CompletedNavigateInternal()],
       ),
-      expect(role('heading', { name: 'Sign in' })).toExist(),
+      expect(role('heading', { name: 'Log in' })).toExist(),
     )
   })
 })

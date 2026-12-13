@@ -1,25 +1,40 @@
 import { Option } from 'effect'
+import { AsyncData } from 'foldkit'
 import { Command, given, message, model, story } from 'foldkit/story'
 import { describe, expect, test } from 'vitest'
 
 import { Dialog } from '@foldkit/ui'
 
 import { ApiError } from './api/client'
-import { ClearSession, RedirectToHome, RedirectToSignIn } from './command'
-import { makeAccessToken } from './domain/session'
+import {
+  ForgetStoredSession,
+  LogError,
+  LogOut,
+  RedirectToHome,
+  RedirectToLogIn,
+  RestoreSession,
+} from './command'
 import { init } from './main'
 import { Message } from './message'
-import { SignedIn, SignedOut } from './model'
-import { FetchBoard } from './page/signedIn/boardDetail/command'
+import { LoggedIn, LoggedOut, Restoring } from './model'
+import {
+  FetchBoard,
+  WaitBeforeBoardLoadingNotice,
+} from './page/loggedIn/boardDetail/command'
 import {
   FetchBoards,
-  FetchCurrentUser,
   FetchProjects,
-} from './page/signedIn/command'
-import { Message as SignedInMessage } from './page/signedIn/message'
-import { FetchTask } from './page/signedIn/task/command'
-import { AppRoute } from './route'
-import { ada, adaSession, launch, roadmap, writeSpec } from './testing/fixture'
+  WaitBeforeBoardsLoadingNotice,
+  WaitBeforeProjectsLoadingNotice,
+} from './page/loggedIn/command'
+import { Message as LoggedInMessage } from './page/loggedIn/message'
+import {
+  FetchTask,
+  WaitBeforeTaskLoadingNotice,
+} from './page/loggedIn/task/command'
+import { AppRoute, urlToAppRoute } from './route'
+import { adaSession, launch, roadmap, writeSpec } from './testing/fixture'
+import * as RemoteData from './ui/remoteData'
 import { update } from './update'
 
 const url = (pathname: string) => ({
@@ -31,107 +46,151 @@ const url = (pathname: string) => ({
   hash: Option.none(),
 })
 
+const restoringAt = (pathname: string) =>
+  Restoring({ route: urlToAppRoute(url(pathname)) })
+
 describe('init', () => {
-  test('without a Session, Home redirects to sign in', () => {
-    const init_ = init({ maybeSession: Option.none() }, url('/'))
-    expect(init_.model._tag).toBe('SignedOut')
+  test('a page load asks the API for a Session and shows it is loading', () => {
+    const init_ = init(url('/boards'))
+    expect(init_.model).toEqual(Restoring({ route: AppRoute.Boards() }))
     expect(init_.commands?.map(command => command.name)).toEqual([
-      RedirectToSignIn.name,
+      ForgetStoredSession.name,
+      RestoreSession.name,
     ])
   })
+})
 
-  test('a restored Session is verified against the API', () => {
-    const init_ = init({ maybeSession: Option.some(adaSession) }, url('/'))
-    expect(init_.model._tag).toBe('SignedIn')
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
-    ])
+const commandNames = (return_: ReturnType<typeof update>) =>
+  return_.commands?.map(command => command.name) ?? []
+
+const restoredSession = Message.SucceededRestoreSession({ session: adaSession })
+
+const noSession = Message.FailedRestoreSession({
+  error: ApiError.Unauthorized(),
+})
+
+describe('restoring a Session', () => {
+  test('a restored Session on Home shows Home', () => {
+    const restored = update(restoringAt('/'), restoredSession)
+    expect(restored.model).toEqual(LoggedIn.init(AppRoute.Home(), adaSession))
+    expect(commandNames(restored)).toEqual([])
   })
 
-  test('a restored Session on Boards verifies it and fetches the Boards', () => {
-    const init_ = init(
-      { maybeSession: Option.some(adaSession) },
-      url('/boards'),
-    )
-    expect(init_.model._tag === 'SignedIn' && init_.model.route).toEqual(
+  test('a restored Session on Boards fetches the Boards', () => {
+    const restored = update(restoringAt('/boards'), restoredSession)
+    expect(restored.model._tag === 'LoggedIn' && restored.model.route).toEqual(
       AppRoute.Boards(),
     )
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
+    expect(commandNames(restored)).toEqual([
       FetchBoards.name,
+      WaitBeforeBoardsLoadingNotice.name,
     ])
   })
 
-  test('a restored Session on Projects verifies it and fetches the Projects', () => {
-    const init_ = init(
-      { maybeSession: Option.some(adaSession) },
-      url('/projects'),
-    )
-    expect(init_.model._tag === 'SignedIn' && init_.model.route).toEqual(
-      AppRoute.Projects(),
-    )
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
+  test('a restored Session on Projects fetches the Projects', () => {
+    const restored = update(restoringAt('/projects'), restoredSession)
+    expect(commandNames(restored)).toEqual([
       FetchProjects.name,
+      WaitBeforeProjectsLoadingNotice.name,
     ])
   })
 
   test('a restored Session on a Board fetches that Board', () => {
-    const init_ = init(
-      { maybeSession: Option.some(adaSession) },
-      url(`/boards/${roadmap.id}`),
+    const restored = update(
+      restoringAt(`/boards/${roadmap.id}`),
+      restoredSession,
     )
-    expect(init_.model._tag === 'SignedIn' && init_.model.route).toEqual(
+    expect(restored.model._tag === 'LoggedIn' && restored.model.route).toEqual(
       AppRoute.Board({ boardId: roadmap.id }),
     )
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
+    expect(commandNames(restored)).toEqual([
       FetchBoard.name,
+      WaitBeforeBoardLoadingNotice.name,
     ])
   })
 
   test('a restored Session on a Task over its Board fetches both', () => {
-    const init_ = init(
-      { maybeSession: Option.some(adaSession) },
-      url(`/boards/${roadmap.id}/tasks/${writeSpec.id}`),
+    const restored = update(
+      restoringAt(`/boards/${roadmap.id}/tasks/${writeSpec.id}`),
+      restoredSession,
     )
-    expect(init_.model._tag === 'SignedIn' && init_.model.route).toEqual(
-      AppRoute.BoardTask({
-        boardId: roadmap.id,
-        taskIdOrReference: writeSpec.id,
-      }),
-    )
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
+    expect(commandNames(restored)).toEqual([
       FetchBoard.name,
+      WaitBeforeBoardLoadingNotice.name,
       FetchTask.name,
+      WaitBeforeTaskLoadingNotice.name,
       Dialog.ShowDialog.name,
     ])
   })
 
   test('a restored Session on a Task page fetches that Task', () => {
-    const init_ = init(
-      { maybeSession: Option.some(adaSession) },
-      url(`/tasks/${writeSpec.id}`),
+    const restored = update(
+      restoringAt(`/tasks/${writeSpec.id}`),
+      restoredSession,
     )
-    expect(init_.model._tag === 'SignedIn' && init_.model.route).toEqual(
-      AppRoute.Task({ taskIdOrReference: writeSpec.id }),
-    )
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
+    expect(commandNames(restored)).toEqual([
       FetchTask.name,
+      WaitBeforeTaskLoadingNotice.name,
     ])
   })
 
-  test('a restored Session on the sign in page redirects Home', () => {
-    const init_ = init(
-      { maybeSession: Option.some(adaSession) },
-      url('/sign-in'),
+  test('a restored Session on the Log in page redirects Home', () => {
+    const restored = update(restoringAt('/log-in'), restoredSession)
+    expect(restored.model).toEqual(LoggedIn.init(AppRoute.Home(), adaSession))
+    expect(commandNames(restored)).toEqual([RedirectToHome.name])
+  })
+
+  test('without a Session, Home redirects to Log in', () => {
+    const notRestored = update(restoringAt('/'), noSession)
+    expect(notRestored.model).toEqual(LoggedOut.init(AppRoute.LogIn()))
+    expect(commandNames(notRestored)).toEqual([RedirectToLogIn.name])
+  })
+
+  test('without a Session, Register stays on Register', () => {
+    const notRestored = update(restoringAt('/register'), noSession)
+    expect(notRestored.model).toEqual(LoggedOut.init(AppRoute.Register()))
+    expect(commandNames(notRestored)).toEqual([])
+  })
+
+  test('a refresh that fails for another reason shows Log in and logs the error', () => {
+    const failed = update(
+      restoringAt('/'),
+      Message.FailedRestoreSession({ error: ApiError.NetworkError() }),
     )
-    expect(init_.commands?.map(command => command.name)).toEqual([
-      FetchCurrentUser.name,
-      RedirectToHome.name,
-    ])
+    expect(failed.model).toEqual(LoggedOut.init(AppRoute.LogIn()))
+    expect(commandNames(failed)).toEqual([RedirectToLogIn.name, LogError.name])
+  })
+
+  test('moving to another page while restoring restores to that page', () => {
+    story(
+      update,
+      given(restoringAt('/')),
+      message(Message.ChangedUrl({ url: url('/projects') })),
+      Command.expectNone(),
+      message(restoredSession),
+      Command.expectExact(FetchProjects, WaitBeforeProjectsLoadingNotice),
+      Command.resolve(
+        FetchProjects,
+        LoggedInMessage.SucceededFetchProjects({ projects: [launch] }),
+      ),
+      Command.resolve(
+        WaitBeforeProjectsLoadingNotice,
+        LoggedInMessage.CompletedWaitBeforeProjectsLoadingNotice(),
+      ),
+    )
+  })
+
+  test('a restored Session after the app has started is ignored', () => {
+    const loggedOut = LoggedOut.init(AppRoute.LogIn())
+    story(
+      update,
+      given(loggedOut),
+      message(restoredSession),
+      Command.expectNone(),
+      model(model => {
+        expect(model).toEqual(loggedOut)
+      }),
+    )
   })
 })
 
@@ -139,19 +198,23 @@ describe('update', () => {
   test('moving to Boards fetches the Boards', () => {
     story(
       update,
-      given(SignedIn.init(AppRoute.Home(), adaSession)),
+      given(LoggedIn.init(AppRoute.Home(), adaSession)),
       message(Message.ChangedUrl({ url: url('/boards') })),
-      Command.expectExact(FetchBoards),
+      Command.expectExact(FetchBoards, WaitBeforeBoardsLoadingNotice),
       model(model => {
         expect(model.route).toEqual(AppRoute.Boards())
       }),
       Command.resolve(
         FetchBoards,
-        SignedInMessage.SucceededFetchBoards({ boards: [] }),
+        LoggedInMessage.SucceededFetchBoards({ boards: [] }),
+      ),
+      Command.resolve(
+        WaitBeforeBoardsLoadingNotice,
+        LoggedInMessage.CompletedWaitBeforeBoardsLoadingNotice(),
       ),
       model(model => {
-        expect(model._tag === 'SignedIn' && model.boardList).toEqual(
-          SignedIn.BoardList.Success({ data: [] }),
+        expect(model._tag === 'LoggedIn' && model.boardList).toEqual(
+          RemoteData.unkeyed(AsyncData.Success({ data: [] })),
         )
       }),
     )
@@ -160,103 +223,84 @@ describe('update', () => {
   test('moving to Projects fetches the Projects', () => {
     story(
       update,
-      given(SignedIn.init(AppRoute.Home(), adaSession)),
+      given(LoggedIn.init(AppRoute.Home(), adaSession)),
       message(Message.ChangedUrl({ url: url('/projects') })),
-      Command.expectExact(FetchProjects),
+      Command.expectExact(FetchProjects, WaitBeforeProjectsLoadingNotice),
       model(model => {
         expect(model.route).toEqual(AppRoute.Projects())
       }),
       Command.resolve(
         FetchProjects,
-        SignedInMessage.SucceededFetchProjects({ projects: [launch] }),
+        LoggedInMessage.SucceededFetchProjects({ projects: [launch] }),
+      ),
+      Command.resolve(
+        WaitBeforeProjectsLoadingNotice,
+        LoggedInMessage.CompletedWaitBeforeProjectsLoadingNotice(),
       ),
       model(model => {
-        expect(model._tag === 'SignedIn' && model.projectList).toEqual(
-          SignedIn.ProjectList.Success({ data: [launch] }),
+        expect(model._tag === 'LoggedIn' && model.projectList).toEqual(
+          RemoteData.unkeyed(AsyncData.Success({ data: [launch] })),
         )
       }),
     )
   })
 
-  test('a rejected access token of the current Session signs the User out', () => {
+  test('a Session the API ended shows Log in', () => {
     story(
       update,
-      given(SignedIn.init(AppRoute.Home(), adaSession)),
-      message(Message.ExpiredSession({ token: adaSession.token })),
-      Command.expectExact(ClearSession, RedirectToSignIn),
+      given(LoggedIn.init(AppRoute.Home(), adaSession)),
+      message(Message.ExpiredSession()),
+      Command.expectExact(RedirectToLogIn),
       model(model => {
-        expect(model._tag).toBe('SignedOut')
-        expect(model.route).toEqual(AppRoute.SignIn())
+        expect(model).toEqual(LoggedOut.init(AppRoute.LogIn()))
+      }),
+      Command.resolve(RedirectToLogIn, Message.CompletedNavigateInternal()),
+    )
+  })
+
+  test('an ended Session while logged out is ignored', () => {
+    const loggedOut = LoggedOut.init(AppRoute.LogIn())
+    story(
+      update,
+      given(loggedOut),
+      message(Message.ExpiredSession()),
+      Command.expectNone(),
+      model(model => {
+        expect(model).toEqual(loggedOut)
+      }),
+    )
+  })
+
+  test('Log out revokes the Session with the API and shows Log in', () => {
+    story(
+      update,
+      given(LoggedIn.init(AppRoute.Home(), adaSession)),
+      message(
+        Message.GotLoggedInMessage({
+          message: LoggedInMessage.ClickedLogOut(),
+        }),
+      ),
+      Command.expectExact(LogOut, RedirectToLogIn),
+      model(model => {
+        expect(model).toEqual(LoggedOut.init(AppRoute.LogIn()))
       }),
       Command.resolveAll(
-        [ClearSession, Message.SucceededClearSession()],
-        [RedirectToSignIn, Message.CompletedNavigateInternal()],
+        [LogOut, Message.CompletedLogOut()],
+        [RedirectToLogIn, Message.CompletedNavigateInternal()],
       ),
     )
   })
 
-  test('a rejected access token from an earlier Session is ignored', () => {
-    const signedIn = SignedIn.init(AppRoute.Home(), adaSession)
+  test('a failed Log out request still logs the User out and logs the error', () => {
     story(
       update,
-      given(signedIn),
-      message(
-        Message.ExpiredSession({ token: makeAccessToken('earlier-token') }),
-      ),
-      Command.expectNone(),
+      given(LoggedOut.init(AppRoute.LogIn())),
+      message(Message.FailedLogOut({ error: ApiError.NetworkError() })),
+      Command.expectExact(LogError),
       model(model => {
-        expect(model).toEqual(signedIn)
+        expect(model._tag).toBe('LoggedOut')
       }),
-    )
-  })
-
-  test('a rejected access token while signed out is ignored', () => {
-    const signedOut = SignedOut.init(AppRoute.SignIn())
-    story(
-      update,
-      given(signedOut),
-      message(Message.ExpiredSession({ token: adaSession.token })),
-      Command.expectNone(),
-      model(model => {
-        expect(model).toEqual(signedOut)
-      }),
-    )
-  })
-
-  test('a network failure while verifying keeps the User signed in', () => {
-    story(
-      update,
-      given(SignedIn.init(AppRoute.Home(), adaSession)),
-      message(
-        Message.GotSignedInMessage({
-          message: SignedInMessage.FailedFetchCurrentUser({
-            error: ApiError.NetworkError(),
-          }),
-        }),
-      ),
-      Command.expectNone(),
-      model(model => {
-        expect(model._tag).toBe('SignedIn')
-      }),
-    )
-  })
-
-  test('verifying refreshes the User', () => {
-    story(
-      update,
-      given(SignedIn.init(AppRoute.Home(), adaSession)),
-      message(
-        Message.GotSignedInMessage({
-          message: SignedInMessage.SucceededFetchCurrentUser({
-            user: { ...ada, name: 'Ada Lovelace' },
-          }),
-        }),
-      ),
-      model(model => {
-        expect(model._tag === 'SignedIn' && model.session.user.name).toBe(
-          'Ada Lovelace',
-        )
-      }),
+      Command.resolve(LogError, Message.CompletedLogError()),
     )
   })
 })

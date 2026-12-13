@@ -1,2 +1,2 @@
-export * as SignedOut from './signedOut'
-export * as SignedIn from './signedIn'
+export * as LoggedOut from './loggedOut'
+export * as LoggedIn from './loggedIn'
