@@ -5,26 +5,35 @@ import { modifyFields } from 'foldkit/struct'
 import { type Api } from '../../../api/client'
 import { type BoardColumn } from '../../../domain/board'
 import * as RemoteData from '../../../ui/remoteData'
-import { FetchBoard } from './command'
+import { FetchBoard, WaitBeforeBoardLoadingNotice } from './command'
 import { Message } from './message'
 import { type LoadedBoard, type Model } from './model'
 
 type UpdateReturn = Update.Return<Model, Message, Api>
 
 /**
- * Starts loading a Board with its Columns and their Tasks, dropping whatever
- * was loaded before. A response for an earlier Board is ignored.
+ * Starts loading a Board with its Columns and their Tasks. The same Board
+ * stays shown while it refreshes; another Board is dropped. A response for an
+ * earlier Board is ignored.
  */
-export const load = (boardId: string): UpdateReturn => ({
-  model: RemoteData.load(boardId),
-  commands: [FetchBoard({ boardId })],
-})
+export const load = (model: Model, boardId: string): UpdateReturn => {
+  const nextModel = RemoteData.load(model, boardId)
+  return {
+    model: nextModel,
+    commands: [
+      FetchBoard({ boardId }),
+      ...RemoteData.loadingNoticeWait(model, nextModel, () =>
+        WaitBeforeBoardLoadingNotice({ boardId }),
+      ),
+    ],
+  }
+}
 
 /** Loads a Board again after its fetch failed. Does nothing otherwise. */
 export const retry = (model: Model): UpdateReturn =>
   Option.match(RemoteData.failedKey(model), {
     onNone: () => ({ model }),
-    onSome: boardId => load(boardId),
+    onSome: boardId => load(model, boardId),
   })
 
 /** The loaded Board, if there is one. */
@@ -54,5 +63,9 @@ export const update = (model: Model, message: Message): UpdateReturn =>
 
     FailedFetchBoard: ({ boardId, error }) => ({
       model: RemoteData.settleFor(model, boardId, Result.fail(error)),
+    }),
+
+    CompletedWaitBeforeBoardLoadingNotice: ({ boardId }) => ({
+      model: RemoteData.showLoadingNoticeFor(model, boardId),
     }),
   })

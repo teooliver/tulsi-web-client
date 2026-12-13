@@ -10,6 +10,8 @@ import {
   FetchOlderHistory,
   FetchTask,
   HISTORY_PAGE_SIZE,
+  WaitBeforeHistoryLoadingNotice,
+  WaitBeforeTaskLoadingNotice,
 } from './command'
 import { Message } from './message'
 import { ActionsMenu, LoadedHistory, type Model, OlderHistory } from './model'
@@ -30,19 +32,32 @@ export const load = (model: Model, taskIdOrReference: string): LoadReturn =>
     taskIdOrReference,
   )
 
-const fetchTask = (model: Model, taskIdOrReference: string): LoadReturn => ({
-  model: modifyFields(model, {
-    taskDetail: () => RemoteData.load(taskIdOrReference),
-  }),
-  commands: [FetchTask({ taskIdOrReference })],
-})
+/** The same Task stays shown while it refreshes; another Task is dropped. */
+const fetchTask = (model: Model, taskIdOrReference: string): LoadReturn => {
+  const taskDetail = RemoteData.load(model.taskDetail, taskIdOrReference)
+  return {
+    model: modifyFields(model, { taskDetail: () => taskDetail }),
+    commands: [
+      FetchTask({ taskIdOrReference }),
+      ...RemoteData.loadingNoticeWait(model.taskDetail, taskDetail, () =>
+        WaitBeforeTaskLoadingNotice({ taskIdOrReference }),
+      ),
+    ],
+  }
+}
 
-const fetchHistory = (model: Model, taskId: string): LoadReturn => ({
-  model: modifyFields(model, {
-    historyDetail: () => RemoteData.load(taskId),
-  }),
-  commands: [FetchHistory({ taskId })],
-})
+const fetchHistory = (model: Model, taskId: string): LoadReturn => {
+  const historyDetail = RemoteData.load(model.historyDetail, taskId)
+  return {
+    model: modifyFields(model, { historyDetail: () => historyDetail }),
+    commands: [
+      FetchHistory({ taskId }),
+      ...RemoteData.loadingNoticeWait(model.historyDetail, historyDetail, () =>
+        WaitBeforeHistoryLoadingNotice({ taskId }),
+      ),
+    ],
+  }
+}
 
 /** A full page means there may be older History Events to fetch. */
 const olderHistoryAfter = (
@@ -152,6 +167,13 @@ export const update = (model: Model, message: Message) =>
       }),
     }),
 
+    CompletedWaitBeforeTaskLoadingNotice: ({ taskIdOrReference }) => ({
+      model: modifyFields(model, {
+        taskDetail: taskDetail =>
+          RemoteData.showLoadingNoticeFor(taskDetail, taskIdOrReference),
+      }),
+    }),
+
     ClickedRetryFetchHistory: () =>
       Option.match(RemoteData.failedKey(model.historyDetail), {
         onNone: (): UpdateReturn => ({ model }),
@@ -179,6 +201,13 @@ export const update = (model: Model, message: Message) =>
       model: modifyFields(model, {
         historyDetail: historyDetail =>
           RemoteData.settleFor(historyDetail, taskId, Result.fail(error)),
+      }),
+    }),
+
+    CompletedWaitBeforeHistoryLoadingNotice: ({ taskId }) => ({
+      model: modifyFields(model, {
+        historyDetail: historyDetail =>
+          RemoteData.showLoadingNoticeFor(historyDetail, taskId),
       }),
     }),
 

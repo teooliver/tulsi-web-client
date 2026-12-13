@@ -10,6 +10,7 @@ import {
 } from '../../../api/client'
 import { isTaskId } from '../../../domain/task'
 import { HistoryNames } from '../../../domain/taskHistory'
+import { waitBeforeLoadingNotice } from '../../../ui/remoteData'
 import { Message } from './message'
 import { TaskDetails } from './model'
 
@@ -72,6 +73,20 @@ export const FetchTask = Command.define('FetchTask', {
 // HISTORY
 
 /** How many History Events one request fetches. The API allows up to 100. */
+export const WaitBeforeTaskLoadingNotice = Command.define(
+  'WaitBeforeTaskLoadingNotice',
+  {
+    args: { taskIdOrReference: Schema.String },
+    messages: [Message.CompletedWaitBeforeTaskLoadingNotice],
+    execute: ({ taskIdOrReference }) =>
+      waitBeforeLoadingNotice.pipe(
+        Effect.as(
+          Message.CompletedWaitBeforeTaskLoadingNotice({ taskIdOrReference }),
+        ),
+      ),
+  },
+)
+
 export const HISTORY_PAGE_SIZE = 50
 
 /** Stays under the browser's limit of parallel requests to one host. */
@@ -145,3 +160,15 @@ export const FetchOlderHistory = Command.define('FetchOlderHistory', {
       ),
     ),
 })
+
+export const WaitBeforeHistoryLoadingNotice = Command.define(
+  'WaitBeforeHistoryLoadingNotice',
+  {
+    args: { taskId: Schema.String },
+    messages: [Message.CompletedWaitBeforeHistoryLoadingNotice],
+    execute: ({ taskId }) =>
+      waitBeforeLoadingNotice.pipe(
+        Effect.as(Message.CompletedWaitBeforeHistoryLoadingNotice({ taskId })),
+      ),
+  },
+)

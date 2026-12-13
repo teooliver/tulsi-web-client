@@ -1,5 +1,4 @@
 import { Schema } from 'effect'
-import { AsyncData } from 'foldkit'
 import { taggedStruct } from 'foldkit/schema'
 
 import { Dialog } from '@foldkit/ui'
@@ -7,7 +6,7 @@ import { Dialog } from '@foldkit/ui'
 import { Board, Project } from '../../api/generated'
 import { Session } from '../../domain/session'
 import { LoggedInRoute } from '../../route'
-import { ApiData } from '../../ui/remoteData'
+import * as RemoteData from '../../ui/remoteData'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
 import * as EditProject from './editProject'
@@ -17,18 +16,18 @@ import * as TaskPage from './task'
 
 // MODEL
 
-export const BoardList = ApiData(Schema.Array(Board))
-export type BoardList = ApiData<ReadonlyArray<Board>>
+export const BoardList = RemoteData.Remote(Schema.Array(Board))
+export type BoardList = RemoteData.Remote<ReadonlyArray<Board>>
 
-export const ProjectList = ApiData(Schema.Array(Project))
-export type ProjectList = ApiData<ReadonlyArray<Project>>
+export const ProjectList = RemoteData.Remote(Schema.Array(Project))
+export type ProjectList = RemoteData.Remote<ReadonlyArray<Project>>
 
 export const Model = taggedStruct('LoggedIn', {
   route: LoggedInRoute,
   session: Session,
-  boardList: BoardList.schema,
+  boardList: BoardList,
   newBoard: NewBoard.Model,
-  projectList: ProjectList.schema,
+  projectList: ProjectList,
   newProject: NewProject.Model,
   editProject: EditProject.Model,
   boardPage: BoardPage.Model,
@@ -44,9 +43,9 @@ export const init = (route: LoggedInRoute, session: Session): Model =>
   Model({
     route,
     session,
-    boardList: AsyncData.Idle(),
+    boardList: RemoteData.idle(),
     newBoard: NewBoard.init(),
-    projectList: AsyncData.Idle(),
+    projectList: RemoteData.idle(),
     newProject: NewProject.init(),
     editProject: EditProject.init(),
     boardPage: BoardPage.init(),

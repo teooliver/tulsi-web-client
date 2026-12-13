@@ -1,4 +1,5 @@
 import { Option } from 'effect'
+import { AsyncData } from 'foldkit'
 import { Command, given, message, model, story } from 'foldkit/story'
 import { describe, expect, test } from 'vitest'
 
@@ -16,12 +17,24 @@ import {
 import { init } from './main'
 import { Message } from './message'
 import { LoggedIn, LoggedOut, Restoring } from './model'
-import { FetchBoard } from './page/loggedIn/boardDetail/command'
-import { FetchBoards, FetchProjects } from './page/loggedIn/command'
+import {
+  FetchBoard,
+  WaitBeforeBoardLoadingNotice,
+} from './page/loggedIn/boardDetail/command'
+import {
+  FetchBoards,
+  FetchProjects,
+  WaitBeforeBoardsLoadingNotice,
+  WaitBeforeProjectsLoadingNotice,
+} from './page/loggedIn/command'
 import { Message as LoggedInMessage } from './page/loggedIn/message'
-import { FetchTask } from './page/loggedIn/task/command'
+import {
+  FetchTask,
+  WaitBeforeTaskLoadingNotice,
+} from './page/loggedIn/task/command'
 import { AppRoute, urlToAppRoute } from './route'
 import { adaSession, launch, roadmap, writeSpec } from './testing/fixture'
+import * as RemoteData from './ui/remoteData'
 import { update } from './update'
 
 const url = (pathname: string) => ({
@@ -68,12 +81,18 @@ describe('restoring a Session', () => {
     expect(restored.model._tag === 'LoggedIn' && restored.model.route).toEqual(
       AppRoute.Boards(),
     )
-    expect(commandNames(restored)).toEqual([FetchBoards.name])
+    expect(commandNames(restored)).toEqual([
+      FetchBoards.name,
+      WaitBeforeBoardsLoadingNotice.name,
+    ])
   })
 
   test('a restored Session on Projects fetches the Projects', () => {
     const restored = update(restoringAt('/projects'), restoredSession)
-    expect(commandNames(restored)).toEqual([FetchProjects.name])
+    expect(commandNames(restored)).toEqual([
+      FetchProjects.name,
+      WaitBeforeProjectsLoadingNotice.name,
+    ])
   })
 
   test('a restored Session on a Board fetches that Board', () => {
@@ -84,7 +103,10 @@ describe('restoring a Session', () => {
     expect(restored.model._tag === 'LoggedIn' && restored.model.route).toEqual(
       AppRoute.Board({ boardId: roadmap.id }),
     )
-    expect(commandNames(restored)).toEqual([FetchBoard.name])
+    expect(commandNames(restored)).toEqual([
+      FetchBoard.name,
+      WaitBeforeBoardLoadingNotice.name,
+    ])
   })
 
   test('a restored Session on a Task over its Board fetches both', () => {
@@ -94,7 +116,9 @@ describe('restoring a Session', () => {
     )
     expect(commandNames(restored)).toEqual([
       FetchBoard.name,
+      WaitBeforeBoardLoadingNotice.name,
       FetchTask.name,
+      WaitBeforeTaskLoadingNotice.name,
       Dialog.ShowDialog.name,
     ])
   })
@@ -104,7 +128,10 @@ describe('restoring a Session', () => {
       restoringAt(`/tasks/${writeSpec.id}`),
       restoredSession,
     )
-    expect(commandNames(restored)).toEqual([FetchTask.name])
+    expect(commandNames(restored)).toEqual([
+      FetchTask.name,
+      WaitBeforeTaskLoadingNotice.name,
+    ])
   })
 
   test('a restored Session on the Log in page redirects Home', () => {
@@ -141,10 +168,14 @@ describe('restoring a Session', () => {
       message(Message.ChangedUrl({ url: url('/projects') })),
       Command.expectNone(),
       message(restoredSession),
-      Command.expectExact(FetchProjects),
+      Command.expectExact(FetchProjects, WaitBeforeProjectsLoadingNotice),
       Command.resolve(
         FetchProjects,
         LoggedInMessage.SucceededFetchProjects({ projects: [launch] }),
+      ),
+      Command.resolve(
+        WaitBeforeProjectsLoadingNotice,
+        LoggedInMessage.CompletedWaitBeforeProjectsLoadingNotice(),
       ),
     )
   })
@@ -169,7 +200,7 @@ describe('update', () => {
       update,
       given(LoggedIn.init(AppRoute.Home(), adaSession)),
       message(Message.ChangedUrl({ url: url('/boards') })),
-      Command.expectExact(FetchBoards),
+      Command.expectExact(FetchBoards, WaitBeforeBoardsLoadingNotice),
       model(model => {
         expect(model.route).toEqual(AppRoute.Boards())
       }),
@@ -177,9 +208,13 @@ describe('update', () => {
         FetchBoards,
         LoggedInMessage.SucceededFetchBoards({ boards: [] }),
       ),
+      Command.resolve(
+        WaitBeforeBoardsLoadingNotice,
+        LoggedInMessage.CompletedWaitBeforeBoardsLoadingNotice(),
+      ),
       model(model => {
         expect(model._tag === 'LoggedIn' && model.boardList).toEqual(
-          LoggedIn.BoardList.Success({ data: [] }),
+          RemoteData.unkeyed(AsyncData.Success({ data: [] })),
         )
       }),
     )
@@ -190,7 +225,7 @@ describe('update', () => {
       update,
       given(LoggedIn.init(AppRoute.Home(), adaSession)),
       message(Message.ChangedUrl({ url: url('/projects') })),
-      Command.expectExact(FetchProjects),
+      Command.expectExact(FetchProjects, WaitBeforeProjectsLoadingNotice),
       model(model => {
         expect(model.route).toEqual(AppRoute.Projects())
       }),
@@ -198,9 +233,13 @@ describe('update', () => {
         FetchProjects,
         LoggedInMessage.SucceededFetchProjects({ projects: [launch] }),
       ),
+      Command.resolve(
+        WaitBeforeProjectsLoadingNotice,
+        LoggedInMessage.CompletedWaitBeforeProjectsLoadingNotice(),
+      ),
       model(model => {
         expect(model._tag === 'LoggedIn' && model.projectList).toEqual(
-          LoggedIn.ProjectList.Success({ data: [launch] }),
+          RemoteData.unkeyed(AsyncData.Success({ data: [launch] })),
         )
       }),
     )

@@ -13,5 +13,6 @@ export const Message = defineMessageUnion({
     boardColumns: Schema.Array(BoardColumn),
   },
   FailedFetchBoard: { boardId: Schema.String, error: ApiError },
+  CompletedWaitBeforeBoardLoadingNotice: { boardId: Schema.String },
 })
 export type Message = typeof Message.Type

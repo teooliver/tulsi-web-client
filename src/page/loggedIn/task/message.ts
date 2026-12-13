@@ -17,6 +17,7 @@ export const Message = defineMessageUnion({
     taskDetails: TaskDetails,
   },
   FailedFetchTask: { taskIdOrReference: Schema.String, error: ApiError },
+  CompletedWaitBeforeTaskLoadingNotice: { taskIdOrReference: Schema.String },
   GotActionsMenuMessage: { message: Menu.Message },
   ClickedRetryFetchHistory: {},
   ClickedShowOlderHistory: {},
@@ -26,6 +27,7 @@ export const Message = defineMessageUnion({
     historyNames: HistoryNames,
   },
   FailedFetchHistory: { taskId: Schema.String, error: ApiError },
+  CompletedWaitBeforeHistoryLoadingNotice: { taskId: Schema.String },
   SucceededFetchOlderHistory: {
     taskId: Schema.String,
     historyEvents: Schema.Array(HistoryEvent),

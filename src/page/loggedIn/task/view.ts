@@ -19,7 +19,12 @@ import {
   type HistoryNames,
   describeHistoryEvent,
 } from '../../../domain/taskHistory'
-import { failedView, loadFailedView, statusView } from '../../../ui/notice'
+import {
+  failedView,
+  loadFailedView,
+  loadingView,
+  statusView,
+} from '../../../ui/notice'
 import { Message } from './message'
 import {
   ActionsMenu,
@@ -265,7 +270,8 @@ const historyView = (
 ): Html =>
   AsyncData.matchDataSplitEmpty(historyDetail.data, {
     onIdle: () => h.empty,
-    onLoading: () => historySectionView(statusView('Loading History…', h), h),
+    onLoading: () =>
+      historySectionView(loadingView(historyDetail, 'Loading History…', h), h),
     onFailure: () =>
       historySectionView(
         failedView(
@@ -379,7 +385,11 @@ export const view = Submodel.defineView<Model, Message, ViewInputs>(
     AsyncData.matchDataSplitEmpty(model.taskDetail.data, {
       onIdle: () => placeholderView(inputs, h.empty, h),
       onLoading: () =>
-        placeholderView(inputs, statusView('Loading Task…', h), h),
+        placeholderView(
+          inputs,
+          loadingView(model.taskDetail, 'Loading Task…', h),
+          h,
+        ),
       onFailure: error => placeholderView(inputs, taskFailedView(error, h), h),
       onData: taskDetails => loadedView(model, inputs, taskDetails, h),
     }),

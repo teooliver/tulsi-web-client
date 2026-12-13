@@ -8,7 +8,7 @@ import { type ApiError } from '../../../api/client'
 import { type Board, type Task } from '../../../api/generated'
 import { type BoardColumn, byPosition } from '../../../domain/board'
 import { boardConfigRouter, boardsRouter } from '../../../route'
-import { loadFailedView, statusView } from '../../../ui/notice'
+import { loadFailedView, loadingView } from '../../../ui/notice'
 import { Message } from './message'
 import { FailedMove, Model } from './model'
 import * as NewTask from './newTask'
@@ -389,7 +389,7 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
       h.a([h.Href(boardsRouter()), h.Class(styles.backLink)], ['← All Boards']),
       AsyncData.matchDataSplitEmpty(model.boardDetail.data, {
         onIdle: () => h.empty,
-        onLoading: () => statusView('Loading Board…', h),
+        onLoading: () => loadingView(model.boardDetail, 'Loading Board…', h),
         onFailure: error => boardFailedView(error, h),
         onData: ({ board, boardColumns }) =>
           loadedView(model, board, boardColumns, h),

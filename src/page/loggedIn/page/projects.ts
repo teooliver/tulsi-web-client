@@ -5,7 +5,7 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 import { Button } from '@foldkit/ui'
 
 import { type Project } from '../../../api/generated'
-import { failedView, statusView } from '../../../ui/notice'
+import { failedView, loadingView, statusView } from '../../../ui/notice'
 import * as EditProject from '../editProject'
 import { Message } from '../message'
 import { type Model } from '../model'
@@ -77,9 +77,9 @@ export const view = (model: Model, h: HtmlBuilder<Message>): Html =>
           }),
         ],
       ),
-      AsyncData.matchDataSplitEmpty(model.projectList, {
+      AsyncData.matchDataSplitEmpty(model.projectList.data, {
         onIdle: () => h.empty,
-        onLoading: () => statusView('Loading Projects…', h),
+        onLoading: () => loadingView(model.projectList, 'Loading Projects…', h),
         onFailure: () =>
           failedView(
             {

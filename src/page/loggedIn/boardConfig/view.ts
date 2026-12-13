@@ -18,7 +18,7 @@ import {
   submitButtonView,
   textFieldView,
 } from '../../../ui/form'
-import { loadFailedView, statusView } from '../../../ui/notice'
+import { loadFailedView, loadingView, statusView } from '../../../ui/notice'
 import {
   type ErrorTextOverrides,
   Submission,
@@ -567,7 +567,8 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
       }),
       AsyncData.matchDataSplitEmpty(model.boardDetail.data, {
         onIdle: () => h.empty,
-        onLoading: () => statusView('Loading Board config…', h),
+        onLoading: () =>
+          loadingView(model.boardDetail, 'Loading Board config…', h),
         onFailure: error => boardFailedView(error, h),
         onData: ({ board, boardColumns }) =>
           loadedView(model, board, boardColumns, h),

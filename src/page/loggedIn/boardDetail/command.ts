@@ -3,6 +3,7 @@ import { Command } from 'foldkit'
 
 import { fetchBoardWithColumns } from '../../../api/board'
 import { catchApiError } from '../../../api/client'
+import { waitBeforeLoadingNotice } from '../../../ui/remoteData'
 import { Message } from './message'
 
 export const FetchBoard = Command.define('FetchBoard', {
@@ -16,3 +17,15 @@ export const FetchBoard = Command.define('FetchBoard', {
       catchApiError(error => Message.FailedFetchBoard({ boardId, error })),
     ),
 })
+
+export const WaitBeforeBoardLoadingNotice = Command.define(
+  'WaitBeforeBoardLoadingNotice',
+  {
+    args: { boardId: Schema.String },
+    messages: [Message.CompletedWaitBeforeBoardLoadingNotice],
+    execute: ({ boardId }) =>
+      waitBeforeLoadingNotice.pipe(
+        Effect.as(Message.CompletedWaitBeforeBoardLoadingNotice({ boardId })),
+      ),
+  },
+)

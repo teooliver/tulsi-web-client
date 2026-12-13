@@ -31,6 +31,8 @@ import {
   FetchOlderHistory,
   FetchTask,
   HISTORY_PAGE_SIZE,
+  WaitBeforeHistoryLoadingNotice,
+  WaitBeforeTaskLoadingNotice,
 } from './command'
 import { Message } from './message'
 import { type Model, OlderHistory, TaskDetails, init } from './model'
@@ -54,7 +56,7 @@ const loadedWriteSpec = modifyFields(loadingWriteSpec, {
 })
 
 const loadingHistory = modifyFields(loadedWriteSpec, {
-  historyDetail: () => RemoteData.load(writeSpec.id),
+  historyDetail: () => RemoteData.loading(writeSpec.id),
 })
 
 const selectedTaskAction = (item: 'ShowHistory' | 'HideHistory') =>
@@ -65,11 +67,39 @@ const selectedTaskAction = (item: 'ShowHistory' | 'HideHistory') =>
 describe('task page', () => {
   test('loading a Task fetches it, without its History', () => {
     const load_ = load(init(), writeSpec.id)
-    expect(load_.model.taskDetail).toEqual(RemoteData.load(writeSpec.id))
+    expect(load_.model.taskDetail).toEqual(RemoteData.loading(writeSpec.id))
     expect(load_.model.historyDetail).toEqual(RemoteData.idle())
     expect(load_.commands?.map(command => command.name)).toEqual([
       FetchTask.name,
+      WaitBeforeTaskLoadingNotice.name,
     ])
+  })
+
+  test('loading the shown Task again keeps it while it refreshes', () => {
+    const load_ = load(loadedWriteSpec, writeSpec.id)
+    expect(load_.model.taskDetail.data).toEqual(
+      AsyncData.Refreshing({ data: writeSpecDetails }),
+    )
+    expect(load_.commands?.map(command => command.name)).toEqual([
+      FetchTask.name,
+    ])
+  })
+
+  test('the loading message shows once the Task has taken long enough', () => {
+    story(
+      update,
+      given(loadingWriteSpec),
+      message(
+        Message.CompletedWaitBeforeTaskLoadingNotice({
+          taskIdOrReference: writeSpec.id,
+        }),
+      ),
+      model(model => {
+        expect(model.taskDetail.loadingNotice).toEqual(
+          RemoteData.LoadingNotice.Shown(),
+        )
+      }),
+    )
   })
 
   test('loading another Task hides the History of the last one', () => {
@@ -107,7 +137,7 @@ describe('task page', () => {
         }),
       ),
       model(model => {
-        expect(model.taskDetail).toEqual(RemoteData.load('another-task'))
+        expect(model.taskDetail).toEqual(RemoteData.loading('another-task'))
       }),
     )
   })
@@ -128,12 +158,18 @@ describe('task page', () => {
         )
       }),
       message(Message.ClickedRetryFetchTask()),
-      Command.expectExact(FetchTask),
+      Command.expectExact(FetchTask, WaitBeforeTaskLoadingNotice),
       Command.resolve(
         FetchTask,
         Message.SucceededFetchTask({
           taskIdOrReference: writeSpec.id,
           taskDetails: writeSpecDetails,
+        }),
+      ),
+      Command.resolve(
+        WaitBeforeTaskLoadingNotice,
+        Message.CompletedWaitBeforeTaskLoadingNotice({
+          taskIdOrReference: writeSpec.id,
         }),
       ),
       model(model => {
@@ -149,9 +185,23 @@ describe('task history', () => {
       update,
       given(loadedWriteSpec),
       message(selectedTaskAction('ShowHistory')),
-      Command.expectExact(FetchHistory({ taskId: writeSpec.id })),
+      Command.expectExact(
+        FetchHistory({ taskId: writeSpec.id }),
+        WaitBeforeHistoryLoadingNotice({ taskId: writeSpec.id }),
+      ),
       model(model => {
-        expect(model.historyDetail).toEqual(RemoteData.load(writeSpec.id))
+        expect(model.historyDetail).toEqual(RemoteData.loading(writeSpec.id))
+      }),
+      Command.resolve(
+        WaitBeforeHistoryLoadingNotice,
+        Message.CompletedWaitBeforeHistoryLoadingNotice({
+          taskId: writeSpec.id,
+        }),
+      ),
+      model(model => {
+        expect(model.historyDetail.loadingNotice).toEqual(
+          RemoteData.LoadingNotice.Shown(),
+        )
       }),
       Command.resolve(
         FetchHistory,
@@ -362,13 +412,19 @@ describe('task history', () => {
         expect(AsyncData.isSuccess(model.taskDetail.data)).toBe(true)
       }),
       message(Message.ClickedRetryFetchHistory()),
-      Command.expectExact(FetchHistory),
+      Command.expectExact(FetchHistory, WaitBeforeHistoryLoadingNotice),
       Command.resolve(
         FetchHistory,
         Message.SucceededFetchHistory({
           taskId: writeSpec.id,
           historyEvents: [],
           historyNames: roadmapHistoryNames,
+        }),
+      ),
+      Command.resolve(
+        WaitBeforeHistoryLoadingNotice,
+        Message.CompletedWaitBeforeHistoryLoadingNotice({
+          taskId: writeSpec.id,
         }),
       ),
       model(model => {
@@ -389,7 +445,7 @@ describe('task history', () => {
         }),
       ),
       model(model => {
-        expect(model.historyDetail).toEqual(RemoteData.load(writeSpec.id))
+        expect(model.historyDetail).toEqual(RemoteData.loading(writeSpec.id))
       }),
     )
   })

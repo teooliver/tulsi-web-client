@@ -14,8 +14,8 @@ export const LoadedBoard = Schema.Struct({
 export type LoadedBoard = typeof LoadedBoard.Type
 
 /** The Board a page shows, loaded by its id. */
-export const Model = RemoteData.ForKey(LoadedBoard)
-export type Model = RemoteData.ForKey<LoadedBoard>
+export const Model = RemoteData.Remote(LoadedBoard)
+export type Model = RemoteData.Remote<LoadedBoard>
 
 // INIT
 

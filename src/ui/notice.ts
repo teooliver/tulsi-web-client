@@ -4,12 +4,27 @@ import { Button } from '@foldkit/ui'
 
 import { type ApiError } from '../api/client'
 import styles from './notice.module.css'
+import { LoadingNotice, type Remote } from './remoteData'
 
 /** A quiet line of text for loading and empty states. */
 export const statusView = <Message>(
   text: string,
   h: HtmlBuilder<Message>,
 ): Html => h.p([h.Class(styles.status)], [text])
+
+/**
+ * The loading message of a load with nothing to show yet. Nothing until the
+ * load has run for `LOADING_NOTICE_DELAY`, so a quick one does not flash.
+ */
+export const loadingView = <Message>(
+  remote: Remote<unknown>,
+  text: string,
+  h: HtmlBuilder<Message>,
+): Html =>
+  LoadingNotice.match(remote.loadingNotice, {
+    Hidden: () => h.empty,
+    Shown: () => statusView(text, h),
+  })
 
 type FailedConfig<Message> = Readonly<{
   text: string

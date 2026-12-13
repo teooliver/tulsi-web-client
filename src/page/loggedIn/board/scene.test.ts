@@ -35,7 +35,10 @@ import {
 import * as RemoteData from '../../../ui/remoteData'
 import { Submission } from '../../../ui/submission'
 import * as BoardDetail from '../boardDetail'
-import { FetchBoard } from '../boardDetail/command'
+import {
+  FetchBoard,
+  WaitBeforeBoardLoadingNotice,
+} from '../boardDetail/command'
 import { NavigateToBoardTask } from './command'
 import { Message } from './message'
 import { FailedMove, type Model, init } from './model'
@@ -224,8 +227,8 @@ describe('board page', () => {
   test('links back to all Boards', () => {
     scene(
       { update, view },
-      given(withBoardDetail(RemoteData.load(roadmap.id))),
-      expect(text('Loading Board…')).toExist(),
+      given(withBoardDetail(RemoteData.loading(roadmap.id))),
+      expect(text('Loading Board…')).not.toExist(),
       expect(role('link', { name: '← All Boards' })).toHaveAttr(
         'href',
         '/boards',
@@ -278,6 +281,14 @@ describe('board page', () => {
         withBoardDetail(RemoteData.failed(roadmap.id, ApiError.NetworkError())),
       ),
       click(role('button', { name: 'Try again' })),
+      expect(text('Loading Board…')).not.toExist(),
+      Command.resolve(
+        WaitBeforeBoardLoadingNotice,
+        BoardDetail.Message.CompletedWaitBeforeBoardLoadingNotice({
+          boardId: roadmap.id,
+        }),
+      ),
+      expect(text('Loading Board…')).toExist(),
       Command.resolve(
         FetchBoard,
         BoardDetail.Message.SucceededFetchBoard({

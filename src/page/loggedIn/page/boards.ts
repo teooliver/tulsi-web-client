@@ -4,7 +4,7 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { type Board } from '../../../api/generated'
 import { boardRouter } from '../../../route'
-import { failedView, statusView } from '../../../ui/notice'
+import { failedView, loadingView, statusView } from '../../../ui/notice'
 import { Message } from '../message'
 import { type Model } from '../model'
 import * as NewBoard from '../newBoard'
@@ -58,9 +58,9 @@ export const view = (model: Model, h: HtmlBuilder<Message>): Html =>
           }),
         ],
       ),
-      AsyncData.matchDataSplitEmpty(model.boardList, {
+      AsyncData.matchDataSplitEmpty(model.boardList.data, {
         onIdle: () => h.empty,
-        onLoading: () => statusView('Loading Boards…', h),
+        onLoading: () => loadingView(model.boardList, 'Loading Boards…', h),
         onFailure: () =>
           failedView(
             {

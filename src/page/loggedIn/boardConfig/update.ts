@@ -42,7 +42,7 @@ type Renaming = typeof ColumnAction.Renaming.Type
 
 /** Starts showing a Board's config: fetches its Columns and their Tasks. */
 export const load = (model: Model, boardId: string): LoadReturn =>
-  Update.foldChildInit(BoardDetail.load(boardId), {
+  Update.foldChildInit(BoardDetail.load(model.boardDetail, boardId), {
     toParentModel: boardDetail =>
       modifyFields(model, {
         boardDetail: () => boardDetail,

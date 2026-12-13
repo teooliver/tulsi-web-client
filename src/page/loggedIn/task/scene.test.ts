@@ -35,7 +35,13 @@ import {
   writeSpec,
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
-import { FetchHistory, FetchOlderHistory, FetchTask } from './command'
+import {
+  FetchHistory,
+  FetchOlderHistory,
+  FetchTask,
+  WaitBeforeHistoryLoadingNotice,
+  WaitBeforeTaskLoadingNotice,
+} from './command'
 import { Message } from './message'
 import {
   HistoryDetail,
@@ -186,6 +192,13 @@ describe('task page', () => {
       ),
       expect(role('alert')).toContainText('The Task could not be loaded.'),
       click(role('button', { name: 'Try again' })),
+      expect(text('Loading Task…')).not.toExist(),
+      Command.resolve(
+        WaitBeforeTaskLoadingNotice,
+        Message.CompletedWaitBeforeTaskLoadingNotice({
+          taskIdOrReference: writeSpec.id,
+        }),
+      ),
       expect(text('Loading Task…')).toExist(),
       Command.resolve(
         FetchTask,
@@ -238,7 +251,8 @@ describe('task history', () => {
       expect(role('heading', { name: 'History' })).not.toExist(),
       ...openActionsMenu,
       ...selectTaskAction('Show History'),
-      expect(text('Loading History…')).toExist(),
+      expect(role('heading', { name: 'History' })).toExist(),
+      expect(text('Loading History…')).not.toExist(),
       Command.resolve(
         FetchHistory,
         Message.SucceededFetchHistory({
@@ -247,7 +261,14 @@ describe('task history', () => {
           historyNames: roadmapHistoryNames,
         }),
       ),
+      Command.resolve(
+        WaitBeforeHistoryLoadingNotice,
+        Message.CompletedWaitBeforeHistoryLoadingNotice({
+          taskId: writeSpec.id,
+        }),
+      ),
       expect(text('Ada created this Task')).toExist(),
+      expect(text('Loading History…')).not.toExist(),
       ...openActionsMenu,
       ...selectTaskAction('Hide History'),
       expect(role('heading', { name: 'History' })).not.toExist(),
@@ -330,6 +351,12 @@ describe('task history', () => {
       ),
       expect(role('alert')).toContainText('The History could not be loaded.'),
       click(role('button', { name: 'Try again' })),
+      Command.resolve(
+        WaitBeforeHistoryLoadingNotice,
+        Message.CompletedWaitBeforeHistoryLoadingNotice({
+          taskId: writeSpec.id,
+        }),
+      ),
       expect(text('Loading History…')).toExist(),
       Command.resolve(
         FetchHistory,

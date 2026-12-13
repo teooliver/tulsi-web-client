@@ -1,3 +1,4 @@
+import { AsyncData } from 'foldkit'
 import {
   Command,
   expectNoOutMessage,
@@ -15,24 +16,34 @@ import { ApiError } from '../../api/client'
 import { AppRoute } from '../../route'
 import { adaSession, roadmap, writeSpec } from '../../testing/fixture'
 import * as RemoteData from '../../ui/remoteData'
-import { FetchBoard } from './boardDetail/command'
-import { FetchBoards, NavigateToBoard } from './command'
+import * as BoardPage from './board'
+import { FetchBoard, WaitBeforeBoardLoadingNotice } from './boardDetail/command'
+import {
+  FetchBoards,
+  FetchProjects,
+  NavigateToBoard,
+  WaitBeforeBoardsLoadingNotice,
+  WaitBeforeProjectsLoadingNotice,
+} from './command'
 import { Message } from './message'
-import { BoardList, init } from './model'
+import { init } from './model'
 import * as NewBoard from './newBoard'
-import { FetchTask } from './task/command'
+import { FetchTask, WaitBeforeTaskLoadingNotice } from './task/command'
 import { boot, changeRoute, update } from './update'
 
 const loadingBoards = modifyFields(init(AppRoute.Boards(), adaSession), {
-  boardList: () => BoardList.Loading(),
+  boardList: () => RemoteData.unkeyed(AsyncData.Loading()),
 })
 
 describe('boards', () => {
   test('booting on Boards fetches the Boards', () => {
     const boot_ = boot(AppRoute.Boards(), adaSession)
-    expect(boot_.model.boardList).toEqual(BoardList.Loading())
+    expect(boot_.model.boardList).toEqual(
+      RemoteData.unkeyed(AsyncData.Loading()),
+    )
     expect(boot_.commands?.map(command => command.name)).toEqual([
       FetchBoards.name,
+      WaitBeforeBoardsLoadingNotice.name,
     ])
   })
 
@@ -42,9 +53,12 @@ describe('boards', () => {
       AppRoute.Boards(),
     )
     expect(changeRoute_.model.route).toEqual(AppRoute.Boards())
-    expect(changeRoute_.model.boardList).toEqual(BoardList.Loading())
+    expect(changeRoute_.model.boardList).toEqual(
+      RemoteData.unkeyed(AsyncData.Loading()),
+    )
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoards.name,
+      WaitBeforeBoardsLoadingNotice.name,
     ])
   })
 
@@ -62,7 +76,9 @@ describe('boards', () => {
       given(loadingBoards),
       message(Message.SucceededFetchBoards({ boards: [roadmap] })),
       model(model => {
-        expect(model.boardList).toEqual(BoardList.Success({ data: [roadmap] }))
+        expect(model.boardList).toEqual(
+          RemoteData.unkeyed(AsyncData.Success({ data: [roadmap] })),
+        )
       }),
       expectNoOutMessage(),
     )
@@ -75,20 +91,120 @@ describe('boards', () => {
       message(Message.FailedFetchBoards({ error: ApiError.NetworkError() })),
       model(model => {
         expect(model.boardList).toEqual(
-          BoardList.Failure({ error: ApiError.NetworkError() }),
+          RemoteData.unkeyed(
+            AsyncData.Failure({ error: ApiError.NetworkError() }),
+          ),
         )
       }),
       message(Message.ClickedRetryFetchBoards()),
       model(model => {
-        expect(model.boardList).toEqual(BoardList.Loading())
+        expect(model.boardList).toEqual(RemoteData.unkeyed(AsyncData.Loading()))
       }),
-      Command.expectExact(FetchBoards),
+      Command.expectExact(FetchBoards, WaitBeforeBoardsLoadingNotice),
       Command.resolve(
         FetchBoards,
         Message.SucceededFetchBoards({ boards: [] }),
       ),
+      Command.resolve(
+        WaitBeforeBoardsLoadingNotice,
+        Message.CompletedWaitBeforeBoardsLoadingNotice(),
+      ),
       model(model => {
-        expect(model.boardList).toEqual(BoardList.Success({ data: [] }))
+        expect(model.boardList).toEqual(
+          RemoteData.unkeyed(AsyncData.Success({ data: [] })),
+        )
+      }),
+    )
+  })
+})
+
+describe('going back to the Boards', () => {
+  const shownBoards = modifyFields(init(AppRoute.Home(), adaSession), {
+    boardList: () => RemoteData.unkeyed(AsyncData.Success({ data: [roadmap] })),
+  })
+
+  test('keeps the shown Boards while they refresh, with no loading message', () => {
+    const changeRoute_ = changeRoute(shownBoards, AppRoute.Boards())
+    expect(changeRoute_.model.boardList).toEqual(
+      RemoteData.unkeyed(AsyncData.Refreshing({ data: [roadmap] })),
+    )
+    expect(changeRoute_.commands?.map(command => command.name)).toEqual([
+      FetchBoards.name,
+    ])
+  })
+
+  test('keeps the shown Boards when the refresh fails', () => {
+    story(
+      update,
+      given(changeRoute(shownBoards, AppRoute.Boards()).model),
+      message(Message.FailedFetchBoards({ error: ApiError.NetworkError() })),
+      model(model => {
+        expect(model.boardList).toEqual(
+          RemoteData.unkeyed(
+            AsyncData.Stale({
+              error: ApiError.NetworkError(),
+              data: [roadmap],
+            }),
+          ),
+        )
+      }),
+    )
+  })
+})
+
+describe('the Boards loading message', () => {
+  test('shows once the Boards have taken long enough', () => {
+    story(
+      update,
+      given(loadingBoards),
+      message(Message.CompletedWaitBeforeBoardsLoadingNotice()),
+      model(model => {
+        expect(model.boardList.loadingNotice).toEqual(
+          RemoteData.LoadingNotice.Shown(),
+        )
+      }),
+    )
+  })
+
+  test('stays hidden when the Boards arrived first', () => {
+    story(
+      update,
+      given(loadingBoards),
+      message(Message.SucceededFetchBoards({ boards: [roadmap] })),
+      message(Message.CompletedWaitBeforeBoardsLoadingNotice()),
+      model(model => {
+        expect(model.boardList.loadingNotice).toEqual(
+          RemoteData.LoadingNotice.Hidden(),
+        )
+      }),
+    )
+  })
+})
+
+describe('projects', () => {
+  test('moving to Projects fetches them, waiting to say it is loading', () => {
+    const changeRoute_ = changeRoute(
+      init(AppRoute.Home(), adaSession),
+      AppRoute.Projects(),
+    )
+    expect(changeRoute_.commands?.map(command => command.name)).toEqual([
+      FetchProjects.name,
+      WaitBeforeProjectsLoadingNotice.name,
+    ])
+  })
+
+  test('the Projects loading message shows once they have taken long enough', () => {
+    story(
+      update,
+      given(
+        changeRoute(init(AppRoute.Home(), adaSession), AppRoute.Projects())
+          .model,
+      ),
+      message(Message.CompletedWaitBeforeProjectsLoadingNotice()),
+      model(model => {
+        expect(model.projectList.loadingNotice).toEqual(
+          RemoteData.LoadingNotice.Shown(),
+        )
       }),
     )
   })
@@ -104,12 +220,14 @@ describe('new Board', () => {
       update,
       given(
         modifyFields(init(AppRoute.Boards(), adaSession), {
-          boardList: () => BoardList.Success({ data: [] }),
+          boardList: () => RemoteData.unkeyed(AsyncData.Success({ data: [] })),
         }),
       ),
       message(createdRoadmap),
       model(model => {
-        expect(model.boardList).toEqual(BoardList.Success({ data: [roadmap] }))
+        expect(model.boardList).toEqual(
+          RemoteData.unkeyed(AsyncData.Success({ data: [roadmap] })),
+        )
       }),
       expectNoOutMessage(),
     )
@@ -136,10 +254,11 @@ describe('board config', () => {
       AppRoute.BoardConfig({ boardId: roadmap.id }),
     )
     expect(changeRoute_.model.boardConfigPage.boardDetail).toEqual(
-      RemoteData.load(roadmap.id),
+      RemoteData.loading(roadmap.id),
     )
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoard.name,
+      WaitBeforeBoardLoadingNotice.name,
     ])
   })
 
@@ -150,6 +269,7 @@ describe('board config', () => {
     )
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoard.name,
+      WaitBeforeBoardLoadingNotice.name,
     ])
   })
 })
@@ -161,11 +281,45 @@ describe('board', () => {
       AppRoute.Board({ boardId: roadmap.id }),
     )
     expect(changeRoute_.model.boardPage.boardDetail).toEqual(
-      RemoteData.load(roadmap.id),
+      RemoteData.loading(roadmap.id),
+    )
+    expect(changeRoute_.commands?.map(command => command.name)).toEqual([
+      FetchBoard.name,
+      WaitBeforeBoardLoadingNotice.name,
+    ])
+  })
+
+  test('going back to a shown Board keeps it while it refreshes', () => {
+    const shownRoadmap = modifyFields(init(AppRoute.Boards(), adaSession), {
+      boardPage: boardPage =>
+        modifyFields(boardPage, {
+          boardDetail: () =>
+            RemoteData.loaded(roadmap.id, { board: roadmap, boardColumns: [] }),
+        }),
+    })
+    const changeRoute_ = changeRoute(
+      shownRoadmap,
+      AppRoute.Board({ boardId: roadmap.id }),
+    )
+    expect(changeRoute_.model.boardPage.boardDetail.data).toEqual(
+      AsyncData.Refreshing({ data: { board: roadmap, boardColumns: [] } }),
     )
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoard.name,
     ])
+  })
+
+  test('moving to another Board does not show the previous one', () => {
+    const shownRoadmap = modifyFields(init(AppRoute.Boards(), adaSession), {
+      boardPage: () => BoardPage.load(BoardPage.init(), roadmap.id).model,
+    })
+    const changeRoute_ = changeRoute(
+      shownRoadmap,
+      AppRoute.Board({ boardId: 'another-board' }),
+    )
+    expect(changeRoute_.model.boardPage.boardDetail).toEqual(
+      RemoteData.loading('another-board'),
+    )
   })
 })
 
@@ -184,10 +338,11 @@ describe('task', () => {
     const changeRoute_ = changeRoute(init(onRoadmap, adaSession), onWriteSpec)
     expect(changeRoute_.model.taskDialog.isOpen).toBe(true)
     expect(changeRoute_.model.taskPage.taskDetail).toEqual(
-      RemoteData.load(writeSpec.id),
+      RemoteData.loading(writeSpec.id),
     )
     expect(commandNames(changeRoute_)).toEqual([
       FetchTask.name,
+      WaitBeforeTaskLoadingNotice.name,
       Dialog.ShowDialog.name,
     ])
   })
@@ -204,7 +359,9 @@ describe('task', () => {
     expect(boot_.model.taskDialog.isOpen).toBe(true)
     expect(commandNames(boot_)).toEqual([
       FetchBoard.name,
+      WaitBeforeBoardLoadingNotice.name,
       FetchTask.name,
+      WaitBeforeTaskLoadingNotice.name,
       Dialog.ShowDialog.name,
     ])
   })
@@ -217,7 +374,7 @@ describe('task', () => {
     )
     expect(changeRoute_.model.taskDialog.isOpen).toBe(false)
     expect(changeRoute_.model.taskPage.taskDetail).toEqual(
-      RemoteData.load(writeSpec.id),
+      RemoteData.loading(writeSpec.id),
     )
     expect(commandNames(changeRoute_)).toEqual([Dialog.CloseDialog.name])
   })
@@ -227,7 +384,10 @@ describe('task', () => {
       init(AppRoute.Home(), adaSession),
       AppRoute.Task({ taskIdOrReference: writeSpec.id }),
     )
-    expect(commandNames(changeRoute_)).toEqual([FetchTask.name])
+    expect(commandNames(changeRoute_)).toEqual([
+      FetchTask.name,
+      WaitBeforeTaskLoadingNotice.name,
+    ])
   })
 
   test('a person closing the Task dialog goes back to the Board', () => {

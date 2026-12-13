@@ -12,7 +12,7 @@ import {
   User,
 } from '../../../api/generated'
 import { HistoryNames } from '../../../domain/taskHistory'
-import { ForKey, idle } from '../../../ui/remoteData'
+import { Remote, idle } from '../../../ui/remoteData'
 
 // MODEL
 
@@ -30,8 +30,8 @@ export const TaskDetails = Schema.Struct({
 export type TaskDetails = typeof TaskDetails.Type
 
 /** The Task being shown, loaded by the id or Task Reference in its link. */
-export const TaskDetail = ForKey(TaskDetails)
-export type TaskDetail = ForKey<TaskDetails>
+export const TaskDetail = Remote(TaskDetails)
+export type TaskDetail = Remote<TaskDetails>
 
 /** Whether there are History Events older than the ones shown. */
 export const OlderHistory = defineTaggedUnion({
@@ -54,8 +54,8 @@ export type LoadedHistory = typeof LoadedHistory.Type
  * The shown Task's History, loaded by the Task's id. History is only fetched
  * when a User asks for it on the Task page, so Idle also means hidden.
  */
-export const HistoryDetail = ForKey(LoadedHistory)
-export type HistoryDetail = ForKey<LoadedHistory>
+export const HistoryDetail = Remote(LoadedHistory)
+export type HistoryDetail = Remote<LoadedHistory>
 
 /** What the Task page's actions Menu can do. */
 export const TaskAction = Schema.Literals(['ShowHistory', 'HideHistory'])

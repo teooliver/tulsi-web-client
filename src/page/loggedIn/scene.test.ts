@@ -1,4 +1,5 @@
 import { Option } from 'effect'
+import { AsyncData } from 'foldkit'
 import {
   Command,
   Mount,
@@ -28,11 +29,17 @@ import {
   writeSpec,
 } from '../../testing/fixture'
 import * as RemoteData from '../../ui/remoteData'
-import { FetchBoards, FetchProjects, NavigateToBoard } from './command'
+import {
+  FetchBoards,
+  FetchProjects,
+  NavigateToBoard,
+  WaitBeforeBoardsLoadingNotice,
+  WaitBeforeProjectsLoadingNotice,
+} from './command'
 import * as EditProject from './editProject'
 import { CheckTasks, DeleteProject, UpdateProject } from './editProject/command'
 import { Message } from './message'
-import { BoardList, type Model, ProjectList, init } from './model'
+import { type BoardList, type Model, type ProjectList, init } from './model'
 import * as NewBoard from './newBoard'
 import { CreateBoard } from './newBoard/command'
 import * as NewProject from './newProject'
@@ -50,20 +57,52 @@ describe('boards page', () => {
   test('the sidebar marks Boards as the current page', () => {
     scene(
       { update, view },
-      given(onBoards(BoardList.Loading())),
+      given(onBoards(RemoteData.unkeyed(AsyncData.Loading()))),
       expect(role('link', { name: 'Boards' })).toHaveAttr(
         'aria-current',
         'page',
       ),
       expect(role('link', { name: 'Home' })).not.toHaveAttr('aria-current'),
+    )
+  })
+
+  test('says nothing while the Boards load quickly', () => {
+    scene(
+      { update, view },
+      given(onBoards(RemoteData.unkeyed(AsyncData.Loading()))),
+      expect(text('Loading Boards…')).not.toExist(),
+    )
+  })
+
+  test('says the Boards are loading once they take long enough', () => {
+    scene(
+      { update, view },
+      given(
+        onBoards(
+          RemoteData.showLoadingNotice(RemoteData.unkeyed(AsyncData.Loading())),
+        ),
+      ),
       expect(text('Loading Boards…')).toExist(),
+    )
+  })
+
+  test('keeps the shown Boards while they refresh', () => {
+    scene(
+      { update, view },
+      given(
+        onBoards(RemoteData.unkeyed(AsyncData.Refreshing({ data: [roadmap] }))),
+      ),
+      expect(role('link', { name: /Roadmap/ })).toExist(),
+      expect(text('Loading Boards…')).not.toExist(),
     )
   })
 
   test('lists each Board with its description', () => {
     scene(
       { update, view },
-      given(onBoards(BoardList.Success({ data: [roadmap] }))),
+      given(
+        onBoards(RemoteData.unkeyed(AsyncData.Success({ data: [roadmap] }))),
+      ),
       expect(role('link', { name: /Roadmap/ })).toHaveAttr(
         'href',
         `/boards/${roadmap.id}`,
@@ -75,7 +114,7 @@ describe('boards page', () => {
   test('says so when there are no Boards', () => {
     scene(
       { update, view },
-      given(onBoards(BoardList.Success({ data: [] }))),
+      given(onBoards(RemoteData.unkeyed(AsyncData.Success({ data: [] })))),
       expect(text('You have no Boards yet.')).toExist(),
     )
   })
@@ -83,9 +122,21 @@ describe('boards page', () => {
   test('retries after a failed fetch', () => {
     scene(
       { update, view },
-      given(onBoards(BoardList.Failure({ error: ApiError.ServerError() }))),
+      given(
+        onBoards(
+          RemoteData.unkeyed(
+            AsyncData.Failure({ error: ApiError.ServerError() }),
+          ),
+        ),
+      ),
       expect(role('alert')).toContainText('The Boards could not be loaded.'),
       click(role('button', { name: 'Try again' })),
+      expect(text('Loading Boards…')).not.toExist(),
+      Command.resolve(
+        WaitBeforeBoardsLoadingNotice,
+        Message.CompletedWaitBeforeBoardsLoadingNotice(),
+      ),
+      expect(text('Loading Boards…')).toExist(),
       Command.resolve(
         FetchBoards,
         Message.SucceededFetchBoards({ boards: [roadmap] }),
@@ -99,7 +150,7 @@ describe('new Board', () => {
   test('creates a Board from the Boards page and lists it', () => {
     scene(
       { update, view },
-      given(onBoards(BoardList.Success({ data: [] }))),
+      given(onBoards(RemoteData.unkeyed(AsyncData.Success({ data: [] })))),
       click(role('button', { name: 'New Board' })),
       Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
       Mount.resolve(
@@ -129,7 +180,7 @@ describe('new Board', () => {
   test('shows why a Board could not be created', () => {
     scene(
       { update, view },
-      given(onBoards(BoardList.Success({ data: [] }))),
+      given(onBoards(RemoteData.unkeyed(AsyncData.Success({ data: [] })))),
       click(role('button', { name: 'New Board' })),
       Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
       Mount.resolve(
@@ -161,20 +212,22 @@ describe('projects page', () => {
   test('the sidebar marks Projects as the current page', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Loading())),
+      given(onProjects(RemoteData.unkeyed(AsyncData.Loading()))),
       expect(role('link', { name: 'Projects' })).toHaveAttr(
         'aria-current',
         'page',
       ),
       expect(role('link', { name: 'Boards' })).not.toHaveAttr('aria-current'),
-      expect(text('Loading Projects…')).toExist(),
+      expect(text('Loading Projects…')).not.toExist(),
     )
   })
 
   test('lists each Project with its description', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Success({ data: [launch] }))),
+      given(
+        onProjects(RemoteData.unkeyed(AsyncData.Success({ data: [launch] }))),
+      ),
       inside(
         role('list', { name: 'Projects' }),
         expect(role('heading', { name: 'Launch' })).toExist(),
@@ -186,7 +239,7 @@ describe('projects page', () => {
   test('says so when there are no Projects', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Success({ data: [] }))),
+      given(onProjects(RemoteData.unkeyed(AsyncData.Success({ data: [] })))),
       expect(text('You have no Projects yet.')).toExist(),
     )
   })
@@ -194,13 +247,24 @@ describe('projects page', () => {
   test('retries after a failed fetch', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Failure({ error: ApiError.ServerError() }))),
+      given(
+        onProjects(
+          RemoteData.unkeyed(
+            AsyncData.Failure({ error: ApiError.ServerError() }),
+          ),
+        ),
+      ),
       expect(role('alert')).toContainText('The Projects could not be loaded.'),
       click(role('button', { name: 'Try again' })),
       Command.resolve(
         FetchProjects,
         Message.SucceededFetchProjects({ projects: [launch] }),
       ),
+      Command.resolve(
+        WaitBeforeProjectsLoadingNotice,
+        Message.CompletedWaitBeforeProjectsLoadingNotice(),
+      ),
+      expect(text('Loading Projects…')).not.toExist(),
       expect(role('heading', { name: 'Launch' })).toExist(),
     )
   })
@@ -210,7 +274,7 @@ describe('new Project', () => {
   test('creates a Project from the Projects page and lists it', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Success({ data: [] }))),
+      given(onProjects(RemoteData.unkeyed(AsyncData.Success({ data: [] })))),
       click(role('button', { name: 'New Project' })),
       Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
       Mount.resolve(
@@ -243,7 +307,7 @@ describe('new Project', () => {
   test('says why a Prefix is taken', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Success({ data: [] }))),
+      given(onProjects(RemoteData.unkeyed(AsyncData.Success({ data: [] })))),
       click(role('button', { name: 'New Project' })),
       Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
       Mount.resolve(
@@ -270,7 +334,7 @@ describe('new Project', () => {
   test('says why a Prefix is refused', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Success({ data: [] }))),
+      given(onProjects(RemoteData.unkeyed(AsyncData.Success({ data: [] })))),
       click(role('button', { name: 'New Project' })),
       Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
       Mount.resolve(
@@ -323,7 +387,9 @@ describe('edit Project', () => {
   test('shows each Project with its Prefix', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Success({ data: [launch] }))),
+      given(
+        onProjects(RemoteData.unkeyed(AsyncData.Success({ data: [launch] }))),
+      ),
       expect(text('LNCH')).toExist(),
     )
   })
@@ -332,7 +398,9 @@ describe('edit Project', () => {
     const renamed = { ...launch, name: 'Launch v1', prefix: 'LV1' }
     scene(
       { update, view },
-      given(onProjects(ProjectList.Success({ data: [launch] }))),
+      given(
+        onProjects(RemoteData.unkeyed(AsyncData.Success({ data: [launch] }))),
+      ),
       ...openedEditLaunch,
       expect(role('dialog', { name: 'Edit Launch' })).toExist(),
       expect(label('Name')).toHaveValue('Launch'),
@@ -371,7 +439,9 @@ describe('edit Project', () => {
   test('shows the Prefix as read-only once the Project has Tasks', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Success({ data: [launch] }))),
+      given(
+        onProjects(RemoteData.unkeyed(AsyncData.Success({ data: [launch] }))),
+      ),
       ...openedEditLaunch,
       checkedTasks(true),
       expect(label('Prefix')).toHaveAttr('data-readonly'),
@@ -384,7 +454,9 @@ describe('edit Project', () => {
   test('deletes a Project after asking', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Success({ data: [launch] }))),
+      given(
+        onProjects(RemoteData.unkeyed(AsyncData.Success({ data: [launch] }))),
+      ),
       ...openedEditLaunch,
       checkedTasks(false),
       click(role('button', { name: 'Delete Project' })),
@@ -407,7 +479,9 @@ describe('edit Project', () => {
   test('explains why a Project with Tasks cannot be deleted', () => {
     scene(
       { update, view },
-      given(onProjects(ProjectList.Success({ data: [launch] }))),
+      given(
+        onProjects(RemoteData.unkeyed(AsyncData.Success({ data: [launch] }))),
+      ),
       ...openedEditLaunch,
       checkedTasks(false),
       click(role('button', { name: 'Delete Project' })),

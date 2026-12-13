@@ -29,7 +29,7 @@ type DroppedTask = typeof TaskDrag.OutMessage.DroppedTask.Type
 
 /** Starts showing a Board: fetches it with its Columns and their Tasks. */
 export const load = (model: Model, boardId: string): LoadReturn =>
-  Update.foldChildInit(BoardDetail.load(boardId), {
+  Update.foldChildInit(BoardDetail.load(model.boardDetail, boardId), {
     toParentModel: boardDetail =>
       modifyFields(model, {
         boardDetail: () => boardDetail,

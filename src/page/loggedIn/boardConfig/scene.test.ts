@@ -21,7 +21,10 @@ import { ApiError } from '../../../api/client'
 import { done, inProgress, roadmap, toDo } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
 import * as BoardDetail from '../boardDetail'
-import { FetchBoard } from '../boardDetail/command'
+import {
+  FetchBoard,
+  WaitBeforeBoardLoadingNotice,
+} from '../boardDetail/command'
 import {
   DeleteColumn,
   FocusCancelDeleteColumn,
@@ -150,7 +153,14 @@ describe('board config', () => {
           boardColumns: [toDo],
         }),
       ),
+      Command.resolve(
+        WaitBeforeBoardLoadingNotice,
+        BoardDetail.Message.CompletedWaitBeforeBoardLoadingNotice({
+          boardId: roadmap.id,
+        }),
+      ),
       expect(role('heading', { name: 'Config' })).toExist(),
+      expect(text('Loading Board config…')).not.toExist(),
     )
   })
 })

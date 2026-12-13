@@ -1,5 +1,5 @@
-import { Array, Match, Option } from 'effect'
-import { AsyncData, Update } from 'foldkit'
+import { Array, Match, Option, Result } from 'effect'
+import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
 import { Dialog } from '@foldkit/ui'
@@ -9,12 +9,19 @@ import { type Board, type Project } from '../../api/generated'
 import { type Session } from '../../domain/session'
 import { type LoggedInRoute } from '../../route'
 import { overlayFolds } from '../../ui/overlay'
+import * as RemoteData from '../../ui/remoteData'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
-import { FetchBoards, FetchProjects, NavigateToBoard } from './command'
+import {
+  FetchBoards,
+  FetchProjects,
+  NavigateToBoard,
+  WaitBeforeBoardsLoadingNotice,
+  WaitBeforeProjectsLoadingNotice,
+} from './command'
 import * as EditProject from './editProject'
 import { Message, OutMessage } from './message'
-import { BoardList, Model, ProjectList, init } from './model'
+import { Model, init } from './model'
 import * as NewBoard from './newBoard'
 import * as NewProject from './newProject'
 import * as TaskPage from './task'
@@ -23,10 +30,21 @@ type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
 type RouteReturn = Update.Return<Model, Message, Api>
 type RouteStep = Update.Step<Model, Message, Api>
 
-const fetchBoards = (model: Model): RouteReturn => ({
-  model: modifyFields(model, { boardList: () => BoardList.Loading() }),
-  commands: [FetchBoards()],
-})
+/** Boards already shown stay shown while they refresh. */
+const fetchBoards = (model: Model): RouteReturn => {
+  const boardList = RemoteData.reload(model.boardList)
+  return {
+    model: modifyFields(model, { boardList: () => boardList }),
+    commands: [
+      FetchBoards(),
+      ...RemoteData.loadingNoticeWait(
+        model.boardList,
+        boardList,
+        WaitBeforeBoardsLoadingNotice,
+      ),
+    ],
+  }
+}
 
 /**
  * A created Board joins the shown Boards. Boards that are not shown yet are
@@ -35,10 +53,11 @@ const fetchBoards = (model: Model): RouteReturn => ({
 const addCreatedBoard =
   (board: Board): Update.Step<Model, Message, Api> =>
   model =>
-    AsyncData.hasData(model.boardList)
+    Option.isSome(RemoteData.getData(model.boardList))
       ? {
           model: modifyFields(model, {
-            boardList: AsyncData.map(Array.append(board)),
+            boardList: boardList =>
+              RemoteData.mapData(boardList, Array.append(board)),
           }),
         }
       : fetchBoards(model)
@@ -55,10 +74,21 @@ const foldNewBoard = Update.foldChild({
   }),
 })
 
-const fetchProjects = (model: Model): RouteReturn => ({
-  model: modifyFields(model, { projectList: () => ProjectList.Loading() }),
-  commands: [FetchProjects()],
-})
+/** Projects already shown stay shown while they refresh. */
+const fetchProjects = (model: Model): RouteReturn => {
+  const projectList = RemoteData.reload(model.projectList)
+  return {
+    model: modifyFields(model, { projectList: () => projectList }),
+    commands: [
+      FetchProjects(),
+      ...RemoteData.loadingNoticeWait(
+        model.projectList,
+        projectList,
+        WaitBeforeProjectsLoadingNotice,
+      ),
+    ],
+  }
+}
 
 /**
  * A created Project joins the shown Projects. Projects that are not shown yet
@@ -67,10 +97,11 @@ const fetchProjects = (model: Model): RouteReturn => ({
 const addCreatedProject =
   (project: Project): Update.Step<Model, Message, Api> =>
   model =>
-    AsyncData.hasData(model.projectList)
+    Option.isSome(RemoteData.getData(model.projectList))
       ? {
           model: modifyFields(model, {
-            projectList: AsyncData.map(Array.append(project)),
+            projectList: projectList =>
+              RemoteData.mapData(projectList, Array.append(project)),
           }),
         }
       : fetchProjects(model)
@@ -98,7 +129,8 @@ const changeShownProjects =
   ): Update.Step<Model, Message, Api> =>
   model => ({
     model: modifyFields(model, {
-      projectList: AsyncData.map(toNextProjects),
+      projectList: projectList =>
+        RemoteData.mapData(projectList, toNextProjects),
     }),
   })
 
@@ -294,26 +326,38 @@ export const update = (model: Model, message: Message) =>
 
     SucceededFetchBoards: ({ boards }) => ({
       model: modifyFields(model, {
-        boardList: () => BoardList.Success({ data: boards }),
+        boardList: boardList =>
+          RemoteData.settle(boardList, Result.succeed(boards)),
       }),
     }),
 
     FailedFetchBoards: ({ error }) => ({
       model: modifyFields(model, {
-        boardList: () => BoardList.Failure({ error }),
+        boardList: boardList =>
+          RemoteData.settle(boardList, Result.fail(error)),
       }),
+    }),
+
+    CompletedWaitBeforeBoardsLoadingNotice: () => ({
+      model: modifyFields(model, { boardList: RemoteData.showLoadingNotice }),
     }),
 
     SucceededFetchProjects: ({ projects }) => ({
       model: modifyFields(model, {
-        projectList: () => ProjectList.Success({ data: projects }),
+        projectList: projectList =>
+          RemoteData.settle(projectList, Result.succeed(projects)),
       }),
     }),
 
     FailedFetchProjects: ({ error }) => ({
       model: modifyFields(model, {
-        projectList: () => ProjectList.Failure({ error }),
+        projectList: projectList =>
+          RemoteData.settle(projectList, Result.fail(error)),
       }),
+    }),
+
+    CompletedWaitBeforeProjectsLoadingNotice: () => ({
+      model: modifyFields(model, { projectList: RemoteData.showLoadingNotice }),
     }),
 
     GotNewBoardMessage: ({ message }) => foldNewBoard(model, message),

@@ -22,6 +22,8 @@ export const Message = defineMessageUnion({
   FailedFetchBoards: { error: ApiError },
   SucceededFetchProjects: { projects: Schema.Array(Project) },
   FailedFetchProjects: { error: ApiError },
+  CompletedWaitBeforeBoardsLoadingNotice: {},
+  CompletedWaitBeforeProjectsLoadingNotice: {},
   GotNewBoardMessage: { message: NewBoard.Message },
   GotNewProjectMessage: { message: NewProject.Message },
   ClickedEditProject: { project: Project },

@@ -4,6 +4,7 @@ import { pushUrl } from 'foldkit/navigation'
 
 import { authorizedApi, catchApiError } from '../../api/client'
 import { boardRouter } from '../../route'
+import { waitBeforeLoadingNotice } from '../../ui/remoteData'
 import { Message } from './message'
 
 export const FetchBoards = Command.define('FetchBoards', {
@@ -23,6 +24,26 @@ export const FetchProjects = Command.define('FetchProjects', {
     return Message.SucceededFetchProjects({ projects })
   }).pipe(catchApiError(error => Message.FailedFetchProjects({ error }))),
 })
+
+export const WaitBeforeBoardsLoadingNotice = Command.define(
+  'WaitBeforeBoardsLoadingNotice',
+  {
+    messages: [Message.CompletedWaitBeforeBoardsLoadingNotice],
+    execute: waitBeforeLoadingNotice.pipe(
+      Effect.as(Message.CompletedWaitBeforeBoardsLoadingNotice()),
+    ),
+  },
+)
+
+export const WaitBeforeProjectsLoadingNotice = Command.define(
+  'WaitBeforeProjectsLoadingNotice',
+  {
+    messages: [Message.CompletedWaitBeforeProjectsLoadingNotice],
+    execute: waitBeforeLoadingNotice.pipe(
+      Effect.as(Message.CompletedWaitBeforeProjectsLoadingNotice()),
+    ),
+  },
+)
 
 export const NavigateToBoard = Command.define('NavigateToBoard', {
   args: { boardId: Schema.String },

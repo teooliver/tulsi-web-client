@@ -1,4 +1,5 @@
 import { Array, Option } from 'effect'
+import { AsyncData } from 'foldkit'
 import { Command, given, message, model, story } from 'foldkit/story'
 import { modifyFields } from 'foldkit/struct'
 import { describe, expect, test } from 'vitest'
@@ -96,7 +97,10 @@ describe('reordering', () => {
       ),
       message(Message.FailedSaveColumnOrder({ error: ApiError.ServerError() })),
       model(model => {
-        expect(model.boardDetail).toEqual(RemoteData.load(roadmap.id))
+        expect(RemoteData.isLoadingFor(model.boardDetail, roadmap.id)).toBe(
+          true,
+        )
+        expect(AsyncData.isRefreshing(model.boardDetail.data)).toBe(true)
         expect(model.maybeFailedChange).toEqual(
           Option.some(FailedChange.Reorder()),
         )
