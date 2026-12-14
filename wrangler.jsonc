@@ -2,7 +2,7 @@
 // script). Build first with VITE_API_URL set, then `pnpm cf:deploy`.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "tulsi-web",
+  "name": "tulsi-web-client",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
