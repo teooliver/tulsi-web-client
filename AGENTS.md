@@ -126,8 +126,11 @@ refresh cookie only works when they are on the same site (ADR 0005).
   `not_found_handling: "single-page-application"`.
 - The backend's `CORS_ALLOWED_ORIGINS` (on Railway) must list every origin
   that calls the API: `https://app.tulsi.work,http://localhost:5173`.
-- The production database starts empty: create an account through Register.
-  Never run the backend's seed against it, because its login is public.
+- Registration is closed in production: the backend answers Register with
+  403 "Registration is closed." unless Railway sets `REGISTRATION_ENABLED=true`,
+  and the Register page shows that message. Open it briefly to create an
+  account, then remove the variable. Never run the backend's seed against the
+  production database, because its login is public.
 
 To try a production build locally:
 `VITE_API_URL=http://localhost:8080 pnpm build && pnpm cf:preview`. The
