@@ -37,7 +37,7 @@ pnpm api:generate      # regenerate src/api/generated.ts from api/openapi.json
 pnpm check             # format:check, css-types:check, api:check, lint,
                        # typecheck, test
 pnpm cf:preview        # serve dist/ the way Cloudflare does (after a build)
-pnpm cf:deploy         # deploy dist/ to Cloudflare (CI does this on main)
+pnpm cf:deploy         # deploy dist/ by hand (Cloudflare deploys main itself)
 ```
 
 Run `pnpm check` before finishing a change.
@@ -100,11 +100,23 @@ See `docs/adr/0005-access-token-in-memory-with-refresh-cookie.md`.
 
 ## Deploying
 
-The app is a static build served by Cloudflare Workers Static Assets.
-`wrangler.jsonc` points at `dist/`, with no Worker script.
+Production is `https://app.tulsi.work`, served by Cloudflare Workers Static
+Assets: `wrangler.jsonc` points at `dist/`, with no Worker script. The API is
+`https://api.tulsi.work` (Railway). Both are on `tulsi.work` because the
+refresh cookie only works when they are on the same site (ADR 0005).
 
-- `VITE_API_URL` is baked in at build time. A production `vite build` fails
-  without it rather than shipping a client that calls localhost.
+- **Cloudflare deploys it.** The `tulsi-web-client` Worker is connected to this
+  repo (Workers Builds): every push to `main` runs `pnpm run build` and
+  `npx wrangler deploy`. Other branches are built but not served. GitHub
+  Actions (`.github/workflows/ci.yml`) only runs `pnpm check`.
+- **`VITE_API_URL` is a Cloudflare _build_ variable** (Worker → Settings →
+  Build), not a runtime one: Vite bakes it into the bundle. Changing it needs a
+  new deployment. A production `vite build` fails without it rather than
+  shipping a client that calls localhost.
+- **`wrangler.jsonc` is the source of truth** for the Worker: its name (must
+  match the dashboard), the `app.tulsi.work` custom domain, and the
+  `*.workers.dev` and preview URLs, which are off because Log in can't last on
+  them. Change these there, not in the dashboard: each deploy applies the file.
 - The build generates `dist/_headers` (see `vite.config.ts`): security headers,
   a CSP whose `connect-src` names the API origin, and long-lived caching for
   the hashed files in `/assets`. Add any new external origin (fonts, images,
@@ -112,13 +124,10 @@ The app is a static build served by Cloudflare Workers Static Assets.
   clash with the generated one.
 - Deep links (`/boards/123`) are served `index.html` through
   `not_found_handling: "single-page-application"`.
-- `.github/workflows/ci.yml` runs `pnpm check` on every push and pull request.
-  It deploys `main` once the repository has the `VITE_API_URL` variable
-  (optionally `WEB_URL`) and the `CLOUDFLARE_API_TOKEN` and
-  `CLOUDFLARE_ACCOUNT_ID` secrets.
-- The web client and the API must be on subdomains of one domain we own, not
-  `*.workers.dev` or `*.pages.dev` (see ADR 0005), and the backend's
-  `CORS_ALLOWED_ORIGINS` must include the web client's origin.
+- The backend's `CORS_ALLOWED_ORIGINS` (on Railway) must list every origin
+  that calls the API: `https://app.tulsi.work,http://localhost:5173`.
+- The production database starts empty: create an account through Register.
+  Never run the backend's seed against it, because its login is public.
 
 To try a production build locally:
 `VITE_API_URL=http://localhost:8080 pnpm build && pnpm cf:preview`. The
