@@ -30,3 +30,6 @@ Thumbs.db
 
 # Bombadil traces (pnpm explore)
 .bombadil/
+
+# Wrangler local state (pnpm cf:preview)
+.wrangler/

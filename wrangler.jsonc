@@ -1,0 +1,13 @@
+// Cloudflare Workers config: serves the static build in dist/ (no Worker
+// script). Build first with VITE_API_URL set, then `pnpm cf:deploy`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tulsi-web",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Routes like /boards/123 only exist in the client, so any path without a
+    // file gets index.html and the router takes it from there.
+    "not_found_handling": "single-page-application",
+  },
+}
