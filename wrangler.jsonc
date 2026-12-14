@@ -10,4 +10,10 @@
     // file gets index.html and the router takes it from there.
     "not_found_handling": "single-page-application",
   },
+  // The refresh cookie needs the web client and the API (api.tulsi.work) on
+  // the same site (ADR 0005), so the app is only served from tulsi.work, not
+  // from its *.workers.dev address, where Log in would never last.
+  "routes": [{ "pattern": "app.tulsi.work", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
 }
