@@ -48,4 +48,22 @@ describe('register', () => {
       expect(role('alert')).toHaveText('Password is too short'),
     )
   })
+
+  test('closed registration shows the message from the API', () => {
+    scene(
+      { update, view },
+      given(initModel()),
+      type(label('Name'), 'Ada'),
+      type(label('Email'), 'ada@example.com'),
+      type(label('Password'), 'secret123'),
+      submit(role('form')),
+      Command.resolve(
+        Register,
+        Message.FailedRegister({
+          error: ApiError.BadRequest({ message: 'Registration is closed.' }),
+        }),
+      ),
+      expect(role('alert')).toHaveText('Registration is closed.'),
+    )
+  })
 })

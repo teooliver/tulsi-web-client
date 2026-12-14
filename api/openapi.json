@@ -154,6 +154,9 @@
               }
             }
           },
+          "403": {
+            "description": "Registration is closed (`REGISTRATION_ENABLED` is not `true`)"
+          },
           "409": {
             "description": "Email already exists"
           },

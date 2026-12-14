@@ -641,6 +641,7 @@ export const make = <E, R>(
       HttpClientRequest.bodyJsonUnsafe(options.payload),
       withResponse(options.config)(HttpClientResponse.matchStatus({
       "2xx": decodeSuccess(Register201),
+      "403": decodeVoidError("403"),
       "409": decodeVoidError("409"),
       "500": decodeVoidError("500"),
       orElse: unexpectedStatus
@@ -1100,8 +1101,8 @@ export interface TulsiApi<E = HttpClientError.HttpClientError, R = never> {
     <Config extends OperationConfig | undefined = undefined>(options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<Refresh200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"401", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "register": {
-    <Config extends OperationConfig | undefined = undefined>(options: { readonly payload: typeof RegisterRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<Register201, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"409", undefined> | TulsiApiError<"500", undefined>, R>;
-    <Config extends OperationConfig | undefined = undefined>(options: { readonly payload: typeof RegisterRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<Register201, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"409", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(options: { readonly payload: typeof RegisterRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<Register201, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"403", undefined> | TulsiApiError<"409", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(options: { readonly payload: typeof RegisterRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<Register201, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"403", undefined> | TulsiApiError<"409", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "listBoards": {
     <Config extends OperationConfig | undefined = undefined>(options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<ListBoards200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"500", undefined>, R>;

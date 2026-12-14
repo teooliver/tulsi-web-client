@@ -357,6 +357,15 @@ describe('toApiError', () => {
     )
   })
 
+  test('a declared 403 also becomes BadRequest with the backend message', async () => {
+    const api = respondWith(403, { error: 'Registration is closed.' })
+    expect(
+      await failureOf(
+        api.register({ name: 'Ada', email: 'ada@example.com', password: 'x' }),
+      ),
+    ).toEqual(ApiError.BadRequest({ message: 'Registration is closed.' }))
+  })
+
   test('BadRequest falls back to a default message without an error body', async () => {
     const api = respondWith(400)
     expect(await failureOf(api.authorized.listTasks(undefined))).toEqual(
