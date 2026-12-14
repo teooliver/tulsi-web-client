@@ -36,6 +36,8 @@ pnpm api:spec          # download api/openapi.json (backend must run on :8080)
 pnpm api:generate      # regenerate src/api/generated.ts from api/openapi.json
 pnpm check             # format:check, css-types:check, api:check, lint,
                        # typecheck, test
+pnpm cf:preview        # serve dist/ the way Cloudflare does (after a build)
+pnpm cf:deploy         # deploy dist/ to Cloudflare (CI does this on main)
 ```
 
 Run `pnpm check` before finishing a change.
@@ -95,6 +97,33 @@ See `docs/adr/0005-access-token-in-memory-with-refresh-cookie.md`.
   `Unauthorized` is an ordinary failure. A 401 from Log in is a form error.
 - Log out calls `POST /auth/logout` (the `LogOut` Command) so the refresh
   token stops working, then shows the Log in page.
+
+## Deploying
+
+The app is a static build served by Cloudflare Workers Static Assets.
+`wrangler.jsonc` points at `dist/`, with no Worker script.
+
+- `VITE_API_URL` is baked in at build time. A production `vite build` fails
+  without it rather than shipping a client that calls localhost.
+- The build generates `dist/_headers` (see `vite.config.ts`): security headers,
+  a CSP whose `connect-src` names the API origin, and long-lived caching for
+  the hashed files in `/assets`. Add any new external origin (fonts, images,
+  another API) to that CSP. Do not add a `public/_headers`, because it would
+  clash with the generated one.
+- Deep links (`/boards/123`) are served `index.html` through
+  `not_found_handling: "single-page-application"`.
+- `.github/workflows/ci.yml` runs `pnpm check` on every push and pull request.
+  It deploys `main` once the repository has the `VITE_API_URL` variable
+  (optionally `WEB_URL`) and the `CLOUDFLARE_API_TOKEN` and
+  `CLOUDFLARE_ACCOUNT_ID` secrets.
+- The web client and the API must be on subdomains of one domain we own, not
+  `*.workers.dev` or `*.pages.dev` (see ADR 0005), and the backend's
+  `CORS_ALLOWED_ORIGINS` must include the web client's origin.
+
+To try a production build locally:
+`VITE_API_URL=http://localhost:8080 pnpm build && pnpm cf:preview`. The
+backend's CORS only allows `localhost:5173`, so the app on `:8787` can't log
+in. It is for checking headers and routing.
 
 ## Styling
 

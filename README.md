@@ -17,4 +17,6 @@ The app always runs on `http://localhost:5173` (`pnpm dev` and `pnpm preview`
 both fail if the port is taken). That's the only origin the backend allows by
 default.
 
+Deploying to Cloudflare is described under "Deploying" in `AGENTS.md`.
+
 See [`AGENTS.md`](./AGENTS.md) for the stack, commands and conventions.
