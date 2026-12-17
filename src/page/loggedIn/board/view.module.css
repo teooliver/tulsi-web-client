@@ -312,8 +312,6 @@
   color: var(--color-text-muted);
 }
 
-.shortcutNote {
-  margin-top: var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
+.controlsTable + .controlsTable {
+  margin-top: var(--space-4);
 }

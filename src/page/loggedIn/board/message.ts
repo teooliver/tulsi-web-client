@@ -21,6 +21,7 @@ export const Message = defineMessageUnion({
   GotKeyboardControlsMessage: { message: Popover.Message },
   GotNewTaskMessage: { message: NewTask.Message },
   PressedKeyboardControlsShortcut: {},
+  PressedNewTaskShortcut: {},
   SucceededMoveTask: { task: Task },
   FailedMoveTask: {
     taskId: Schema.String,

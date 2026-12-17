@@ -3,6 +3,7 @@ import {
   Command,
   Mount,
   all,
+  change,
   click,
   expect,
   expectAll,
@@ -21,7 +22,7 @@ import {
 import { modifyFields } from 'foldkit/struct'
 import { describe, test } from 'vitest'
 
-import { Combobox, Popover } from '@foldkit/ui'
+import { Animation, Combobox, Dialog, Popover } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
 import { Task } from '../../../api/generated'
@@ -33,7 +34,6 @@ import {
   toDo,
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
-import { Submission } from '../../../ui/submission'
 import * as BoardDetail from '../boardDetail'
 import {
   FetchBoard,
@@ -46,10 +46,8 @@ import * as NewTask from './newTask'
 import {
   CreateTask,
   FetchProjects,
-  FocusAddTaskButton,
-  FocusTitleInput,
+  FocusNewTaskButton,
 } from './newTask/command'
-import { ProjectChoices, initProjectPicker } from './newTask/model'
 import { update as boardUpdate } from './update'
 import { view } from './view'
 
@@ -176,6 +174,13 @@ describe('board page', () => {
       expect(
         role('table', { name: 'Moving Tasks with the keyboard' }),
       ).toExist(),
+      inside(
+        role('table', { name: 'Board shortcuts' }),
+        expect(role('row', { name: /New Task/ })).toContainText('n'),
+        expect(
+          role('row', { name: /Show or hide these controls/ }),
+        ).toContainText('?'),
+      ),
       expect(role('row', { name: /Open a Task/ })).toContainText('Enter'),
       expect(role('row', { name: /Pick up a Task/ })).toContainText('Space'),
       expect(role('row', { name: /Space or Enter/ })).toContainText('Drop it'),
@@ -299,8 +304,76 @@ describe('board page', () => {
       expect(role('heading', { name: 'To do' })).toExist(),
     )
   })
+})
 
-  test('adds a Task to the bottom of a Column', () => {
+const clickedNewTask = [
+  click(role('button', { name: 'New Task' })),
+  Command.resolve(
+    FocusNewTaskButton,
+    NewTask.Message.CompletedFocusNewTaskButton({ columnId: toDo.column.id }),
+  ),
+] as const
+
+/**
+ * The drawer opens, slides in, and its Mount takes hold of the page. Both the
+ * open and the Mount ask to wait for a paint before the slide starts.
+ */
+const openedDrawer = [
+  Mount.resolve(
+    Dialog.AcquireResources,
+    Dialog.Message.SucceededAcquireResources(),
+  ),
+  Command.resolveAll(
+    [Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()],
+    [
+      Animation.WaitForPaint,
+      Animation.Message.CompletedWaitForPaint({ generation: 1 }),
+    ],
+    [
+      Animation.WaitForPaint,
+      Animation.Message.CompletedWaitForPaint({ generation: 1 }),
+    ],
+    [
+      Animation.WaitForAnimationSettled,
+      Animation.Message.EndedAnimation({ generation: 1 }),
+    ],
+  ),
+] as const
+
+// NOTE: with foldkit 0.170.0, once one scene in a file has ended the drawer's
+// `AcquireResources` Mount, the next scene that ends it reports one more ended
+// Mount than it rendered. So only this file's first scene closes the drawer;
+// the other ways of closing it are tested in `newTask/scene.test.ts`.
+const closedDrawer = [
+  Command.resolve(
+    Animation.WaitForPaint,
+    Animation.Message.CompletedWaitForPaint({ generation: 2 }),
+  ),
+  Command.resolve(
+    Animation.WaitForAnimationSettled,
+    Animation.Message.EndedAnimation({ generation: 2 }),
+  ),
+  Mount.expectEnded(Dialog.AcquireResources),
+  Command.resolve(Dialog.CloseDialog, Dialog.Message.CompletedCloseDialog()),
+] as const
+
+const newTaskDrawer = role('dialog', { name: 'New Task' })
+
+describe('new Task drawer', () => {
+  test('one New Task button in the header replaces the Column buttons', () => {
+    scene(
+      { update, view },
+      given(loadedRoadmap),
+      expect(role('button', { name: 'New Task' })).toHaveAttr(
+        'aria-keyshortcuts',
+        'n',
+      ),
+      expect(role('button', { name: /Add Task/ })).not.toExist(),
+      expect(newTaskDrawer).not.toExist(),
+    )
+  })
+
+  test('adds a Task to the bottom of the picked Column', () => {
     const shipIt = Task.make({
       id: 'ship-it',
       reference: 'LNCH-3',
@@ -316,16 +389,13 @@ describe('board page', () => {
     scene(
       { update, view },
       given(loadedRoadmap),
-      click(role('button', { name: 'Add Task to In progress' })),
-      Command.resolve(
-        FocusTitleInput,
-        NewTask.Message.CompletedFocusTitleInput(),
-      ),
+      ...clickedNewTask,
+      ...openedDrawer,
       fetchedProjects([launch]),
       mountedProjectPicker,
-      expect(role('form', { name: 'New Task in To do' })).not.toExist(),
       inside(
-        role('form', { name: 'New Task in In progress' }),
+        newTaskDrawer,
+        expect(label('Column')).toHaveValue(toDo.column.id),
         type(label('Title'), 'Ship it'),
         type(label('Description (optional)'), 'Release to everyone'),
         type(label('Project'), 'lau'),
@@ -341,7 +411,8 @@ describe('board page', () => {
         Combobox.AnchorCombobox,
       ),
       expect(label('Project')).toHaveValue('Launch'),
-      submit(role('form', { name: 'New Task in In progress' })),
+      change(label('Column'), inProgress.column.id),
+      submit(role('form')),
       Command.expectExact(
         CreateTask({
           columnId: inProgress.column.id,
@@ -357,18 +428,14 @@ describe('board page', () => {
           task: shipIt,
         }),
       ),
-      Command.resolve(
-        FocusAddTaskButton,
-        NewTask.Message.CompletedFocusAddTaskButton(),
-      ),
+      ...closedDrawer,
+      unmountedProjectPicker,
+      expect(newTaskDrawer).not.toExist(),
       inside(
         role('listbox', { name: 'In progress' }),
         expect(role('option', { name: /Ship it/ })).toExist(),
       ),
-      unmountedProjectPicker,
       expect(label('1 Task')).toExist(),
-      expect(role('form', { name: 'New Task in In progress' })).not.toExist(),
-      expect(role('button', { name: 'Add Task to In progress' })).toExist(),
     )
   })
 
@@ -376,11 +443,8 @@ describe('board page', () => {
     scene(
       { update, view },
       given(loadedRoadmap),
-      click(role('button', { name: 'Add Task to To do' })),
-      Command.resolve(
-        FocusTitleInput,
-        NewTask.Message.CompletedFocusTitleInput(),
-      ),
+      ...clickedNewTask,
+      ...openedDrawer,
       fetchedProjects([launch]),
       mountedProjectPicker,
       expect(role('button', { name: 'Add Task' })).toBeDisabled(),
@@ -401,52 +465,37 @@ describe('board page', () => {
     )
   })
 
-  // NOTE: no Projects, so the Project picker never renders here. With foldkit
-  // 0.170.0, a second scene in one file whose Combobox mounts and unmounts
-  // reports one more ended `AttachComboboxPreventBlur` than it rendered.
-  test('Escape closes the New Task form', () => {
+  test('says why a Task could not be added and keeps what was typed', () => {
     scene(
       { update, view },
       given(loadedRoadmap),
-      click(role('button', { name: 'Add Task to To do' })),
-      Command.resolve(
-        FocusTitleInput,
-        NewTask.Message.CompletedFocusTitleInput(),
-      ),
-      fetchedProjects([]),
-      keydown(label('Title'), 'Escape'),
-      Command.resolve(
-        FocusAddTaskButton,
-        NewTask.Message.CompletedFocusAddTaskButton(),
-      ),
-      expect(role('form', { name: 'New Task in To do' })).not.toExist(),
-      expect(role('button', { name: 'Add Task to To do' })).toExist(),
-    )
-  })
-
-  test('says why a Task could not be added', () => {
-    scene(
-      { update, view },
-      given(
-        modifyFields(loadedRoadmap, {
-          newTask: () =>
-            NewTask.Model.Open({
-              columnId: toDo.column.id,
-              title: 'Ship it',
-              description: '',
-              projectChoices: ProjectChoices.Success({ data: [launch] }),
-              projectPicker: initProjectPicker(),
-              maybeProjectId: Option.none(),
-              submission: Submission.Failed({ error: ApiError.NotFound() }),
-            }),
-        }),
-      ),
+      ...clickedNewTask,
+      ...openedDrawer,
+      fetchedProjects([launch]),
       mountedProjectPicker,
+      type(label('Title'), 'Ship it'),
+      focus(label('Project')),
+      openedProjectPicker,
+      click(role('option', { name: 'Launch' })),
+      Command.resolve(
+        Combobox.FocusInput,
+        Combobox.Message.CompletedFocusInput(),
+      ),
+      Mount.expectEnded(
+        Combobox.PortalComboboxBackdrop,
+        Combobox.AnchorCombobox,
+      ),
+      submit(role('form')),
+      Command.resolve(
+        CreateTask,
+        NewTask.Message.FailedCreateTask({ error: ApiError.NotFound() }),
+      ),
       inside(
-        role('form', { name: 'New Task in To do' }),
+        newTaskDrawer,
         expect(role('alert')).toHaveText('This Column no longer exists.'),
       ),
       expect(label('Title')).toHaveValue('Ship it'),
+      expect(label('Project')).toHaveValue('Launch'),
     )
   })
 
@@ -455,11 +504,8 @@ describe('board page', () => {
     scene(
       { update, view },
       given(loadedRoadmap),
-      click(role('button', { name: 'Add Task to To do' })),
-      Command.resolve(
-        FocusTitleInput,
-        NewTask.Message.CompletedFocusTitleInput(),
-      ),
+      ...clickedNewTask,
+      ...openedDrawer,
       fetchedProjects([launch, beta]),
       mountedProjectPicker,
       expect(role('option', { name: 'Launch' })).not.toExist(),
@@ -474,14 +520,11 @@ describe('board page', () => {
     scene(
       { update, view },
       given(loadedRoadmap),
-      click(role('button', { name: 'Add Task to To do' })),
-      Command.resolve(
-        FocusTitleInput,
-        NewTask.Message.CompletedFocusTitleInput(),
-      ),
+      ...clickedNewTask,
+      ...openedDrawer,
       fetchedProjects([]),
       inside(
-        role('form', { name: 'New Task in To do' }),
+        newTaskDrawer,
         expect(text(/Every Task needs a Project/)).toExist(),
         expect(role('link', { name: 'Create a Project' })).toHaveAttr(
           'href',
@@ -490,7 +533,7 @@ describe('board page', () => {
         type(label('Title'), 'Ship it'),
         expect(role('button', { name: 'Add Task' })).toBeDisabled(),
       ),
-      submit(role('form', { name: 'New Task in To do' })),
+      submit(role('form')),
       Command.expectNone(),
     )
   })
@@ -499,18 +542,15 @@ describe('board page', () => {
     scene(
       { update, view },
       given(loadedRoadmap),
-      click(role('button', { name: 'Add Task to To do' })),
-      Command.resolve(
-        FocusTitleInput,
-        NewTask.Message.CompletedFocusTitleInput(),
-      ),
+      ...clickedNewTask,
+      ...openedDrawer,
       expect(text('Loading Projects…')).toExist(),
       Command.resolve(
         FetchProjects,
         NewTask.Message.FailedFetchProjects({ error: ApiError.ServerError() }),
       ),
       inside(
-        role('form', { name: 'New Task in To do' }),
+        newTaskDrawer,
         expect(role('alert')).toContainText(
           'The Projects could not be loaded.',
         ),
@@ -519,6 +559,25 @@ describe('board page', () => {
       fetchedProjects([launch]),
       mountedProjectPicker,
       expect(label('Project')).toExist(),
+    )
+  })
+
+  test('the New Task button says why it is off when the Board has no Columns', () => {
+    scene(
+      { update, view },
+      given(
+        withBoardDetail(
+          RemoteData.loaded(roadmap.id, { board: roadmap, boardColumns: [] }),
+        ),
+      ),
+      expect(role('button', { name: 'New Task' })).toHaveAttr(
+        'aria-disabled',
+        'true',
+      ),
+      expect(role('button', { name: 'New Task' })).toHaveAttr(
+        'title',
+        'Add a Column in Config before adding Tasks.',
+      ),
     )
   })
 })

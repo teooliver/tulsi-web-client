@@ -3,7 +3,7 @@ import { Command, Dom } from 'foldkit'
 
 import { authorizedApi, catchApiError } from '../../../../api/client'
 import { Message } from './message'
-import { TITLE_INPUT_ID, addTaskButtonId } from './model'
+import { NEW_TASK_BUTTON_ID } from './model'
 
 export const CreateTask = Command.define('CreateTask', {
   args: {
@@ -25,9 +25,7 @@ export const CreateTask = Command.define('CreateTask', {
         },
       })
       return Message.SucceededCreateTask({ columnId, task })
-    }).pipe(
-      catchApiError(error => Message.FailedCreateTask({ columnId, error })),
-    ),
+    }).pipe(catchApiError(error => Message.FailedCreateTask({ error }))),
 })
 
 export const FetchProjects = Command.define('FetchProjects', {
@@ -39,20 +37,17 @@ export const FetchProjects = Command.define('FetchProjects', {
   }).pipe(catchApiError(error => Message.FailedFetchProjects({ error }))),
 })
 
-export const FocusAddTaskButton = Command.define('FocusAddTaskButton', {
+/**
+ * Focuses the "New Task" button before the drawer opens. The drawer gives
+ * focus back to whatever had it when it opened, and a click does not focus a
+ * button in every browser, nor does the `n` shortcut.
+ */
+export const FocusNewTaskButton = Command.define('FocusNewTaskButton', {
   args: { columnId: Schema.String },
-  messages: [Message.CompletedFocusAddTaskButton],
+  messages: [Message.CompletedFocusNewTaskButton],
   execute: ({ columnId }) =>
-    Dom.focus(`#${addTaskButtonId(columnId)}`).pipe(
+    Dom.focus(`#${NEW_TASK_BUTTON_ID}`).pipe(
       Effect.ignore,
-      Effect.as(Message.CompletedFocusAddTaskButton()),
+      Effect.as(Message.CompletedFocusNewTaskButton({ columnId })),
     ),
-})
-
-export const FocusTitleInput = Command.define('FocusTitleInput', {
-  messages: [Message.CompletedFocusTitleInput],
-  execute: Dom.focus(`#${TITLE_INPUT_ID}`).pipe(
-    Effect.ignore,
-    Effect.as(Message.CompletedFocusTitleInput()),
-  ),
 })

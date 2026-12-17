@@ -1,66 +1,89 @@
-import { Match, Option, String } from 'effect'
+import { Option, String } from 'effect'
 import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
-import { Combobox } from '@foldkit/ui'
+import { Combobox, Dialog } from '@foldkit/ui'
 
 import { type Api } from '../../../../api/client'
+import { overlayFolds } from '../../../../ui/overlay'
 import {
   Submission,
   isSubmitting,
   recordFailure,
 } from '../../../../ui/submission'
-import {
-  CreateTask,
-  FetchProjects,
-  FocusAddTaskButton,
-  FocusTitleInput,
-} from './command'
+import { CreateTask, FetchProjects, FocusNewTaskButton } from './command'
 import { Message, OutMessage } from './message'
 import {
+  type Form,
   Model,
   ProjectChoices,
   ProjectPicker,
   canSubmit,
-  initProjectPicker,
+  emptyForm,
+  isOpen,
 } from './model'
 
 type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
-type OpenModel = typeof Model.Open.Type
 
-/** Closes the form, putting focus back on its Column's "+ Add Task" button. */
-const closedForm = (columnId: string): Update.Return<Model, Message> => ({
-  model: Model.Closed(),
-  commands: [FocusAddTaskButton({ columnId })],
-})
+/** The form the User is filling in, which is none while the drawer is closed. */
+const openForm = (model: Model): Option.Option<Form> =>
+  isOpen(model) ? model.maybeForm : Option.none()
 
-const emptyForm = (columnId: string): Update.Return<Model, Message, Api> => ({
-  model: Model.Open({
-    columnId,
-    title: '',
-    description: '',
-    projectChoices: ProjectChoices.Loading(),
-    projectPicker: initProjectPicker(),
-    maybeProjectId: Option.none(),
-    submission: Submission.Idle(),
-  }),
-  commands: [FocusTitleInput(), FetchProjects()],
-})
+const withForm = (model: Model, nextForm: Form): Model =>
+  modifyFields(model, { maybeForm: () => Option.some(nextForm) })
 
 const whenOpen = (
   model: Model,
-  onOpen: (open: OpenModel) => UpdateReturn,
+  onOpen: (form: Form) => UpdateReturn,
 ): UpdateReturn =>
-  Match.value(model).pipe(
-    Match.withReturnType<UpdateReturn>(),
-    Match.tag('Open', onOpen),
-    Match.orElse(() => ({ model })),
-  )
+  Option.match(openForm(model), {
+    onNone: (): UpdateReturn => ({ model }),
+    onSome: onOpen,
+  })
 
-const isSubmittingIn = (model: Model, columnId: string): boolean =>
-  model._tag === 'Open' &&
-  model.columnId === columnId &&
-  isSubmitting(model.submission)
+const modifyOpenForm = (
+  model: Model,
+  toNextForm: (form: Form) => Form,
+): UpdateReturn =>
+  whenOpen(model, form => ({ model: withForm(model, toNextForm(form)) }))
+
+// DRAWER
+
+const drawerFolds = overlayFolds(Dialog, {
+  read: (model: Model) => model.drawer,
+  write: (model: Model, nextDrawer: Dialog.Model): Model =>
+    modifyFields(model, { drawer: () => nextDrawer }),
+  toParentMessage: (message: Dialog.Message): Message =>
+    Message.GotDrawerMessage({ message }),
+})
+
+/**
+ * Opens the drawer with an empty form that puts the Task into the given
+ * Column, and fetches the Projects to pick from.
+ */
+const openDrawer = (model: Model, columnId: string): UpdateReturn =>
+  isOpen(model)
+    ? { model }
+    : Update.combine<Model, Message, Api>(model, [
+        stepModel => ({
+          model: withForm(stepModel, emptyForm(columnId)),
+          commands: [FetchProjects()],
+        }),
+        drawerFolds.open,
+      ])
+
+/**
+ * Starts opening the drawer, first putting focus on the "New Task" button so
+ * that focus goes back there when the drawer closes. The Task goes into the
+ * given Column unless the User picks another.
+ */
+export const open = (
+  model: Model,
+  columnId: string,
+): Update.Return<Model, Message> =>
+  isOpen(model)
+    ? { model }
+    : { model, commands: [FocusNewTaskButton({ columnId })] }
 
 // PROJECT PICKER
 
@@ -68,10 +91,14 @@ const withMaybeProjectId = (
   model: Model,
   maybeProjectId: Option.Option<string>,
 ): Update.Return<Model, Message> => ({
-  model:
-    model._tag === 'Open'
-      ? modifyFields(model, { maybeProjectId: () => maybeProjectId })
-      : model,
+  model: Option.match(model.maybeForm, {
+    onNone: () => model,
+    onSome: form =>
+      withForm(
+        model,
+        modifyFields(form, { maybeProjectId: () => maybeProjectId }),
+      ),
+  }),
 })
 
 const foldProjectPickerOutMessage = Combobox.OutMessage.match<
@@ -89,11 +116,16 @@ const foldProjectPickerOutMessage = Combobox.OutMessage.match<
 const foldProjectPicker = Update.foldChild({
   update: ProjectPicker.update,
   read: (model: Model) =>
-    model._tag === 'Open' ? Option.some(model.projectPicker) : Option.none(),
+    Option.map(model.maybeForm, ({ projectPicker }) => projectPicker),
   write: (model: Model, nextProjectPicker: Combobox.Model): Model =>
-    model._tag === 'Open'
-      ? modifyFields(model, { projectPicker: () => nextProjectPicker })
-      : model,
+    Option.match(model.maybeForm, {
+      onNone: () => model,
+      onSome: form =>
+        withForm(
+          model,
+          modifyFields(form, { projectPicker: () => nextProjectPicker }),
+        ),
+    }),
   toParentMessage: message => Message.GotProjectPickerMessage({ message }),
   foldOutMessage: foldProjectPickerOutMessage,
 })
@@ -101,72 +133,77 @@ const foldProjectPicker = Update.foldChild({
 // UPDATE
 
 /**
- * The form closes once its Task is added. A result that arrives after the form
- * was closed, moved to another Column or sent again leaves the form alone.
+ * The drawer closes once its Task is added. A result that arrives after the
+ * drawer was closed leaves the form alone, but a created Task is still
+ * reported so the Board shows it.
  */
 export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
-    ClickedAddTask: ({ columnId }) => emptyForm(columnId),
+    ClickedNewTask: ({ columnId }) => open(model, columnId),
 
-    CancelledNewTask: () =>
-      Match.value(model).pipe(
-        Match.withReturnType<UpdateReturn>(),
-        Match.tag('Open', ({ columnId }) => closedForm(columnId)),
-        Match.orElse(() => ({ model })),
-      ),
+    CompletedFocusNewTaskButton: ({ columnId }) => openDrawer(model, columnId),
+
+    GotDrawerMessage: ({ message: drawerMessage }) =>
+      drawerFolds.fold(model, drawerMessage),
 
     UpdatedTitle: ({ value }) =>
-      whenOpen(model, open => ({
-        model: modifyFields(open, { title: () => value }),
-      })),
+      modifyOpenForm(model, form => modifyFields(form, { title: () => value })),
 
     UpdatedDescription: ({ value }) =>
-      whenOpen(model, open => ({
-        model: modifyFields(open, { description: () => value }),
-      })),
+      modifyOpenForm(model, form =>
+        modifyFields(form, { description: () => value }),
+      ),
+
+    SelectedColumn: ({ columnId }) =>
+      modifyOpenForm(model, form =>
+        modifyFields(form, { columnId: () => columnId }),
+      ),
 
     GotProjectPickerMessage: ({ message: pickerMessage }) =>
       foldProjectPicker(model, pickerMessage),
 
     ClickedRetryFetchProjects: () =>
-      whenOpen(model, open => ({
-        model: modifyFields(open, {
-          projectChoices: () => ProjectChoices.Loading(),
-        }),
+      whenOpen(model, form => ({
+        model: withForm(
+          model,
+          modifyFields(form, {
+            projectChoices: () => ProjectChoices.Loading(),
+          }),
+        ),
         commands: [FetchProjects()],
       })),
 
     SucceededFetchProjects: ({ projects }) =>
-      whenOpen(model, open => ({
-        model: modifyFields(open, {
+      modifyOpenForm(model, form =>
+        modifyFields(form, {
           projectChoices: () => ProjectChoices.Success({ data: projects }),
         }),
-      })),
+      ),
 
-    FailedFetchProjects: ({ error }) => {
-      return whenOpen(model, open => ({
-        model: modifyFields(open, {
+    FailedFetchProjects: ({ error }) =>
+      modifyOpenForm(model, form =>
+        modifyFields(form, {
           projectChoices: () => ProjectChoices.Failure({ error }),
         }),
-      }))
-    },
+      ),
 
     SubmittedForm: () =>
-      whenOpen(model, open => {
-        if (!canSubmit(open) || Option.isNone(open.maybeProjectId)) {
+      whenOpen(model, form => {
+        if (!canSubmit(form) || Option.isNone(form.maybeProjectId)) {
           return { model }
         }
-        const description = String.trim(open.description)
+        const description = String.trim(form.description)
         return {
-          model: modifyFields(open, {
-            submission: () => Submission.Submitting(),
-          }),
+          model: withForm(
+            model,
+            modifyFields(form, { submission: () => Submission.Submitting() }),
+          ),
           commands: [
             CreateTask({
-              columnId: open.columnId,
-              title: String.trim(open.title),
+              columnId: form.columnId,
+              title: String.trim(form.title),
               description: String.isNonEmpty(description) ? description : null,
-              projectId: open.maybeProjectId.value,
+              projectId: form.maybeProjectId.value,
             }),
           ],
         }
@@ -174,24 +211,18 @@ export const update = (model: Model, message: Message) =>
 
     SucceededCreateTask: ({ columnId, task }) => {
       const createdTask = OutMessage.CreatedTask({ columnId, task })
-      if (isSubmittingIn(model, columnId)) {
-        return Update.withOutMessage(closedForm(columnId), createdTask)
-      }
-      return { model, outMessage: createdTask }
-    },
-
-    FailedCreateTask: ({ columnId, error }) => {
-      return whenOpen(model, open =>
-        open.columnId === columnId
-          ? {
-              model: modifyFields(open, {
-                submission: submission => recordFailure(submission, error),
-              }),
-            }
-          : { model },
+      const isAwaited = Option.exists(openForm(model), form =>
+        isSubmitting(form.submission),
       )
+      return isAwaited
+        ? Update.withOutMessage(drawerFolds.close(model), createdTask)
+        : { model, outMessage: createdTask }
     },
 
-    CompletedFocusTitleInput: () => ({ model }),
-    CompletedFocusAddTaskButton: () => ({ model }),
+    FailedCreateTask: ({ error }) =>
+      modifyOpenForm(model, form =>
+        modifyFields(form, {
+          submission: submission => recordFailure(submission, error),
+        }),
+      ),
   })

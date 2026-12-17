@@ -3,7 +3,7 @@ import { Command, given, message, model, story } from 'foldkit/story'
 import { modifyFields } from 'foldkit/struct'
 import { describe, expect, test } from 'vitest'
 
-import { Popover } from '@foldkit/ui'
+import { Animation, Dialog, Popover } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
 import { type Task } from '../../../api/generated'
@@ -20,6 +20,9 @@ import { FetchBoard } from '../boardDetail/command'
 import { MoveTask } from './command'
 import { Message } from './message'
 import { FailedMove, type Model, init } from './model'
+import * as NewTask from './newTask'
+import { FetchProjects, FocusNewTaskButton } from './newTask/command'
+import { shortcutSubscriptions } from './subscription'
 import * as TaskDrag from './taskDrag'
 import { update as boardUpdate } from './update'
 
@@ -320,5 +323,98 @@ describe('the keyboard controls shortcut', () => {
         expect(model.keyboardControls.isOpen).toBe(false)
       }),
     )
+  })
+})
+
+describe('the New Task shortcut', () => {
+  const newTaskShortcutIsEnabled = (model: Model): boolean =>
+    shortcutSubscriptions.newTaskShortcut.modelToDependencies(model).isEnabled
+
+  test('opens the New Task drawer on the first Column by Position', () => {
+    story(
+      update,
+      given(
+        modifyFields(init(), {
+          boardDetail: () =>
+            RemoteData.loaded(roadmap.id, {
+              board: roadmap,
+              boardColumns: [inProgress, toDo],
+            }),
+        }),
+      ),
+      message(Message.PressedNewTaskShortcut()),
+      Command.expectExact(FocusNewTaskButton({ columnId: toDo.column.id })),
+      Command.resolve(
+        FocusNewTaskButton,
+        NewTask.Message.CompletedFocusNewTaskButton({
+          columnId: toDo.column.id,
+        }),
+      ),
+      model(model => {
+        expect(NewTask.isOpen(model.newTask)).toBe(true)
+      }),
+      Command.resolveAll(
+        [
+          FetchProjects,
+          NewTask.Message.SucceededFetchProjects({ projects: [] }),
+        ],
+        [Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()],
+        [
+          Animation.WaitForPaint,
+          Animation.Message.CompletedWaitForPaint({ generation: 1 }),
+        ],
+        [
+          Animation.WaitForAnimationSettled,
+          Animation.Message.EndedAnimation({ generation: 1 }),
+        ],
+      ),
+    )
+  })
+
+  test('does nothing on a Board with no Columns', () => {
+    const noColumns = modifyFields(init(), {
+      boardDetail: () =>
+        RemoteData.loaded(roadmap.id, { board: roadmap, boardColumns: [] }),
+    })
+    expect(newTaskShortcutIsEnabled(noColumns)).toBe(false)
+    story(
+      update,
+      given(noColumns),
+      message(Message.PressedNewTaskShortcut()),
+      Command.expectNone(),
+    )
+  })
+
+  test('is on for a Board with Columns', () => {
+    expect(newTaskShortcutIsEnabled(loadedRoadmap)).toBe(true)
+  })
+
+  test('is off while a Task is being moved', () => {
+    const moving = update(
+      loadedRoadmap,
+      taskDragMessage(
+        TaskDrag.Message.PressedDraggable({
+          itemId: writeSpec.id,
+          containerId: toDo.column.id,
+          index: 0,
+          screenX: 100,
+          screenY: 100,
+        }),
+      ),
+    ).model
+    expect(newTaskShortcutIsEnabled(moving)).toBe(false)
+  })
+
+  test('is off while the drawer or the keyboard controls are open', () => {
+    const drawerOpen = modifyFields(loadedRoadmap, {
+      newTask: newTask =>
+        modifyFields(newTask, { drawer: drawer => Dialog.open(drawer).model }),
+    })
+    const keyboardControlsOpen = modifyFields(loadedRoadmap, {
+      keyboardControls: keyboardControls =>
+        Popover.open(keyboardControls).model,
+    })
+    expect(newTaskShortcutIsEnabled(drawerOpen)).toBe(false)
+    expect(newTaskShortcutIsEnabled(keyboardControlsOpen)).toBe(false)
   })
 })

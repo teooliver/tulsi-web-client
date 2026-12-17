@@ -1,4 +1,4 @@
-import { Option, pipe } from 'effect'
+import { Array, Option, pipe } from 'effect'
 import { Command, Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
@@ -8,6 +8,7 @@ import { type Api, type ApiError } from '../../../api/client'
 import {
   type BoardColumn,
   addTask,
+  byPosition,
   findBoardColumn,
   findTaskPlacement,
   moveTask,
@@ -35,7 +36,6 @@ export const load = (model: Model, boardId: string): LoadReturn =>
         boardDetail: () => boardDetail,
         taskDrag: () => TaskDrag.init(),
         maybeFailedMove: () => Option.none(),
-        newTask: () => NewTask.init(),
       }),
     toParentMessage: message => Message.GotBoardDetailMessage({ message }),
   })
@@ -195,13 +195,18 @@ const foldKeyboardControls = overlayFolds(Popover, {
     Message.GotKeyboardControlsMessage({ message }),
 })
 
+const newTaskFold = {
+  read: (model: Model) => Option.some(model.newTask),
+  write: (model: Model, nextNewTask: NewTask.Model): Model =>
+    modifyFields(model, { newTask: () => nextNewTask }),
+  toParentMessage: (message: NewTask.Message): Message =>
+    Message.GotNewTaskMessage({ message }),
+}
+
 const foldNewTask = Update.foldChild({
   update: (newTask: NewTask.Model, message: NewTask.Message) =>
     NewTask.update(newTask, message),
-  read: (model: Model) => Option.some(model.newTask),
-  write: (model, nextNewTask) =>
-    modifyFields(model, { newTask: () => nextNewTask }),
-  toParentMessage: message => Message.GotNewTaskMessage({ message }),
+  ...newTaskFold,
   foldOutMessage: NewTask.OutMessage.match<Update.Step<Model, Message>>({
     CreatedTask:
       ({ columnId, task }) =>
@@ -212,6 +217,23 @@ const foldNewTask = Update.foldChild({
       }),
   }),
 })
+
+/** Opens the New Task drawer, starting on the Board's first Column. */
+const openNewTask = (model: Model): UpdateReturn =>
+  pipe(
+    BoardDetail.loadedBoard(model.boardDetail),
+    Option.flatMap(({ boardColumns }) =>
+      Array.head(Array.sort(boardColumns, byPosition)),
+    ),
+    Option.match({
+      onNone: (): UpdateReturn => ({ model }),
+      onSome: ({ column }) =>
+        Update.foldChildStep({
+          update: (newTask: NewTask.Model) => NewTask.open(newTask, column.id),
+          ...newTaskFold,
+        })(model),
+    }),
+  )
 
 export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
@@ -245,6 +267,8 @@ export const update = (model: Model, message: Message) =>
       model.keyboardControls.isOpen
         ? foldKeyboardControls.close(model)
         : foldKeyboardControls.open(model),
+
+    PressedNewTaskShortcut: () => openNewTask(model),
 
     SucceededMoveTask: () => ({ model }),
 

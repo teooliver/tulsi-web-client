@@ -81,22 +81,6 @@ const taskSlotView = (
 const taskCountLabel = (tasks: ReadonlyArray<Task>): string =>
   tasks.length === 1 ? '1 Task' : `${tasks.length} Tasks`
 
-const newTaskView = (
-  newTask: NewTask.Model,
-  boardColumn: BoardColumn,
-  h: HtmlBuilder<Message>,
-): Html =>
-  h.submodel({
-    slotId: `new-task-${boardColumn.column.id}`,
-    model: newTask,
-    view: NewTask.view,
-    viewInputs: {
-      columnId: boardColumn.column.id,
-      columnName: boardColumn.column.name,
-    },
-    toParentMessage: message => Message.GotNewTaskMessage({ message }),
-  })
-
 const columnView = (
   model: Model,
   boardColumns: ReadonlyArray<BoardColumn>,
@@ -137,7 +121,6 @@ const columnView = (
       Array.isReadonlyArrayEmpty(slots)
         ? h.p([h.Class(styles.noTasks)], ['No Tasks'])
         : h.empty,
-      newTaskView(model.newTask, boardColumn, h),
     ],
   )
 }
@@ -194,14 +177,23 @@ const keysView = (
     h.span([h.Class(styles.keySeparator)], [' or ']),
   )
 
-const keyboardControlsTable = (h: HtmlBuilder<Message>): Html =>
+const boardShortcuts: ReadonlyArray<TaskDrag.KeyboardControl> = [
+  { keys: [NewTask.NEW_TASK_SHORTCUT], action: 'New Task' },
+  {
+    keys: [KEYBOARD_CONTROLS_SHORTCUT],
+    action: 'Show or hide these controls',
+  },
+]
+
+const controlsTable = (
+  caption: string,
+  controls: ReadonlyArray<TaskDrag.KeyboardControl>,
+  h: HtmlBuilder<Message>,
+): Html =>
   h.table(
     [h.Class(styles.controlsTable)],
     [
-      h.caption(
-        [h.Class(styles.controlsCaption)],
-        ['Moving Tasks with the keyboard'],
-      ),
+      h.caption([h.Class(styles.controlsCaption)], [caption]),
       h.thead(
         [],
         [
@@ -216,7 +208,7 @@ const keyboardControlsTable = (h: HtmlBuilder<Message>): Html =>
       ),
       h.tbody(
         [],
-        Array.map(TaskDrag.keyboardControls, ({ keys, action }) =>
+        Array.map(controls, ({ keys, action }) =>
           h.keyed('tr')(
             action,
             [],
@@ -265,17 +257,11 @@ const keyboardControlsView = (
                   h.div(
                     [...panel, h.Class(styles.keyboardControlsPanel)],
                     [
-                      keyboardControlsTable(h),
-                      h.p(
-                        [h.Class(styles.shortcutNote)],
-                        [
-                          'Press ',
-                          h.kbd(
-                            [h.Class(styles.key)],
-                            [KEYBOARD_CONTROLS_SHORTCUT],
-                          ),
-                          ' to show or hide these controls.',
-                        ],
+                      controlsTable('Board shortcuts', boardShortcuts, h),
+                      controlsTable(
+                        'Moving Tasks with the keyboard',
+                        TaskDrag.keyboardControls,
+                        h,
                       ),
                     ],
                   ),
@@ -288,6 +274,24 @@ const keyboardControlsView = (
   })
 
 // BOARD
+
+const newTaskView = (
+  newTask: NewTask.Model,
+  boardColumns: ReadonlyArray<BoardColumn>,
+  h: HtmlBuilder<Message>,
+): Html =>
+  h.submodel({
+    slotId: 'new-task',
+    model: newTask,
+    view: NewTask.view,
+    viewInputs: {
+      columns: Array.map(
+        Array.sort(boardColumns, byPosition),
+        ({ column }) => column,
+      ),
+    },
+    toParentMessage: message => Message.GotNewTaskMessage({ message }),
+  })
 
 const failedMoveView = (
   failedMove: FailedMove,
@@ -353,6 +357,7 @@ const loadedView = (
                 ],
                 ['⚙ Config'],
               ),
+              newTaskView(model.newTask, boardColumns, h),
             ],
           ),
         ],
