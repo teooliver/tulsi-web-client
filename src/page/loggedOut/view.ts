@@ -1,7 +1,8 @@
 import { Match } from 'effect'
 import { Submodel } from 'foldkit'
 
-import { logInRouter } from '../../route'
+import { logInRouter, registerRouter } from '../../route'
+import { homeStyles, homeView } from '../home'
 import { notFoundView } from '../notFound'
 import { Message } from './message'
 import { Model } from './model'
@@ -11,6 +12,29 @@ import * as Register from './page/register'
 export const view = Submodel.defineView<Model, Message>((model, h) =>
   Match.value(model.route).pipe(
     Match.tagsExhaustive({
+      Home: () =>
+        homeView(
+          {
+            placement: 'Page',
+            actions: h.div(
+              [h.Class(homeStyles.actions)],
+              [
+                h.a(
+                  [h.Href(logInRouter()), h.Class(homeStyles.primaryAction)],
+                  ['Log in'],
+                ),
+                h.a(
+                  [
+                    h.Href(registerRouter()),
+                    h.Class(homeStyles.secondaryAction),
+                  ],
+                  ['Register'],
+                ),
+              ],
+            ),
+          },
+          h,
+        ),
       LogIn: () =>
         h.submodel({
           slotId: 'log-in',

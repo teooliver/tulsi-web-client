@@ -140,8 +140,14 @@ describe('restoring a Session', () => {
     expect(commandNames(restored)).toEqual([RedirectToHome.name])
   })
 
-  test('without a Session, Home redirects to Log in', () => {
+  test('without a Session, Home stays on Home', () => {
     const notRestored = update(restoringAt('/'), noSession)
+    expect(notRestored.model).toEqual(LoggedOut.init(AppRoute.Home()))
+    expect(commandNames(notRestored)).toEqual([])
+  })
+
+  test('without a Session, Boards redirects to Log in', () => {
+    const notRestored = update(restoringAt('/boards'), noSession)
     expect(notRestored.model).toEqual(LoggedOut.init(AppRoute.LogIn()))
     expect(commandNames(notRestored)).toEqual([RedirectToLogIn.name])
   })
@@ -154,7 +160,7 @@ describe('restoring a Session', () => {
 
   test('a refresh that fails for another reason shows Log in and logs the error', () => {
     const failed = update(
-      restoringAt('/'),
+      restoringAt('/boards'),
       Message.FailedRestoreSession({ error: ApiError.NetworkError() }),
     )
     expect(failed.model).toEqual(LoggedOut.init(AppRoute.LogIn()))
@@ -195,6 +201,34 @@ describe('restoring a Session', () => {
 })
 
 describe('update', () => {
+  test('a logged-out visitor can move from Home to Log in and Register', () => {
+    story(
+      update,
+      given(LoggedOut.init(AppRoute.Home())),
+      message(Message.ChangedUrl({ url: url('/log-in') })),
+      Command.expectNone(),
+      model(model => {
+        expect(model).toEqual(LoggedOut.init(AppRoute.LogIn()))
+      }),
+      message(Message.ChangedUrl({ url: url('/') })),
+      message(Message.ChangedUrl({ url: url('/register') })),
+      Command.expectNone(),
+      model(model => {
+        expect(model).toEqual(LoggedOut.init(AppRoute.Register()))
+      }),
+    )
+  })
+
+  test('a logged-out visitor moving to a page that needs a Session goes to Log in', () => {
+    story(
+      update,
+      given(LoggedOut.init(AppRoute.Home())),
+      message(Message.ChangedUrl({ url: url('/projects') })),
+      Command.expectExact(RedirectToLogIn),
+      Command.resolve(RedirectToLogIn, Message.CompletedNavigateInternal()),
+    )
+  })
+
   test('moving to Boards fetches the Boards', () => {
     story(
       update,

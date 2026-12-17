@@ -12,6 +12,7 @@ import {
   taskRouter,
 } from '../../route'
 import * as RemoteData from '../../ui/remoteData'
+import { homeStyles, homeView } from '../home'
 import { notFoundView } from '../notFound'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
@@ -235,9 +236,24 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
               Match.value(model.route).pipe(
                 Match.tagsExhaustive({
                   Home: () =>
-                    h.h1(
-                      [h.Class(styles.welcome)],
-                      [`Welcome, ${model.session.user.name}.`],
+                    homeView(
+                      {
+                        placement: 'Shell',
+                        welcome: `Welcome, ${model.session.user.name}.`,
+                        actions: h.div(
+                          [h.Class(homeStyles.actions)],
+                          [
+                            h.a(
+                              [
+                                h.Href(boardsRouter()),
+                                h.Class(homeStyles.primaryAction),
+                              ],
+                              ['Go to your Boards'],
+                            ),
+                          ],
+                        ),
+                      },
+                      h,
                     ),
                   Boards: () => Boards.view(model, h),
                   Board: () => boardWithTaskView(model, false, h),

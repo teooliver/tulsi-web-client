@@ -31,7 +31,7 @@ const bootLoggedIn = (route: LoggedIn.Model['route'], session: Session) =>
 const startLoggedOut = (route: AppRoute): UpdateReturn =>
   Match.value(route).pipe(
     withUpdateReturn,
-    Match.tag('LogIn', 'Register', 'NotFound', route => ({
+    Match.tag('Home', 'LogIn', 'Register', 'NotFound', route => ({
       model: LoggedOut.init(route),
     })),
     Match.orElse(() => ({
@@ -149,7 +149,7 @@ export const update = (model: Model, message: Message) =>
           LoggedOut: loggedOutModel =>
             Match.value(route).pipe(
               withUpdateReturn,
-              Match.tag('LogIn', 'Register', 'NotFound', route => ({
+              Match.tag('Home', 'LogIn', 'Register', 'NotFound', route => ({
                 model: modifyFields(loggedOutModel, { route: () => route }),
               })),
               Match.orElse(() => ({ model, commands: [RedirectToLogIn()] })),

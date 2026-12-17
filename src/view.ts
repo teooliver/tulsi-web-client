@@ -1,8 +1,9 @@
 import { Match } from 'effect'
-import { type Document, HtmlBuilder } from 'foldkit/html'
+import { type Document, Html, HtmlBuilder } from 'foldkit/html'
 
 import { Message } from './message'
-import { LoggedIn, LoggedOut, Model } from './model'
+import { LoggedIn, LoggedOut, Model, type Restoring } from './model'
+import { homeStyles, homeView } from './page/home'
 import styles from './view.module.css'
 
 const title = (model: Model): string =>
@@ -21,14 +22,32 @@ const title = (model: Model): string =>
     }),
   )
 
+/** Home is the same for everyone, so a page load on `/` shows it at once and
+ * only its links wait for the API. Other pages show that they are loading. */
+const restoringView = (restoring: Restoring, h: HtmlBuilder<Message>): Html =>
+  restoring.route._tag === 'Home'
+    ? homeView(
+        {
+          placement: 'Page',
+          actions: h.p(
+            [
+              h.Class(`${homeStyles.actions} ${homeStyles.loading}`),
+              h.Role('status'),
+            ],
+            ['Loading…'],
+          ),
+        },
+        h,
+      )
+    : h.p([h.Class(styles.restoring), h.Role('status')], ['Loading…'])
+
 export const view = (model: Model, h: HtmlBuilder<Message>): Document => ({
   title: title(model),
   body: Match.value(model).pipe(
     Match.tagsExhaustive({
       /** Shown instead of the Log in page until the API says whether the User
        * has a Session, so it never flashes for one who does. */
-      Restoring: () =>
-        h.p([h.Class(styles.restoring), h.Role('status')], ['Loading…']),
+      Restoring: restoring => restoringView(restoring, h),
       LoggedOut: loggedOutModel =>
         h.submodel({
           slotId: 'logged-out',
