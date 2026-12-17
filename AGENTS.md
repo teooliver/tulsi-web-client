@@ -100,10 +100,12 @@ See `docs/adr/0005-access-token-in-memory-with-refresh-cookie.md`.
 
 ## Deploying
 
-Production is `https://app.tulsi.work`, served by Cloudflare Workers Static
-Assets: `wrangler.jsonc` points at `dist/`, with no Worker script. The API is
-`https://api.tulsi.work` (Railway). Both are on `tulsi.work` because the
-refresh cookie only works when they are on the same site (ADR 0005).
+Production is `https://app.tulsi.work`, also served as `https://www.tulsi.work`
+(the same app, not a redirect), by Cloudflare Workers Static Assets:
+`wrangler.jsonc` points at `dist/`, with no Worker script. The API is
+`https://api.tulsi.work` (Railway). All three are on `tulsi.work` because the
+refresh cookie only works when they are on the same site (ADR 0005). The
+cookie belongs to `api.tulsi.work`, so `app` and `www` share the Session.
 
 - **Cloudflare deploys it.** The `tulsi-web-client` Worker is connected to this
   repo (Workers Builds): every push to `main` runs `pnpm run build` and
@@ -114,9 +116,9 @@ refresh cookie only works when they are on the same site (ADR 0005).
   new deployment. A production `vite build` fails without it rather than
   shipping a client that calls localhost.
 - **`wrangler.jsonc` is the source of truth** for the Worker: its name (must
-  match the dashboard), the `app.tulsi.work` custom domain, and the
-  `*.workers.dev` and preview URLs, which are off because Log in can't last on
-  them. Change these there, not in the dashboard: each deploy applies the file.
+  match the dashboard), the `app.tulsi.work` and `www.tulsi.work` custom
+  domains, and the `*.workers.dev` and preview URLs, which are off because Log
+  in can't last on them. Change these there, not in the dashboard: each deploy applies the file.
 - The build generates `dist/_headers` (see `vite.config.ts`): security headers,
   a CSP whose `connect-src` names the API origin, and long-lived caching for
   the hashed files in `/assets`. Add any new external origin (fonts, images,
@@ -125,7 +127,8 @@ refresh cookie only works when they are on the same site (ADR 0005).
 - Deep links (`/boards/123`) are served `index.html` through
   `not_found_handling: "single-page-application"`.
 - The backend's `CORS_ALLOWED_ORIGINS` (on Railway) must list every origin
-  that calls the API: `https://app.tulsi.work,http://localhost:5173`.
+  that calls the API:
+  `https://app.tulsi.work,https://www.tulsi.work,http://localhost:5173`.
 - Registration is closed in production: the backend answers Register with
   403 "Registration is closed." unless Railway sets `REGISTRATION_ENABLED=true`,
   and the Register page shows that message. Open it briefly to create an
