@@ -17,7 +17,12 @@ export const AppRoute = defineRouteUnion({
 })
 export type AppRoute = typeof AppRoute.Type
 
-export const LoggedOutRoute = AppRoute.subset(['LogIn', 'Register', 'NotFound'])
+export const LoggedOutRoute = AppRoute.subset([
+  'Home',
+  'LogIn',
+  'Register',
+  'NotFound',
+])
 export type LoggedOutRoute = typeof LoggedOutRoute.Type
 
 export const LoggedInRoute = AppRoute.subset([

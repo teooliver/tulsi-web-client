@@ -78,11 +78,6 @@
   padding: var(--space-8) var(--space-6);
 }
 
-.welcome {
-  margin: 0;
-  font-size: var(--text-2xl);
-}
-
 .dialogBackdrop {
   position: fixed;
   inset: 0;
@@ -139,4 +134,32 @@
 .dialogClose:hover {
   color: var(--color-text);
   background: var(--color-surface);
+}
+
+/* On a phone, the sidebar becomes a row of links above the page. */
+@media (max-width: 40rem) {
+  .header {
+    flex-wrap: wrap;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .layout {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    flex: none;
+    padding: var(--space-2) var(--space-3);
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .navList {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .main {
+    padding: var(--space-6) var(--space-4);
+  }
 }

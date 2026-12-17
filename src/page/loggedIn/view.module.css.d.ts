@@ -13,7 +13,6 @@ declare const styles: {
   readonly "navList": string;
   readonly "sidebar": string;
   readonly "taskLink": string;
-  readonly "welcome": string;
 };
 export = styles;
 
