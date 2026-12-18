@@ -40,17 +40,17 @@ export type CreateColumn = { readonly "name": string, readonly "position"?: numb
 
 export const CreateColumn = Schema.Struct({ "name": Schema.String, "position": Schema.optionalKey(Schema.Union([Schema.Int, Schema.Null]).annotate({ "format": "int32" })) }).annotate({ "identifier": "CreateColumn" })
 
-export type UpdateColumn = { readonly "name"?: string | null, readonly "position"?: number | null }
+export type UpdateColumn = { readonly "name"?: string, readonly "position"?: number }
 
-export const UpdateColumn = Schema.Struct({ "name": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "position": Schema.optionalKey(Schema.Union([Schema.Int, Schema.Null]).annotate({ "format": "int32" })) }).annotate({ "identifier": "UpdateColumn" })
+export const UpdateColumn = Schema.Struct({ "name": Schema.optionalKey(Schema.String), "position": Schema.optionalKey(Schema.Number.annotate({ "format": "int32" }).check(Schema.isInt().annotate({ "expected": "an integer" }))) }).annotate({ "identifier": "UpdateColumn" })
 
 export type Task = { readonly "assigned_to"?: string | null, readonly "author"?: string | null, readonly "column_id"?: string | null, readonly "created_at": string, readonly "description": string, readonly "id": string, readonly "project_id"?: string | null, readonly "reference": string, readonly "reference_number": number, readonly "title": string, readonly "updated_at": string }
 
 export const Task = Schema.Struct({ "assigned_to": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "uuid" })), "author": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "uuid" })), "column_id": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "uuid" })), "created_at": Schema.String.annotate({ "format": "date-time" }), "description": Schema.String, "id": Schema.String.annotate({ "format": "uuid" }), "project_id": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "uuid" })), "reference": Schema.String.annotate({ "description": "The Task Reference, e.g. `WEB-42`: the prefix of the Project the Task\nwas created in plus `reference_number`. Never changes, even if the\nTask changes Project, and is never reused.", "examples": ["WEB-42"] }), "reference_number": Schema.Number.annotate({ "description": "The number part of `reference`, counting up per prefix.", "examples": [42], "format": "int32" }).check(Schema.isInt().annotate({ "expected": "an integer" })), "title": Schema.String, "updated_at": Schema.String.annotate({ "format": "date-time" }) }).annotate({ "identifier": "Task" })
 
-export type UpdateBoard = { readonly "description"?: string | null, readonly "name"?: string | null }
+export type UpdateBoard = { readonly "description"?: string, readonly "name"?: string }
 
-export const UpdateBoard = Schema.Struct({ "description": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "name": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])) }).annotate({ "identifier": "UpdateBoard" })
+export const UpdateBoard = Schema.Struct({ "description": Schema.optionalKey(Schema.String), "name": Schema.optionalKey(Schema.String) }).annotate({ "identifier": "UpdateBoard" })
 
 export type Label = { readonly "color"?: string | null, readonly "created_at": string, readonly "id": string, readonly "name": string, readonly "updated_at": string }
 
@@ -60,9 +60,9 @@ export type CreateLabel = { readonly "color"?: string | null, readonly "name": s
 
 export const CreateLabel = Schema.Struct({ "color": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "name": Schema.String }).annotate({ "identifier": "CreateLabel" })
 
-export type UpdateLabel = { readonly "color"?: string | null, readonly "name"?: string | null }
+export type UpdateLabel = { readonly "color"?: string | null, readonly "name"?: string }
 
-export const UpdateLabel = Schema.Struct({ "color": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "name": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])) }).annotate({ "identifier": "UpdateLabel" })
+export const UpdateLabel = Schema.Struct({ "color": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "description": "A colour sets it, `null` removes it, left out keeps it." })), "name": Schema.optionalKey(Schema.String) }).annotate({ "identifier": "UpdateLabel" })
 
 export type Project = { readonly "created_at": string, readonly "description": string, readonly "id": string, readonly "name": string, readonly "prefix": string, readonly "updated_at": string }
 
@@ -72,9 +72,9 @@ export type CreateProject = { readonly "description"?: string | null, readonly "
 
 export const CreateProject = Schema.Struct({ "description": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "name": Schema.String, "prefix": Schema.String.annotate({ "description": "2-5 uppercase letters or digits, starting with a letter, unique across\nProjects. `TUL` is reserved. Can be changed until the Project has Tasks.", "examples": ["WEB"] }) }).annotate({ "identifier": "CreateProject" })
 
-export type UpdateProject = { readonly "description"?: string | null, readonly "name"?: string | null, readonly "prefix"?: string | null }
+export type UpdateProject = { readonly "description"?: string, readonly "name"?: string, readonly "prefix"?: string }
 
-export const UpdateProject = Schema.Struct({ "description": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "name": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "prefix": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "description": "A new prefix, same rules as on create. Only allowed while the Project\nhas no Tasks (Deleted ones included), since their Task References use\nthe current prefix.", "examples": ["WEB"] })) }).annotate({ "identifier": "UpdateProject" })
+export const UpdateProject = Schema.Struct({ "description": Schema.optionalKey(Schema.String), "name": Schema.optionalKey(Schema.String), "prefix": Schema.optionalKey(Schema.String.annotate({ "description": "A new prefix, same rules as on create. Only allowed while the Project\nhas no Tasks (Deleted ones included), since their Task References use\nthe current prefix.", "examples": ["WEB"] })) }).annotate({ "identifier": "UpdateProject" })
 
 export type SavedViewFilters = { readonly "assigned_to"?: globalThis.ReadonlyArray<string> | null, readonly "author"?: globalThis.ReadonlyArray<string> | null, readonly "column_id"?: globalThis.ReadonlyArray<string> | null, readonly "created_after"?: string | null, readonly "created_before"?: string | null, readonly "label_id"?: globalThis.ReadonlyArray<string> | null, readonly "project_id"?: globalThis.ReadonlyArray<string> | null }
 
@@ -88,17 +88,17 @@ export type CreateSavedView = { readonly "description"?: string | null, readonly
 
 export const CreateSavedView = Schema.Struct({ "description": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "filters": SavedViewFilters, "name": Schema.String }).annotate({ "identifier": "CreateSavedView" })
 
-export type UpdateSavedView = { readonly "description"?: string | null, readonly "filters"?: null | SavedViewFilters, readonly "name"?: string | null }
+export type UpdateSavedView = { readonly "description"?: string, readonly "filters"?: SavedViewFilters, readonly "name"?: string }
 
-export const UpdateSavedView = Schema.Struct({ "description": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "filters": Schema.optionalKey(Schema.Union([Schema.Null, SavedViewFilters], { mode: "oneOf" })), "name": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])) }).annotate({ "identifier": "UpdateSavedView" })
+export const UpdateSavedView = Schema.Struct({ "description": Schema.optionalKey(Schema.String), "filters": Schema.optionalKey(SavedViewFilters), "name": Schema.optionalKey(Schema.String) }).annotate({ "identifier": "UpdateSavedView" })
 
 export type CreateTask = { readonly "assigned_to"?: string | null, readonly "column_id"?: string | null, readonly "description"?: string | null, readonly "project_id": string, readonly "title": string }
 
 export const CreateTask = Schema.Struct({ "assigned_to": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "uuid" })), "column_id": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "uuid" })), "description": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "project_id": Schema.String.annotate({ "description": "Required. Its prefix starts the new Task's Task Reference.", "format": "uuid" }), "title": Schema.String }).annotate({ "identifier": "CreateTask" })
 
-export type UpdateTask = { readonly "assigned_to"?: string | null, readonly "column_id"?: string | null, readonly "description"?: string | null, readonly "project_id"?: string | null, readonly "title"?: string | null }
+export type UpdateTask = { readonly "assigned_to"?: string | null, readonly "column_id"?: string, readonly "description"?: string, readonly "project_id"?: string, readonly "title"?: string }
 
-export const UpdateTask = Schema.Struct({ "assigned_to": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "uuid" })), "column_id": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "uuid" })), "description": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "project_id": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "uuid" })), "title": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])) }).annotate({ "identifier": "UpdateTask" })
+export const UpdateTask = Schema.Struct({ "assigned_to": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "description": "A User id sets the Assignee, `null` removes it, left out keeps it.", "format": "uuid" })), "column_id": Schema.optionalKey(Schema.String.annotate({ "format": "uuid" })), "description": Schema.optionalKey(Schema.String), "project_id": Schema.optionalKey(Schema.String.annotate({ "format": "uuid" })), "title": Schema.optionalKey(Schema.String) }).annotate({ "identifier": "UpdateTask" })
 
 export type TaskEventType = "TaskCreated" | "TaskDeleted" | "TitleChanged" | "DescriptionChanged" | "ColumnChanged" | "AssignmentChanged" | "ProjectChanged"
 
@@ -112,9 +112,9 @@ export type MoveTask = { readonly "before_task_id"?: string | null, readonly "co
 
 export const MoveTask = Schema.Struct({ "before_task_id": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "description": "The Task goes just above this Task, which must be in `column_id`.\nLeft out, the Task goes to the bottom of the Column.", "format": "uuid" })), "column_id": Schema.String.annotate({ "format": "uuid" }) }).annotate({ "description": "Puts a Task into a Column at a given Position. If `column_id` is the\nTask's own Column, this only changes its Position (not a Move).", "identifier": "MoveTask" })
 
-export type UpdateUser = { readonly "email"?: string | null, readonly "name"?: string | null }
+export type UpdateUser = { readonly "email"?: string, readonly "name"?: string }
 
-export const UpdateUser = Schema.Struct({ "email": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])), "name": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])) }).annotate({ "identifier": "UpdateUser" })
+export const UpdateUser = Schema.Struct({ "email": Schema.optionalKey(Schema.String), "name": Schema.optionalKey(Schema.String) }).annotate({ "identifier": "UpdateUser" })
 
 export type LoginRequestJson = LoginRequest
 
@@ -697,6 +697,7 @@ export const make = <E, R>(
       withResponse(options.config)(HttpClientResponse.matchStatus({
       "2xx": decodeSuccess(UpdateColumn200),
       "404": decodeVoidError("404"),
+      "422": decodeVoidError("422"),
       "500": decodeVoidError("500"),
       orElse: unexpectedStatus
     }))
@@ -738,6 +739,7 @@ export const make = <E, R>(
       withResponse(options.config)(HttpClientResponse.matchStatus({
       "2xx": decodeSuccess(UpdateBoard200),
       "404": decodeVoidError("404"),
+      "422": decodeVoidError("422"),
       "500": decodeVoidError("500"),
       orElse: unexpectedStatus
     }))
@@ -786,6 +788,7 @@ export const make = <E, R>(
       "2xx": decodeSuccess(UpdateLabel200),
       "404": decodeVoidError("404"),
       "409": decodeVoidError("409"),
+      "422": decodeVoidError("422"),
       "500": decodeVoidError("500"),
       orElse: unexpectedStatus
     }))
@@ -893,6 +896,7 @@ export const make = <E, R>(
       withResponse(options.config)(HttpClientResponse.matchStatus({
       "2xx": decodeSuccess(UpdateSavedView200),
       "404": decodeVoidError("404"),
+      "422": decodeVoidError("422"),
       "500": decodeVoidError("500"),
       orElse: unexpectedStatus
     }))
@@ -960,6 +964,7 @@ export const make = <E, R>(
       withResponse(options.config)(HttpClientResponse.matchStatus({
       "2xx": decodeSuccess(UpdateTask200),
       "404": decodeVoidError("404"),
+      "422": decodeVoidError("422"),
       "500": decodeVoidError("500"),
       orElse: unexpectedStatus
     }))
@@ -1050,6 +1055,7 @@ export const make = <E, R>(
       withResponse(options.config)(HttpClientResponse.matchStatus({
       "2xx": decodeSuccess(UpdateUser200),
       "404": decodeVoidError("404"),
+      "422": decodeVoidError("422"),
       "500": decodeVoidError("500"),
       orElse: unexpectedStatus
     }))
@@ -1125,8 +1131,8 @@ export interface TulsiApi<E = HttpClientError.HttpClientError, R = never> {
     <Config extends OperationConfig | undefined = undefined>(boardId: (typeof GetColumnPathParams.Encoded)["board_id"], columnId: (typeof GetColumnPathParams.Encoded)["column_id"], options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<GetColumn200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "updateColumn": {
-    <Config extends OperationConfig | undefined = undefined>(boardId: (typeof UpdateColumnPathParams.Encoded)["board_id"], columnId: (typeof UpdateColumnPathParams.Encoded)["column_id"], options: { readonly payload: typeof UpdateColumnRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<UpdateColumn200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
-    <Config extends OperationConfig | undefined = undefined>(boardId: (typeof UpdateColumnPathParams.Encoded)["board_id"], columnId: (typeof UpdateColumnPathParams.Encoded)["column_id"], options: { readonly payload: typeof UpdateColumnRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<UpdateColumn200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(boardId: (typeof UpdateColumnPathParams.Encoded)["board_id"], columnId: (typeof UpdateColumnPathParams.Encoded)["column_id"], options: { readonly payload: typeof UpdateColumnRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<UpdateColumn200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(boardId: (typeof UpdateColumnPathParams.Encoded)["board_id"], columnId: (typeof UpdateColumnPathParams.Encoded)["column_id"], options: { readonly payload: typeof UpdateColumnRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<UpdateColumn200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "deleteColumn": {
     <Config extends OperationConfig | undefined = undefined>(boardId: (typeof DeleteColumnPathParams.Encoded)["board_id"], columnId: (typeof DeleteColumnPathParams.Encoded)["column_id"], options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<void, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
@@ -1141,8 +1147,8 @@ export interface TulsiApi<E = HttpClientError.HttpClientError, R = never> {
     <Config extends OperationConfig | undefined = undefined>(id: (typeof GetBoardPathParams.Encoded)["id"], options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<GetBoard200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "updateBoard": {
-    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateBoardPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateBoardRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<UpdateBoard200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
-    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateBoardPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateBoardRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<UpdateBoard200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateBoardPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateBoardRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<UpdateBoard200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateBoardPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateBoardRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<UpdateBoard200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "deleteBoard": {
     <Config extends OperationConfig | undefined = undefined>(id: (typeof DeleteBoardPathParams.Encoded)["id"], options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<void, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
@@ -1161,8 +1167,8 @@ export interface TulsiApi<E = HttpClientError.HttpClientError, R = never> {
     <Config extends OperationConfig | undefined = undefined>(id: (typeof GetLabelPathParams.Encoded)["id"], options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<GetLabel200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "updateLabel": {
-    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateLabelPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateLabelRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<UpdateLabel200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"409", undefined> | TulsiApiError<"500", undefined>, R>;
-    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateLabelPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateLabelRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<UpdateLabel200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"409", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateLabelPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateLabelRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<UpdateLabel200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"409", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateLabelPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateLabelRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<UpdateLabel200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"409", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "deleteLabel": {
     <Config extends OperationConfig | undefined = undefined>(id: (typeof DeleteLabelPathParams.Encoded)["id"], options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<void, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
@@ -1205,8 +1211,8 @@ export interface TulsiApi<E = HttpClientError.HttpClientError, R = never> {
     <Config extends OperationConfig | undefined = undefined>(id: (typeof GetSavedViewPathParams.Encoded)["id"], options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<GetSavedView200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "updateSavedView": {
-    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateSavedViewPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateSavedViewRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<UpdateSavedView200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
-    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateSavedViewPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateSavedViewRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<UpdateSavedView200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateSavedViewPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateSavedViewRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<UpdateSavedView200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateSavedViewPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateSavedViewRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<UpdateSavedView200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "deleteSavedView": {
     <Config extends OperationConfig | undefined = undefined>(id: (typeof DeleteSavedViewPathParams.Encoded)["id"], options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<void, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
@@ -1233,8 +1239,8 @@ export interface TulsiApi<E = HttpClientError.HttpClientError, R = never> {
     <Config extends OperationConfig | undefined = undefined>(id: (typeof GetTaskPathParams.Encoded)["id"], options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<GetTask200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "updateTask": {
-    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateTaskPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateTaskRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<UpdateTask200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
-    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateTaskPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateTaskRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<UpdateTask200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateTaskPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateTaskRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<UpdateTask200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateTaskPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateTaskRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<UpdateTask200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "deleteTask": {
     <Config extends OperationConfig | undefined = undefined>(id: (typeof DeleteTaskPathParams.Encoded)["id"], options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<void, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
@@ -1269,8 +1275,8 @@ export interface TulsiApi<E = HttpClientError.HttpClientError, R = never> {
     <Config extends OperationConfig | undefined = undefined>(id: (typeof GetUserPathParams.Encoded)["id"], options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<GetUser200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "updateUser": {
-    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateUserPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateUserRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<UpdateUser200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
-    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateUserPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateUserRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<UpdateUser200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateUserPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateUserRequestJson.Encoded; readonly config: Config }): Effect.Effect<WithOptionalResponse<UpdateUser200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(id: (typeof UpdateUserPathParams.Encoded)["id"], options: { readonly payload: typeof UpdateUserRequestJson.Encoded; readonly config?: Config | undefined }): Effect.Effect<WithOptionalResponse<UpdateUser200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"422", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "deleteUser": {
     <Config extends OperationConfig | undefined = undefined>(id: (typeof DeleteUserPathParams.Encoded)["id"], options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<void, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;

@@ -11,7 +11,9 @@
   "paths": {
     "/auth/login": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -45,7 +47,9 @@
     },
     "/auth/logout": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "operationId": "logout",
         "responses": {
           "204": {
@@ -59,7 +63,9 @@
     },
     "/auth/logout-all": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "operationId": "logout_all",
         "responses": {
           "204": {
@@ -81,7 +87,9 @@
     },
     "/auth/me": {
       "get": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "operationId": "me",
         "responses": {
           "200": {
@@ -107,7 +115,9 @@
     },
     "/auth/refresh": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "operationId": "refresh",
         "responses": {
           "200": {
@@ -131,7 +141,9 @@
     },
     "/auth/register": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -168,7 +180,9 @@
     },
     "/boards": {
       "get": {
-        "tags": ["Boards"],
+        "tags": [
+          "Boards"
+        ],
         "operationId": "list_boards",
         "responses": {
           "200": {
@@ -190,7 +204,9 @@
         }
       },
       "post": {
-        "tags": ["Boards"],
+        "tags": [
+          "Boards"
+        ],
         "operationId": "create_board",
         "requestBody": {
           "content": {
@@ -221,7 +237,9 @@
     },
     "/boards/{board_id}/columns": {
       "get": {
-        "tags": ["Columns"],
+        "tags": [
+          "Columns"
+        ],
         "operationId": "list_board_columns",
         "parameters": [
           {
@@ -255,7 +273,9 @@
         }
       },
       "post": {
-        "tags": ["Columns"],
+        "tags": [
+          "Columns"
+        ],
         "operationId": "create_column",
         "parameters": [
           {
@@ -298,7 +318,9 @@
     },
     "/boards/{board_id}/columns/{column_id}": {
       "get": {
-        "tags": ["Columns"],
+        "tags": [
+          "Columns"
+        ],
         "operationId": "get_column",
         "parameters": [
           {
@@ -342,7 +364,9 @@
         }
       },
       "put": {
-        "tags": ["Columns"],
+        "tags": [
+          "Columns"
+        ],
         "operationId": "update_column",
         "parameters": [
           {
@@ -390,13 +414,18 @@
           "404": {
             "description": "Column not found"
           },
+          "422": {
+            "description": "`null` for a field that can't be empty"
+          },
           "500": {
             "description": "Internal server error"
           }
         }
       },
       "delete": {
-        "tags": ["Columns"],
+        "tags": [
+          "Columns"
+        ],
         "operationId": "delete_column",
         "parameters": [
           {
@@ -435,7 +464,9 @@
     },
     "/boards/{board_id}/columns/{column_id}/tasks": {
       "get": {
-        "tags": ["Columns"],
+        "tags": [
+          "Columns"
+        ],
         "operationId": "list_column_tasks",
         "parameters": [
           {
@@ -484,7 +515,9 @@
     },
     "/boards/{id}": {
       "get": {
-        "tags": ["Boards"],
+        "tags": [
+          "Boards"
+        ],
         "operationId": "get_board",
         "parameters": [
           {
@@ -518,7 +551,9 @@
         }
       },
       "put": {
-        "tags": ["Boards"],
+        "tags": [
+          "Boards"
+        ],
         "operationId": "update_board",
         "parameters": [
           {
@@ -556,13 +591,18 @@
           "404": {
             "description": "Board not found"
           },
+          "422": {
+            "description": "`null` for a field that can't be empty"
+          },
           "500": {
             "description": "Internal server error"
           }
         }
       },
       "delete": {
-        "tags": ["Boards"],
+        "tags": [
+          "Boards"
+        ],
         "operationId": "delete_board",
         "parameters": [
           {
@@ -591,7 +631,9 @@
     },
     "/labels": {
       "get": {
-        "tags": ["Labels"],
+        "tags": [
+          "Labels"
+        ],
         "operationId": "list_labels",
         "responses": {
           "200": {
@@ -613,7 +655,9 @@
         }
       },
       "post": {
-        "tags": ["Labels"],
+        "tags": [
+          "Labels"
+        ],
         "operationId": "create_label",
         "requestBody": {
           "content": {
@@ -647,7 +691,9 @@
     },
     "/labels/{id}": {
       "get": {
-        "tags": ["Labels"],
+        "tags": [
+          "Labels"
+        ],
         "operationId": "get_label",
         "parameters": [
           {
@@ -681,7 +727,9 @@
         }
       },
       "put": {
-        "tags": ["Labels"],
+        "tags": [
+          "Labels"
+        ],
         "operationId": "update_label",
         "parameters": [
           {
@@ -722,13 +770,18 @@
           "409": {
             "description": "Label name already exists"
           },
+          "422": {
+            "description": "`null` for a field that can't be empty"
+          },
           "500": {
             "description": "Internal server error"
           }
         }
       },
       "delete": {
-        "tags": ["Labels"],
+        "tags": [
+          "Labels"
+        ],
         "operationId": "delete_label",
         "parameters": [
           {
@@ -757,7 +810,9 @@
     },
     "/projects": {
       "get": {
-        "tags": ["Projects"],
+        "tags": [
+          "Projects"
+        ],
         "operationId": "list_projects",
         "responses": {
           "200": {
@@ -779,7 +834,9 @@
         }
       },
       "post": {
-        "tags": ["Projects"],
+        "tags": [
+          "Projects"
+        ],
         "operationId": "create_project",
         "requestBody": {
           "content": {
@@ -816,7 +873,9 @@
     },
     "/projects/{id}": {
       "get": {
-        "tags": ["Projects"],
+        "tags": [
+          "Projects"
+        ],
         "operationId": "get_project",
         "parameters": [
           {
@@ -850,7 +909,9 @@
         }
       },
       "put": {
-        "tags": ["Projects"],
+        "tags": [
+          "Projects"
+        ],
         "operationId": "update_project",
         "parameters": [
           {
@@ -892,7 +953,7 @@
             "description": "Prefix taken by another Project, or this Project already has Tasks"
           },
           "422": {
-            "description": "Invalid or reserved prefix"
+            "description": "Invalid or reserved prefix, or `null` for a field that can't be empty"
           },
           "500": {
             "description": "Internal server error"
@@ -900,7 +961,9 @@
         }
       },
       "delete": {
-        "tags": ["Projects"],
+        "tags": [
+          "Projects"
+        ],
         "operationId": "delete_project",
         "parameters": [
           {
@@ -932,7 +995,9 @@
     },
     "/projects/{id}/tasks": {
       "get": {
-        "tags": ["Projects"],
+        "tags": [
+          "Projects"
+        ],
         "operationId": "list_project_tasks",
         "parameters": [
           {
@@ -971,7 +1036,9 @@
     },
     "/saved-views": {
       "get": {
-        "tags": ["Saved Views"],
+        "tags": [
+          "Saved Views"
+        ],
         "operationId": "list_saved_views",
         "responses": {
           "200": {
@@ -993,7 +1060,9 @@
         }
       },
       "post": {
-        "tags": ["Saved Views"],
+        "tags": [
+          "Saved Views"
+        ],
         "operationId": "create_saved_view",
         "requestBody": {
           "content": {
@@ -1024,7 +1093,9 @@
     },
     "/saved-views/{id}": {
       "get": {
-        "tags": ["Saved Views"],
+        "tags": [
+          "Saved Views"
+        ],
         "operationId": "get_saved_view",
         "parameters": [
           {
@@ -1058,7 +1129,9 @@
         }
       },
       "put": {
-        "tags": ["Saved Views"],
+        "tags": [
+          "Saved Views"
+        ],
         "operationId": "update_saved_view",
         "parameters": [
           {
@@ -1096,13 +1169,18 @@
           "404": {
             "description": "Saved View not found"
           },
+          "422": {
+            "description": "`null` for a field that can't be empty"
+          },
           "500": {
             "description": "Internal server error"
           }
         }
       },
       "delete": {
-        "tags": ["Saved Views"],
+        "tags": [
+          "Saved Views"
+        ],
         "operationId": "delete_saved_view",
         "parameters": [
           {
@@ -1131,7 +1209,9 @@
     },
     "/saved-views/{id}/tasks": {
       "get": {
-        "tags": ["Saved Views"],
+        "tags": [
+          "Saved Views"
+        ],
         "operationId": "execute_saved_view",
         "parameters": [
           {
@@ -1170,7 +1250,9 @@
     },
     "/tasks": {
       "get": {
-        "tags": ["Tasks"],
+        "tags": [
+          "Tasks"
+        ],
         "operationId": "list_tasks",
         "responses": {
           "200": {
@@ -1192,7 +1274,9 @@
         }
       },
       "post": {
-        "tags": ["Tasks"],
+        "tags": [
+          "Tasks"
+        ],
         "operationId": "create_task",
         "requestBody": {
           "content": {
@@ -1226,7 +1310,9 @@
     },
     "/tasks/by-reference/{reference}": {
       "get": {
-        "tags": ["Tasks"],
+        "tags": [
+          "Tasks"
+        ],
         "operationId": "get_task_by_reference",
         "parameters": [
           {
@@ -1261,7 +1347,9 @@
     },
     "/tasks/{id}": {
       "get": {
-        "tags": ["Tasks"],
+        "tags": [
+          "Tasks"
+        ],
         "operationId": "get_task",
         "parameters": [
           {
@@ -1295,7 +1383,9 @@
         }
       },
       "put": {
-        "tags": ["Tasks"],
+        "tags": [
+          "Tasks"
+        ],
         "operationId": "update_task",
         "parameters": [
           {
@@ -1333,13 +1423,18 @@
           "404": {
             "description": "Task not found"
           },
+          "422": {
+            "description": "`null` for a field that can't be empty"
+          },
           "500": {
             "description": "Internal server error"
           }
         }
       },
       "delete": {
-        "tags": ["Tasks"],
+        "tags": [
+          "Tasks"
+        ],
         "operationId": "delete_task",
         "parameters": [
           {
@@ -1368,7 +1463,9 @@
     },
     "/tasks/{id}/history": {
       "get": {
-        "tags": ["Task History"],
+        "tags": [
+          "Task History"
+        ],
         "operationId": "get_task_history",
         "parameters": [
           {
@@ -1386,7 +1483,10 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": ["integer", "null"],
+              "type": [
+                "integer",
+                "null"
+              ],
               "format": "int64"
             }
           },
@@ -1395,7 +1495,10 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": ["integer", "null"],
+              "type": [
+                "integer",
+                "null"
+              ],
               "format": "int64"
             }
           },
@@ -1437,7 +1540,9 @@
     },
     "/tasks/{task_id}/labels": {
       "get": {
-        "tags": ["Labels"],
+        "tags": [
+          "Labels"
+        ],
         "operationId": "list_task_labels",
         "parameters": [
           {
@@ -1473,7 +1578,9 @@
     },
     "/tasks/{task_id}/labels/{label_id}": {
       "post": {
-        "tags": ["Labels"],
+        "tags": [
+          "Labels"
+        ],
         "operationId": "attach_label_to_task",
         "parameters": [
           {
@@ -1510,7 +1617,9 @@
         }
       },
       "delete": {
-        "tags": ["Labels"],
+        "tags": [
+          "Labels"
+        ],
         "operationId": "detach_label_from_task",
         "parameters": [
           {
@@ -1549,7 +1658,9 @@
     },
     "/tasks/{task_id}/move": {
       "put": {
-        "tags": ["Columns"],
+        "tags": [
+          "Columns"
+        ],
         "operationId": "move_task_to_column",
         "parameters": [
           {
@@ -1601,7 +1712,9 @@
     },
     "/users": {
       "get": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "operationId": "list_users",
         "responses": {
           "200": {
@@ -1625,7 +1738,9 @@
     },
     "/users/{id}": {
       "get": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "operationId": "get_user",
         "parameters": [
           {
@@ -1659,7 +1774,9 @@
         }
       },
       "put": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "operationId": "update_user",
         "parameters": [
           {
@@ -1697,13 +1814,18 @@
           "404": {
             "description": "User not found"
           },
+          "422": {
+            "description": "`null` for a field that can't be empty"
+          },
           "500": {
             "description": "Internal server error"
           }
         }
       },
       "delete": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "operationId": "delete_user",
         "parameters": [
           {
@@ -1732,7 +1854,9 @@
     },
     "/users/{id}/tasks": {
       "get": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "operationId": "list_user_tasks",
         "parameters": [
           {
@@ -1774,7 +1898,10 @@
     "schemas": {
       "AuthResponse": {
         "type": "object",
-        "required": ["token", "user"],
+        "required": [
+          "token",
+          "user"
+        ],
         "properties": {
           "token": {
             "type": "string"
@@ -1786,7 +1913,13 @@
       },
       "Board": {
         "type": "object",
-        "required": ["id", "name", "description", "created_at", "updated_at"],
+        "required": [
+          "id",
+          "name",
+          "description",
+          "created_at",
+          "updated_at"
+        ],
         "properties": {
           "created_at": {
             "type": "string",
@@ -1846,10 +1979,15 @@
       },
       "CreateBoard": {
         "type": "object",
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "properties": {
           "description": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
             "type": "string"
@@ -1858,23 +1996,33 @@
       },
       "CreateColumn": {
         "type": "object",
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "properties": {
           "name": {
             "type": "string"
           },
           "position": {
-            "type": ["integer", "null"],
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           }
         }
       },
       "CreateLabel": {
         "type": "object",
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "properties": {
           "color": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
             "type": "string"
@@ -1883,10 +2031,16 @@
       },
       "CreateProject": {
         "type": "object",
-        "required": ["name", "prefix"],
+        "required": [
+          "name",
+          "prefix"
+        ],
         "properties": {
           "description": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
             "type": "string"
@@ -1900,10 +2054,16 @@
       },
       "CreateSavedView": {
         "type": "object",
-        "required": ["name", "filters"],
+        "required": [
+          "name",
+          "filters"
+        ],
         "properties": {
           "description": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "filters": {
             "$ref": "#/components/schemas/SavedViewFilters"
@@ -1915,18 +2075,30 @@
       },
       "CreateTask": {
         "type": "object",
-        "required": ["title", "project_id"],
+        "required": [
+          "title",
+          "project_id"
+        ],
         "properties": {
           "assigned_to": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "column_id": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "description": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "project_id": {
             "type": "string",
@@ -1940,10 +2112,18 @@
       },
       "Label": {
         "type": "object",
-        "required": ["id", "name", "created_at", "updated_at"],
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "updated_at"
+        ],
         "properties": {
           "color": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "created_at": {
             "type": "string",
@@ -1964,7 +2144,10 @@
       },
       "LoginRequest": {
         "type": "object",
-        "required": ["email", "password"],
+        "required": [
+          "email",
+          "password"
+        ],
         "properties": {
           "email": {
             "type": "string"
@@ -1977,10 +2160,15 @@
       "MoveTask": {
         "type": "object",
         "description": "Puts a Task into a Column at a given Position. If `column_id` is the\nTask's own Column, this only changes its Position (not a Move).",
-        "required": ["column_id"],
+        "required": [
+          "column_id"
+        ],
         "properties": {
           "before_task_id": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid",
             "description": "The Task goes just above this Task, which must be in `column_id`.\nLeft out, the Task goes to the bottom of the Column."
           },
@@ -2027,7 +2215,11 @@
       },
       "RegisterRequest": {
         "type": "object",
-        "required": ["name", "email", "password"],
+        "required": [
+          "name",
+          "email",
+          "password"
+        ],
         "properties": {
           "email": {
             "type": "string"
@@ -2044,43 +2236,64 @@
         "type": "object",
         "properties": {
           "assigned_to": {
-            "type": ["array", "null"],
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string",
               "format": "uuid"
             }
           },
           "author": {
-            "type": ["array", "null"],
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string",
               "format": "uuid"
             }
           },
           "column_id": {
-            "type": ["array", "null"],
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string",
               "format": "uuid"
             }
           },
           "created_after": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "created_before": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "label_id": {
-            "type": ["array", "null"],
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string",
               "format": "uuid"
             }
           },
           "project_id": {
-            "type": ["array", "null"],
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string",
               "format": "uuid"
@@ -2140,15 +2353,24 @@
         ],
         "properties": {
           "assigned_to": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "author": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "column_id": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "created_at": {
@@ -2163,7 +2385,10 @@
             "format": "uuid"
           },
           "project_id": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "reference": {
@@ -2200,7 +2425,12 @@
       },
       "TaskHistory": {
         "type": "object",
-        "required": ["id", "task_id", "event_type", "created_at"],
+        "required": [
+          "id",
+          "task_id",
+          "event_type",
+          "created_at"
+        ],
         "properties": {
           "created_at": {
             "type": "string",
@@ -2214,17 +2444,26 @@
             "format": "uuid"
           },
           "new_value": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "old_value": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "task_id": {
             "type": "string",
             "format": "uuid"
           },
           "user_id": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid",
             "description": "The User who made the change; `None` once that User has been deleted."
           }
@@ -2234,10 +2473,10 @@
         "type": "object",
         "properties": {
           "description": {
-            "type": ["string", "null"]
+            "type": "string"
           },
           "name": {
-            "type": ["string", "null"]
+            "type": "string"
           }
         }
       },
@@ -2245,10 +2484,10 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": ["string", "null"]
+            "type": "string"
           },
           "position": {
-            "type": ["integer", "null"],
+            "type": "integer",
             "format": "int32"
           }
         }
@@ -2257,10 +2496,14 @@
         "type": "object",
         "properties": {
           "color": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A colour sets it, `null` removes it, left out keeps it."
           },
           "name": {
-            "type": ["string", "null"]
+            "type": "string"
           }
         }
       },
@@ -2268,13 +2511,13 @@
         "type": "object",
         "properties": {
           "description": {
-            "type": ["string", "null"]
+            "type": "string"
           },
           "name": {
-            "type": ["string", "null"]
+            "type": "string"
           },
           "prefix": {
-            "type": ["string", "null"],
+            "type": "string",
             "description": "A new prefix, same rules as on create. Only allowed while the Project\nhas no Tasks (Deleted ones included), since their Task References use\nthe current prefix.",
             "example": "WEB"
           }
@@ -2284,20 +2527,13 @@
         "type": "object",
         "properties": {
           "description": {
-            "type": ["string", "null"]
+            "type": "string"
           },
           "filters": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/SavedViewFilters"
-              }
-            ]
+            "$ref": "#/components/schemas/SavedViewFilters"
           },
           "name": {
-            "type": ["string", "null"]
+            "type": "string"
           }
         }
       },
@@ -2305,22 +2541,26 @@
         "type": "object",
         "properties": {
           "assigned_to": {
-            "type": ["string", "null"],
-            "format": "uuid"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A User id sets the Assignee, `null` removes it, left out keeps it."
           },
           "column_id": {
-            "type": ["string", "null"],
+            "type": "string",
             "format": "uuid"
           },
           "description": {
-            "type": ["string", "null"]
+            "type": "string"
           },
           "project_id": {
-            "type": ["string", "null"],
+            "type": "string",
             "format": "uuid"
           },
           "title": {
-            "type": ["string", "null"]
+            "type": "string"
           }
         }
       },
@@ -2328,16 +2568,22 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": ["string", "null"]
+            "type": "string"
           },
           "name": {
-            "type": ["string", "null"]
+            "type": "string"
           }
         }
       },
       "User": {
         "type": "object",
-        "required": ["id", "name", "email", "created_at", "updated_at"],
+        "required": [
+          "id",
+          "name",
+          "email",
+          "created_at",
+          "updated_at"
+        ],
         "properties": {
           "created_at": {
             "type": "string",
