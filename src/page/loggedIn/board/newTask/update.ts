@@ -2,7 +2,7 @@ import { Option, String } from 'effect'
 import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
-import { Combobox, Dialog } from '@foldkit/ui'
+import { Dialog } from '@foldkit/ui'
 
 import { type Api } from '../../../../api/client'
 import { overlayFolds } from '../../../../ui/overlay'
@@ -11,17 +11,15 @@ import {
   isSubmitting,
   recordFailure,
 } from '../../../../ui/submission'
+import {
+  ProjectChoices,
+  type ProjectField,
+  updateProjectField,
+  withProjectChoices,
+} from '../../taskForm'
 import { CreateTask, FetchProjects, FocusNewTaskButton } from './command'
 import { Message, OutMessage } from './message'
-import {
-  type Form,
-  Model,
-  ProjectChoices,
-  ProjectPicker,
-  canSubmit,
-  emptyForm,
-  isOpen,
-} from './model'
+import { type Form, Model, canSubmit, emptyForm, isOpen } from './model'
 
 type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
 
@@ -87,48 +85,22 @@ export const open = (
 
 // PROJECT PICKER
 
-const withMaybeProjectId = (
-  model: Model,
-  maybeProjectId: Option.Option<string>,
-): Update.Return<Model, Message> => ({
-  model: Option.match(model.maybeForm, {
-    onNone: () => model,
-    onSome: form =>
-      withForm(
-        model,
-        modifyFields(form, { maybeProjectId: () => maybeProjectId }),
-      ),
-  }),
-})
+const withProjectField = (form: Form, nextProject: ProjectField): Form =>
+  modifyFields(form, { project: () => nextProject })
 
-const foldProjectPickerOutMessage = Combobox.OutMessage.match<
-  Update.Step<Model, Message>,
-  Combobox.OutMessage<string>
->({
-  Selected:
-    ({ value }) =>
-    stepModel =>
-      withMaybeProjectId(stepModel, Option.some(value)),
-  ClearedSelection: () => stepModel =>
-    withMaybeProjectId(stepModel, Option.none()),
-})
-
-const foldProjectPicker = Update.foldChild({
-  update: ProjectPicker.update,
-  read: (model: Model) =>
-    Option.map(model.maybeForm, ({ projectPicker }) => projectPicker),
-  write: (model: Model, nextProjectPicker: Combobox.Model): Model =>
+const foldProjectField = Update.foldChild({
+  update: updateProjectField,
+  read: (model: Model) => Option.map(model.maybeForm, ({ project }) => project),
+  write: (model: Model, nextProject: ProjectField): Model =>
     Option.match(model.maybeForm, {
       onNone: () => model,
-      onSome: form =>
-        withForm(
-          model,
-          modifyFields(form, { projectPicker: () => nextProjectPicker }),
-        ),
+      onSome: form => withForm(model, withProjectField(form, nextProject)),
     }),
   toParentMessage: message => Message.GotProjectPickerMessage({ message }),
-  foldOutMessage: foldProjectPickerOutMessage,
 })
+
+const withChoices = (form: Form, choices: ProjectChoices): Form =>
+  withProjectField(form, withProjectChoices(form.project, choices))
 
 // UPDATE
 
@@ -160,36 +132,27 @@ export const update = (model: Model, message: Message) =>
       ),
 
     GotProjectPickerMessage: ({ message: pickerMessage }) =>
-      foldProjectPicker(model, pickerMessage),
+      foldProjectField(model, pickerMessage),
 
     ClickedRetryFetchProjects: () =>
       whenOpen(model, form => ({
-        model: withForm(
-          model,
-          modifyFields(form, {
-            projectChoices: () => ProjectChoices.Loading(),
-          }),
-        ),
+        model: withForm(model, withChoices(form, ProjectChoices.Loading())),
         commands: [FetchProjects()],
       })),
 
     SucceededFetchProjects: ({ projects }) =>
       modifyOpenForm(model, form =>
-        modifyFields(form, {
-          projectChoices: () => ProjectChoices.Success({ data: projects }),
-        }),
+        withChoices(form, ProjectChoices.Success({ data: projects })),
       ),
 
     FailedFetchProjects: ({ error }) =>
       modifyOpenForm(model, form =>
-        modifyFields(form, {
-          projectChoices: () => ProjectChoices.Failure({ error }),
-        }),
+        withChoices(form, ProjectChoices.Failure({ error })),
       ),
 
     SubmittedForm: () =>
       whenOpen(model, form => {
-        if (!canSubmit(form) || Option.isNone(form.maybeProjectId)) {
+        if (!canSubmit(form) || Option.isNone(form.project.maybeProjectId)) {
           return { model }
         }
         const description = String.trim(form.description)
@@ -203,7 +166,7 @@ export const update = (model: Model, message: Message) =>
               columnId: form.columnId,
               title: String.trim(form.title),
               description: String.isNonEmpty(description) ? description : null,
-              projectId: form.maybeProjectId.value,
+              projectId: form.project.maybeProjectId.value,
             }),
           ],
         }

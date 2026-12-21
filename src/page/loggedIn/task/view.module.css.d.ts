@@ -3,10 +3,14 @@ declare const styles: {
   readonly "actionsItem": string;
   readonly "actionsItemActive": string;
   readonly "actionsItems": string;
+  readonly "deleteButton": string;
+  readonly "deleteConfirmation": string;
+  readonly "deleteText": string;
   readonly "descriptionText": string;
   readonly "field": string;
   readonly "fields": string;
   readonly "header": string;
+  readonly "headerActions": string;
   readonly "history": string;
   readonly "historyEvent": string;
   readonly "historyTime": string;

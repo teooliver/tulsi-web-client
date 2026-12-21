@@ -19,7 +19,7 @@ import {
   urgent,
   writeSpec,
 } from '../../../testing/fixture'
-import { FetchHistory, FetchTask } from './command'
+import { DeleteTask, FetchHistory, FetchTask } from './command'
 import { Message } from './message'
 import { TaskDetails } from './model'
 
@@ -201,6 +201,82 @@ describe('FetchHistory', () => {
     expect(message).toEqual(
       Message.FailedFetchHistory({
         taskId: writeSpec.id,
+        error: ApiError.ServerError(),
+      }),
+    )
+  })
+})
+
+describe('DeleteTask', () => {
+  const inToDo = { ...writeSpec, column_id: toDo.column.id }
+
+  const deleteAgainst = (
+    maybeColumnId: Option.Option<string>,
+    routes: Readonly<Record<string, FakeRoute>>,
+  ) =>
+    Effect.runPromise(
+      DeleteTask({ taskId: inToDo.id, maybeColumnId }).effect.pipe(
+        Effect.provide(fakeApi(routes)),
+      ),
+    )
+
+  const boardRoutes: Readonly<Record<string, FakeRoute>> = {
+    '/boards': { status: 200, body: [roadmap] },
+    [`/boards/${roadmap.id}/columns`]: {
+      status: 200,
+      body: [toDo.column, inProgress.column, done.column],
+    },
+  }
+
+  test('deletes the Task and finds the Board it was on', async () => {
+    const message = await deleteAgainst(Option.some(toDo.column.id), {
+      [`/tasks/${inToDo.id}`]: { status: 204, body: null },
+      ...boardRoutes,
+    })
+
+    expect(message).toEqual(
+      Message.SucceededDeleteTask({
+        taskId: inToDo.id,
+        maybeBoardId: Option.some(roadmap.id),
+      }),
+    )
+  })
+
+  test('a Task in no Column was on no Board', async () => {
+    const message = await deleteAgainst(Option.none(), {
+      [`/tasks/${inToDo.id}`]: { status: 204, body: null },
+    })
+
+    expect(message).toEqual(
+      Message.SucceededDeleteTask({
+        taskId: inToDo.id,
+        maybeBoardId: Option.none(),
+      }),
+    )
+  })
+
+  test('a Board that cannot be found does not undo the delete', async () => {
+    const message = await deleteAgainst(Option.some(toDo.column.id), {
+      [`/tasks/${inToDo.id}`]: { status: 204, body: null },
+      '/boards': { status: 500, body: null },
+    })
+
+    expect(message).toEqual(
+      Message.SucceededDeleteTask({
+        taskId: inToDo.id,
+        maybeBoardId: Option.none(),
+      }),
+    )
+  })
+
+  test('a failed delete says why', async () => {
+    const message = await deleteAgainst(Option.some(toDo.column.id), {
+      [`/tasks/${inToDo.id}`]: { status: 500, body: null },
+    })
+
+    expect(message).toEqual(
+      Message.FailedDeleteTask({
+        taskId: inToDo.id,
         error: ApiError.ServerError(),
       }),
     )

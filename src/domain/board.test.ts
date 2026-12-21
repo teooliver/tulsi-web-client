@@ -19,6 +19,8 @@ import {
   moveTask,
   neighbourColumn,
   nextColumnPosition,
+  removeTask,
+  replaceTask,
   taskBelow,
 } from './board'
 
@@ -219,5 +221,52 @@ describe('addTask', () => {
     const added = addTask(boardColumns, inProgress.column.id, writeSpec)
 
     expect(added).toEqual(boardColumns)
+  })
+})
+
+describe('replaceTask', () => {
+  test('a Task saved in the same Column keeps its place', () => {
+    const renamed = Task.make({
+      ...writeSpec,
+      column_id: toDo.column.id,
+      title: 'Write the full spec',
+    })
+    expect(titlesIn(replaceTask(boardColumns, renamed))).toEqual([
+      ['Write the full spec', 'Build the sidebar'],
+      [],
+      [],
+    ])
+  })
+
+  test('a Task saved in another Column goes to the bottom of it', () => {
+    const withTask = moveTask(boardColumns, buildSidebar.id, done.column.id, 0)
+    const moved = Task.make({ ...writeSpec, column_id: done.column.id })
+    expect(titlesIn(replaceTask(withTask, moved))).toEqual([
+      [],
+      [],
+      ['Build the sidebar', 'Write the spec'],
+    ])
+  })
+
+  test('a Task saved in a Column on another Board leaves the Board', () => {
+    const elsewhere = Task.make({
+      ...writeSpec,
+      column_id: '5d2a7c10-1b3e-4f6a-8c9d-0e1f2a3b4c99',
+    })
+    expect(titlesIn(replaceTask(boardColumns, elsewhere))).toEqual([
+      ['Build the sidebar'],
+      [],
+      [],
+    ])
+  })
+})
+
+describe('removeTask', () => {
+  test('takes the Task off the Board', () => {
+    expect(titlesIn(removeTask(boardColumns, writeSpec.id))).toEqual([
+      ['Build the sidebar'],
+      [],
+      [],
+    ])
   })
 })

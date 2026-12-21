@@ -8,6 +8,7 @@ import { Board, Project } from '../../api/generated'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
 import * as EditProject from './editProject'
+import * as EditTask from './editTask'
 import * as NewBoard from './newBoard'
 import * as NewProject from './newProject'
 import * as TaskPage from './task'
@@ -32,7 +33,9 @@ export const Message = defineMessageUnion({
   GotBoardConfigPageMessage: { message: BoardConfigPage.Message },
   GotTaskPageMessage: { message: TaskPage.Message },
   GotTaskDialogMessage: { message: Dialog.Message },
+  GotEditTaskMessage: { message: EditTask.Message },
   CompletedNavigateToBoard: {},
+  CompletedNavigateToBoards: {},
 })
 export type Message = typeof Message.Type
 

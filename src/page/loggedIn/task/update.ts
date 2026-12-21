@@ -2,21 +2,27 @@ import { Array, Match, Option, Result } from 'effect'
 import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
+import { Dialog } from '@foldkit/ui'
+
 import { type Api } from '../../../api/client'
 import { type TaskHistory as HistoryEvent } from '../../../api/generated'
+import { overlayFolds } from '../../../ui/overlay'
 import * as RemoteData from '../../../ui/remoteData'
+import { Submission, isSubmitting, recordFailure } from '../../../ui/submission'
 import {
+  DeleteTask,
   FetchHistory,
   FetchOlderHistory,
   FetchTask,
+  FocusActionsButton,
   HISTORY_PAGE_SIZE,
   WaitBeforeHistoryLoadingNotice,
   WaitBeforeTaskLoadingNotice,
 } from './command'
-import { Message } from './message'
+import { Message, OutMessage } from './message'
 import { ActionsMenu, LoadedHistory, type Model, OlderHistory } from './model'
 
-type UpdateReturn = Update.Return<Model, Message, Api>
+type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
 type LoadReturn = Update.Return<Model, Message, Api>
 
 // LOAD
@@ -100,6 +106,31 @@ const withLoadedHistory = (
       })
     : model
 
+/**
+ * Fetches the shown Task again after it changed, with its History if that is
+ * shown. Both stay shown while they refresh.
+ */
+export const refresh = (model: Model, taskId: string): LoadReturn => {
+  const isShown = Option.exists(
+    RemoteData.getData(model.taskDetail),
+    ({ task }) => task.id === taskId,
+  )
+  if (!isShown) {
+    return { model }
+  }
+  return Update.combine<Model, Message, Api>(model, [
+    stepModel =>
+      Option.match(stepModel.taskDetail.maybeKey, {
+        onNone: () => ({ model: stepModel }),
+        onSome: taskIdOrReference => fetchTask(stepModel, taskIdOrReference),
+      }),
+    stepModel =>
+      Option.contains(stepModel.historyDetail.maybeKey, taskId)
+        ? fetchHistory(stepModel, taskId)
+        : { model: stepModel },
+  ])
+}
+
 // ACTIONS MENU
 
 const loadedTaskId = (model: Model): Option.Option<string> =>
@@ -117,6 +148,32 @@ const hideHistory = (model: Model): LoadReturn => ({
   }),
 })
 
+// DELETE
+
+const deleteDialogFolds = overlayFolds(Dialog, {
+  read: (model: Model) => model.deleteDialog,
+  write: (model: Model, nextDeleteDialog: Dialog.Model): Model =>
+    modifyFields(model, { deleteDialog: () => nextDeleteDialog }),
+  toParentMessage: (message: Dialog.Message): Message =>
+    Message.GotDeleteDialogMessage({ message }),
+})
+
+/** Focuses the actions Menu's button, then opens the delete dialog. */
+const askToDelete = (model: Model): LoadReturn => ({
+  model,
+  commands: [FocusActionsButton()],
+})
+
+const openDeleteDialog = (model: Model): UpdateReturn =>
+  model.deleteDialog.isOpen
+    ? { model }
+    : deleteDialogFolds.open(
+        modifyFields(model, { deletion: () => Submission.Idle() }),
+      )
+
+const isDeleting = (model: Model, taskId: string): boolean =>
+  isSubmitting(model.deletion) && Option.contains(loadedTaskId(model), taskId)
+
 const foldActionsMenu = Update.foldChild({
   update: ActionsMenu.update,
   read: (model: Model) => Option.some(model.actionsMenu),
@@ -128,6 +185,7 @@ const foldActionsMenu = Update.foldChild({
       Match.withReturnType<Update.Step<Model, Message, Api>>(),
       Match.when('ShowHistory', () => stepModel => showHistory(stepModel)),
       Match.when('HideHistory', () => hideHistory),
+      Match.when('DeleteTask', () => askToDelete),
       Match.exhaustive,
     ),
 })
@@ -138,6 +196,63 @@ export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
     GotActionsMenuMessage: ({ message: actionsMenuMessage }) =>
       foldActionsMenu(model, actionsMenuMessage),
+
+    ClickedEditTask: () =>
+      Option.match(RemoteData.getData(model.taskDetail), {
+        onNone: (): UpdateReturn => ({ model }),
+        onSome: ({ task, labels }) => ({
+          model,
+          outMessage: OutMessage.RequestedEditTask({
+            task,
+            labelIds: Array.map(labels, label => label.id),
+          }),
+        }),
+      }),
+
+    CompletedFocusActionsButton: () => openDeleteDialog(model),
+
+    GotDeleteDialogMessage: ({ message: deleteDialogMessage }) =>
+      deleteDialogFolds.fold(model, deleteDialogMessage),
+
+    ClickedConfirmDelete: () =>
+      Option.match(RemoteData.getData(model.taskDetail), {
+        onNone: (): UpdateReturn => ({ model }),
+        onSome: ({ task }) =>
+          isSubmitting(model.deletion) || !model.deleteDialog.isOpen
+            ? { model }
+            : {
+                model: modifyFields(model, {
+                  deletion: () => Submission.Submitting(),
+                }),
+                commands: [
+                  DeleteTask({
+                    taskId: task.id,
+                    maybeColumnId: Option.fromNullishOr(task.column_id),
+                  }),
+                ],
+              },
+      }),
+
+    SucceededDeleteTask: ({ taskId, maybeBoardId }) => {
+      const deletedTask = OutMessage.DeletedTask({ taskId, maybeBoardId })
+      return isDeleting(model, taskId)
+        ? Update.withOutMessage(
+            deleteDialogFolds.close(
+              modifyFields(model, { deletion: () => Submission.Idle() }),
+            ),
+            deletedTask,
+          )
+        : { model, outMessage: deletedTask }
+    },
+
+    FailedDeleteTask: ({ taskId, error }) =>
+      isDeleting(model, taskId)
+        ? {
+            model: modifyFields(model, {
+              deletion: deletion => recordFailure(deletion, error),
+            }),
+          }
+        : { model },
 
     ClickedRetryFetchTask: () =>
       Option.match(RemoteData.failedKey(model.taskDetail), {

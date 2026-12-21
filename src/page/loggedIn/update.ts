@@ -5,7 +5,7 @@ import { modifyFields } from 'foldkit/struct'
 import { Dialog } from '@foldkit/ui'
 
 import { type Api } from '../../api/client'
-import { type Board, type Project } from '../../api/generated'
+import { type Board, type Project, type Task } from '../../api/generated'
 import { type Session } from '../../domain/session'
 import { type LoggedInRoute } from '../../route'
 import { overlayFolds } from '../../ui/overlay'
@@ -16,10 +16,12 @@ import {
   FetchBoards,
   FetchProjects,
   NavigateToBoard,
+  NavigateToBoards,
   WaitBeforeBoardsLoadingNotice,
   WaitBeforeProjectsLoadingNotice,
 } from './command'
 import * as EditProject from './editProject'
+import * as EditTask from './editTask'
 import { Message, OutMessage } from './message'
 import { Model, init } from './model'
 import * as NewBoard from './newBoard'
@@ -284,6 +286,17 @@ export const changeRoute = (model: Model, route: LoggedInRoute): RouteReturn =>
 export const boot = (route: LoggedInRoute, session: Session): RouteReturn =>
   enterRoute(init(route, session), route, Option.none())
 
+// EDIT TASK
+
+const openEditTask =
+  (task: Task, labelIds: ReadonlyArray<string>): RouteStep =>
+  model =>
+    Update.foldChildInit(EditTask.open(model.editTask, task, labelIds), {
+      toParentModel: nextEditTask =>
+        modifyFields(model, { editTask: () => nextEditTask }),
+      toParentMessage: message => Message.GotEditTaskMessage({ message }),
+    })
+
 const foldTaskPage = Update.foldChild({
   update: (taskPage: TaskPage.Model, message: TaskPage.Message) =>
     TaskPage.update(taskPage, message),
@@ -291,6 +304,58 @@ const foldTaskPage = Update.foldChild({
   write: (model, nextTaskPage) =>
     modifyFields(model, { taskPage: () => nextTaskPage }),
   toParentMessage: message => Message.GotTaskPageMessage({ message }),
+  foldOutMessage: TaskPage.OutMessage.match<RouteStep>({
+    RequestedEditTask: ({ task, labelIds }) => openEditTask(task, labelIds),
+    DeletedTask: ({ taskId, maybeBoardId }) =>
+      goToBoardWithoutTask(taskId, maybeBoardId),
+  }),
+})
+
+/**
+ * After a Task is deleted, takes it off the shown Board and goes to the Board
+ * it was on, or to the Boards page when it was on none.
+ */
+const goToBoardWithoutTask =
+  (taskId: string, maybeBoardId: Option.Option<string>): RouteStep =>
+  model => ({
+    model: modifyFields(model, {
+      boardPage: boardPage => BoardPage.hideDeletedTask(boardPage, taskId),
+    }),
+    commands: [
+      Option.match(maybeBoardId, {
+        onNone: () => NavigateToBoards(),
+        onSome: boardId => NavigateToBoard({ boardId }),
+      }),
+    ],
+  })
+
+/** The shown Task and Board show a saved Task's new values. */
+const showSavedTask =
+  (taskId: string, maybeTask: Option.Option<Task>): RouteStep =>
+  model =>
+    Update.foldChildInit(TaskPage.refresh(model.taskPage, taskId), {
+      toParentModel: nextTaskPage =>
+        modifyFields(model, {
+          taskPage: () => nextTaskPage,
+          boardPage: boardPage =>
+            Option.match(maybeTask, {
+              onNone: () => boardPage,
+              onSome: task => BoardPage.showSavedTask(boardPage, task),
+            }),
+        }),
+      toParentMessage: message => Message.GotTaskPageMessage({ message }),
+    })
+
+const foldEditTask = Update.foldChild({
+  update: (editTask: EditTask.Model, message: EditTask.Message) =>
+    EditTask.update(editTask, message),
+  read: (model: Model) => Option.some(model.editTask),
+  write: (model, nextEditTask) =>
+    modifyFields(model, { editTask: () => nextEditTask }),
+  toParentMessage: message => Message.GotEditTaskMessage({ message }),
+  foldOutMessage: EditTask.OutMessage.match<RouteStep>({
+    SavedTask: ({ taskId, maybeTask }) => showSavedTask(taskId, maybeTask),
+  }),
 })
 
 const foldBoardPage = Update.foldChild({
@@ -382,5 +447,9 @@ export const update = (model: Model, message: Message) =>
 
     GotTaskDialogMessage: ({ message }) => foldTaskDialogs.fold(model, message),
 
+    GotEditTaskMessage: ({ message }) => foldEditTask(model, message),
+
     CompletedNavigateToBoard: () => ({ model }),
+
+    CompletedNavigateToBoards: () => ({ model }),
   })

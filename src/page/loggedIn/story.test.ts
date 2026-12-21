@@ -1,3 +1,4 @@
+import { Option } from 'effect'
 import { AsyncData } from 'foldkit'
 import {
   Command,
@@ -10,24 +11,40 @@ import {
 import { modifyFields } from 'foldkit/struct'
 import { describe, expect, test } from 'vitest'
 
-import { Dialog } from '@foldkit/ui'
+import { Animation, Dialog } from '@foldkit/ui'
 
 import { ApiError } from '../../api/client'
 import { AppRoute } from '../../route'
-import { adaSession, roadmap, writeSpec } from '../../testing/fixture'
+import {
+  adaSession,
+  done,
+  inProgress,
+  roadmap,
+  toDo,
+  writeSpec,
+} from '../../testing/fixture'
 import * as RemoteData from '../../ui/remoteData'
 import * as BoardPage from './board'
+import * as BoardDetail from './boardDetail'
 import { FetchBoard, WaitBeforeBoardLoadingNotice } from './boardDetail/command'
 import {
   FetchBoards,
   FetchProjects,
   NavigateToBoard,
+  NavigateToBoards,
   WaitBeforeBoardsLoadingNotice,
   WaitBeforeProjectsLoadingNotice,
 } from './command'
+import * as EditTask from './editTask'
+import {
+  FetchChoices as EditFetchChoices,
+  FetchProjects as EditFetchProjects,
+  FocusEditButton,
+} from './editTask/command'
 import { Message } from './message'
 import { init } from './model'
 import * as NewBoard from './newBoard'
+import * as TaskPage from './task'
 import { FetchTask, WaitBeforeTaskLoadingNotice } from './task/command'
 import { boot, changeRoute, update } from './update'
 
@@ -408,6 +425,187 @@ describe('task', () => {
         Dialog.Message.CompletedCloseDialog(),
       ),
       Command.resolve(NavigateToBoard, Message.CompletedNavigateToBoard()),
+    )
+  })
+})
+
+describe('a saved Task', () => {
+  const inToDo = { ...writeSpec, column_id: toDo.column.id }
+
+  const onRoadmapWithWriteSpec = modifyFields(
+    init(
+      AppRoute.BoardTask({ boardId: roadmap.id, taskIdOrReference: inToDo.id }),
+      adaSession,
+    ),
+    {
+      boardPage: boardPage =>
+        modifyFields(boardPage, {
+          boardDetail: () =>
+            RemoteData.loaded(roadmap.id, {
+              board: roadmap,
+              boardColumns: [
+                { column: toDo.column, tasks: [inToDo] },
+                inProgress,
+                done,
+              ],
+            }),
+        }),
+      taskPage: () =>
+        modifyFields(TaskPage.init(), {
+          taskDetail: () =>
+            RemoteData.loaded(
+              inToDo.id,
+              TaskPage.TaskDetails.make({
+                task: inToDo,
+                labels: [],
+                maybeAuthor: Option.none(),
+                maybeAssignee: Option.none(),
+                maybeProject: Option.none(),
+              }),
+            ),
+        }),
+    },
+  )
+
+  const tasksIn = (
+    boardPage: BoardPage.Model,
+  ): ReadonlyArray<ReadonlyArray<string>> =>
+    Option.match(BoardDetail.loadedBoard(boardPage.boardDetail), {
+      onNone: () => [],
+      onSome: ({ boardColumns }) =>
+        boardColumns.map(({ tasks }) => tasks.map(({ title }) => title)),
+    })
+
+  test('moves on the Board, and the shown Task is fetched again', () => {
+    const moved = {
+      ...inToDo,
+      title: 'Write the full spec',
+      column_id: done.column.id,
+    }
+    story(
+      update,
+      given(onRoadmapWithWriteSpec),
+      message(
+        Message.GotEditTaskMessage({
+          message: EditTask.Message.SucceededSaveTask({
+            taskId: inToDo.id,
+            maybeTask: Option.some(moved),
+          }),
+        }),
+      ),
+      model(model => {
+        expect(tasksIn(model.boardPage)).toEqual([
+          [],
+          [],
+          ['Write the full spec'],
+        ])
+      }),
+      Command.expectExact(FetchTask({ taskIdOrReference: inToDo.id })),
+      Command.resolve(
+        FetchTask,
+        TaskPage.Message.FailedFetchTask({
+          taskIdOrReference: inToDo.id,
+          error: ApiError.NetworkError(),
+        }),
+      ),
+    )
+  })
+
+  test('asking to edit the shown Task opens the Edit drawer on it', () => {
+    story(
+      update,
+      given(onRoadmapWithWriteSpec),
+      message(
+        Message.GotTaskPageMessage({
+          message: TaskPage.Message.ClickedEditTask(),
+        }),
+      ),
+      Command.expectExact(FocusEditButton({ task: inToDo, labelIds: [] })),
+      Command.resolve(
+        FocusEditButton,
+        EditTask.Message.CompletedFocusEditButton({
+          task: inToDo,
+          labelIds: [],
+        }),
+      ),
+      model(model => {
+        expect(EditTask.isOpen(model.editTask)).toBe(true)
+      }),
+      Command.resolveAll(
+        [
+          EditFetchProjects,
+          EditTask.Message.SucceededFetchProjects({ projects: [] }),
+        ],
+        [
+          EditFetchChoices,
+          EditTask.Message.FailedFetchChoices({
+            error: ApiError.NetworkError(),
+          }),
+        ],
+        [Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()],
+        [
+          Animation.WaitForPaint,
+          Animation.Message.CompletedWaitForPaint({ generation: 1 }),
+        ],
+        [
+          Animation.WaitForAnimationSettled,
+          Animation.Message.EndedAnimation({ generation: 1 }),
+        ],
+      ),
+    )
+  })
+})
+
+describe('a deleted Task', () => {
+  const inToDo = { ...writeSpec, column_id: toDo.column.id }
+
+  const onWriteSpecPage = modifyFields(
+    init(AppRoute.Task({ taskIdOrReference: inToDo.id }), adaSession),
+    {
+      boardPage: boardPage =>
+        modifyFields(boardPage, {
+          boardDetail: () =>
+            RemoteData.loaded(roadmap.id, {
+              board: roadmap,
+              boardColumns: [{ column: toDo.column, tasks: [inToDo] }],
+            }),
+        }),
+    },
+  )
+
+  const deleted = (maybeBoardId: Option.Option<string>) =>
+    Message.GotTaskPageMessage({
+      message: TaskPage.Message.SucceededDeleteTask({
+        taskId: inToDo.id,
+        maybeBoardId,
+      }),
+    })
+
+  test('leaves the Board and goes to the Board it was on', () => {
+    story(
+      update,
+      given(onWriteSpecPage),
+      message(deleted(Option.some(roadmap.id))),
+      model(model => {
+        expect(
+          Option.map(
+            BoardDetail.loadedBoard(model.boardPage.boardDetail),
+            ({ boardColumns }) => boardColumns.map(({ tasks }) => tasks.length),
+          ),
+        ).toEqual(Option.some([0]))
+      }),
+      Command.expectExact(NavigateToBoard({ boardId: roadmap.id })),
+      Command.resolve(NavigateToBoard, Message.CompletedNavigateToBoard()),
+    )
+  })
+
+  test('goes to the Boards page when it was on no Board', () => {
+    story(
+      update,
+      given(onWriteSpecPage),
+      message(deleted(Option.none())),
+      Command.expectExact(NavigateToBoards()),
+      Command.resolve(NavigateToBoards, Message.CompletedNavigateToBoards()),
     )
   })
 })

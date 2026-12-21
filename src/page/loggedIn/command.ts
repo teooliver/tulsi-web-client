@@ -3,7 +3,7 @@ import { Command } from 'foldkit'
 import { pushUrl } from 'foldkit/navigation'
 
 import { authorizedApi, catchApiError } from '../../api/client'
-import { boardRouter } from '../../route'
+import { boardRouter, boardsRouter } from '../../route'
 import { waitBeforeLoadingNotice } from '../../ui/remoteData'
 import { Message } from './message'
 
@@ -52,4 +52,11 @@ export const NavigateToBoard = Command.define('NavigateToBoard', {
     pushUrl(boardRouter({ boardId })).pipe(
       Effect.as(Message.CompletedNavigateToBoard()),
     ),
+})
+
+export const NavigateToBoards = Command.define('NavigateToBoards', {
+  messages: [Message.CompletedNavigateToBoards],
+  execute: pushUrl(boardsRouter()).pipe(
+    Effect.as(Message.CompletedNavigateToBoards()),
+  ),
 })

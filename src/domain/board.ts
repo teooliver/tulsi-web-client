@@ -260,3 +260,44 @@ export const addTask = (
             })
           : boardColumn,
       )
+
+/** Takes a Task off the Board. */
+export const removeTask = (
+  boardColumns: ReadonlyArray<BoardColumn>,
+  taskId: string,
+): ReadonlyArray<BoardColumn> =>
+  Array.map(boardColumns, boardColumn =>
+    modifyFields(boardColumn, {
+      tasks: tasks => Array.filter(tasks, task => task.id !== taskId),
+    }),
+  )
+
+/**
+ * Shows a Task's saved values. A Task still in the same Column keeps its
+ * place. One that changed Column goes to the bottom of its new Column, where
+ * the API puts it, or leaves the Board when its Column is on another Board.
+ */
+export const replaceTask = (
+  boardColumns: ReadonlyArray<BoardColumn>,
+  savedTask: Task,
+): ReadonlyArray<BoardColumn> => {
+  const isInSameColumn = Option.exists(
+    findTaskPlacement(boardColumns, savedTask.id),
+    ({ boardColumn }) => boardColumn.column.id === savedTask.column_id,
+  )
+  if (isInSameColumn) {
+    return Array.map(boardColumns, boardColumn =>
+      modifyFields(boardColumn, {
+        tasks: tasks =>
+          Array.map(tasks, task =>
+            task.id === savedTask.id ? savedTask : task,
+          ),
+      }),
+    )
+  }
+  const withoutTask = removeTask(boardColumns, savedTask.id)
+  return Option.match(Option.fromNullishOr(savedTask.column_id), {
+    onNone: () => withoutTask,
+    onSome: columnId => addTask(withoutTask, columnId, savedTask),
+  })
+}
