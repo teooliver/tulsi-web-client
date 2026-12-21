@@ -25,6 +25,7 @@ export const LoggedOutRoute = AppRoute.subset([
   'NotFound',
 ])
 export type LoggedOutRoute = typeof LoggedOutRoute.Type
+export const isLoggedOutRoute = Schema.is(LoggedOutRoute)
 
 export const LoggedInRoute = AppRoute.subset([
   'Home',
@@ -38,6 +39,7 @@ export const LoggedInRoute = AppRoute.subset([
   'NotFound',
 ])
 export type LoggedInRoute = typeof LoggedInRoute.Type
+export const isLoggedInRoute = Schema.is(LoggedInRoute)
 
 export const homeRouter = pipe(Route.root, Route.mapTo(AppRoute.Home))
 export const boardsRouter = pipe(

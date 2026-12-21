@@ -28,6 +28,12 @@ import {
   WaitBeforeProjectsLoadingNotice,
 } from './page/loggedIn/command'
 import { Message as LoggedInMessage } from './page/loggedIn/message'
+import { ProjectDetails } from './page/loggedIn/project'
+import {
+  FetchProject,
+  WaitBeforeProjectLoadingNotice,
+} from './page/loggedIn/project/command'
+import { Message as ProjectPageMessage } from './page/loggedIn/project/message'
 import {
   FetchTask,
   WaitBeforeTaskLoadingNotice,
@@ -92,6 +98,20 @@ describe('restoring a Session', () => {
     expect(commandNames(restored)).toEqual([
       FetchProjects.name,
       WaitBeforeProjectsLoadingNotice.name,
+    ])
+  })
+
+  test('a restored Session on a Project page fetches that Project', () => {
+    const restored = update(
+      restoringAt(`/projects/${launch.id}`),
+      restoredSession,
+    )
+    expect(restored.model.route).toEqual(
+      AppRoute.Project({ projectId: launch.id }),
+    )
+    expect(commandNames(restored)).toEqual([
+      FetchProject.name,
+      WaitBeforeProjectLoadingNotice.name,
     ])
   })
 
@@ -276,6 +296,31 @@ describe('update', () => {
           RemoteData.unkeyed(AsyncData.Success({ data: [launch] })),
         )
       }),
+    )
+  })
+
+  test('moving to a Project page fetches that Project', () => {
+    story(
+      update,
+      given(LoggedIn.init(AppRoute.Projects(), adaSession)),
+      message(Message.ChangedUrl({ url: url(`/projects/${launch.id}`) })),
+      Command.expectExact(FetchProject, WaitBeforeProjectLoadingNotice),
+      model(model => {
+        expect(model.route).toEqual(AppRoute.Project({ projectId: launch.id }))
+      }),
+      Command.resolve(
+        FetchProject,
+        ProjectPageMessage.SucceededFetchProject({
+          projectId: launch.id,
+          projectDetails: ProjectDetails.make({ project: launch, tasks: [] }),
+        }),
+      ),
+      Command.resolve(
+        WaitBeforeProjectLoadingNotice,
+        ProjectPageMessage.CompletedWaitBeforeProjectLoadingNotice({
+          projectId: launch.id,
+        }),
+      ),
     )
   })
 

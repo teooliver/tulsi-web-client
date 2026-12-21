@@ -16,7 +16,12 @@ import {
 import { type Session } from './domain/session'
 import { Message } from './message'
 import { LoggedIn, LoggedOut, Model, Restoring } from './model'
-import { AppRoute, urlToAppRoute } from './route'
+import {
+  AppRoute,
+  isLoggedInRoute,
+  isLoggedOutRoute,
+  urlToAppRoute,
+} from './route'
 
 export type UpdateReturn = Update.Return<Model, Message, Api>
 const withUpdateReturn = Match.withReturnType<UpdateReturn>()
@@ -31,7 +36,7 @@ const bootLoggedIn = (route: LoggedIn.Model['route'], session: Session) =>
 const startLoggedOut = (route: AppRoute): UpdateReturn =>
   Match.value(route).pipe(
     withUpdateReturn,
-    Match.tag('Home', 'LogIn', 'Register', 'NotFound', route => ({
+    Match.when(isLoggedOutRoute, route => ({
       model: LoggedOut.init(route),
     })),
     Match.orElse(() => ({
@@ -44,17 +49,7 @@ const startLoggedOut = (route: AppRoute): UpdateReturn =>
 const startLoggedIn = (route: AppRoute, session: Session): UpdateReturn =>
   Match.value(route).pipe(
     withUpdateReturn,
-    Match.tag(
-      'Home',
-      'Boards',
-      'Board',
-      'BoardConfig',
-      'BoardTask',
-      'Task',
-      'Projects',
-      'NotFound',
-      route => bootLoggedIn(route, session),
-    ),
+    Match.when(isLoggedInRoute, route => bootLoggedIn(route, session)),
     Match.orElse(() => ({
       model: LoggedIn.init(AppRoute.Home(), session),
       commands: [RedirectToHome()],
@@ -149,7 +144,7 @@ export const update = (model: Model, message: Message) =>
           LoggedOut: loggedOutModel =>
             Match.value(route).pipe(
               withUpdateReturn,
-              Match.tag('Home', 'LogIn', 'Register', 'NotFound', route => ({
+              Match.when(isLoggedOutRoute, route => ({
                 model: modifyFields(loggedOutModel, { route: () => route }),
               })),
               Match.orElse(() => ({ model, commands: [RedirectToLogIn()] })),
@@ -158,24 +153,15 @@ export const update = (model: Model, message: Message) =>
           LoggedIn: loggedInModel =>
             Match.value(route).pipe(
               withUpdateReturn,
-              Match.tag(
-                'Home',
-                'Boards',
-                'Board',
-                'BoardConfig',
-                'BoardTask',
-                'Task',
-                'Projects',
-                'NotFound',
-                route =>
-                  Update.foldChildInit(
-                    LoggedIn.changeRoute(loggedInModel, route),
-                    {
-                      toParentModel: nextLoggedIn => nextLoggedIn,
-                      toParentMessage: message =>
-                        Message.GotLoggedInMessage({ message }),
-                    },
-                  ),
+              Match.when(isLoggedInRoute, route =>
+                Update.foldChildInit(
+                  LoggedIn.changeRoute(loggedInModel, route),
+                  {
+                    toParentModel: nextLoggedIn => nextLoggedIn,
+                    toParentMessage: message =>
+                      Message.GotLoggedInMessage({ message }),
+                  },
+                ),
               ),
               Match.orElse(() => ({ model, commands: [RedirectToHome()] })),
             ),
