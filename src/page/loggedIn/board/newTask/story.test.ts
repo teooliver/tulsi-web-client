@@ -22,16 +22,10 @@ import {
   writeSpec,
 } from '../../../../testing/fixture'
 import { Submission } from '../../../../ui/submission'
+import { ProjectChoices, withProjectChoices } from '../../taskForm'
 import { CreateTask, FetchProjects, FocusNewTaskButton } from './command'
 import { Message, OutMessage } from './message'
-import {
-  type Form,
-  Model,
-  ProjectChoices,
-  emptyForm,
-  init,
-  isOpen,
-} from './model'
+import { type Form, Model, emptyForm, init, isOpen } from './model'
 import { open, update as updateNewTask } from './update'
 
 const update = (newTask: Model, newTaskMessage: Message) =>
@@ -50,11 +44,15 @@ const formIn = (
   })
 
 const withLaunch = (form: Form): Form =>
-  modifyFields(form, { maybeProjectId: () => Option.some(launch.id) })
+  modifyFields(form, {
+    project: project =>
+      modifyFields(project, { maybeProjectId: () => Option.some(launch.id) }),
+  })
 
 const withProjects = (form: Form, projects: ReadonlyArray<Project>): Form =>
   modifyFields(form, {
-    projectChoices: () => ProjectChoices.Success({ data: projects }),
+    project: project =>
+      withProjectChoices(project, ProjectChoices.Success({ data: projects })),
   })
 
 /** The drawer, open on the given form. */
@@ -146,7 +144,7 @@ describe('opening the drawer', () => {
       openedDrawer,
       model(model => {
         expect(
-          Option.map(formOf(model), ({ projectChoices }) => projectChoices),
+          Option.map(formOf(model), ({ project }) => project.choices),
         ).toEqual(Option.some(ProjectChoices.Success({ data: [launch] })))
       }),
     )
@@ -404,7 +402,7 @@ describe('picking a Project', () => {
       resolvePickerFocus,
       model(model => {
         expect(
-          Option.flatMap(formOf(model), form => form.maybeProjectId),
+          Option.flatMap(formOf(model), form => form.project.maybeProjectId),
         ).toEqual(Option.some(beta.id))
       }),
     )
@@ -432,7 +430,7 @@ describe('picking a Project', () => {
       resolvePickerFocus,
       model(model => {
         expect(
-          Option.flatMap(formOf(model), form => form.maybeProjectId),
+          Option.flatMap(formOf(model), form => form.project.maybeProjectId),
         ).toEqual(Option.some(launch.id))
       }),
     )
@@ -445,7 +443,7 @@ describe('picking a Project', () => {
       message(Message.FailedFetchProjects({ error: ApiError.ServerError() })),
       model(model => {
         expect(
-          Option.map(formOf(model), ({ projectChoices }) => projectChoices),
+          Option.map(formOf(model), ({ project }) => project.choices),
         ).toEqual(
           Option.some(
             ProjectChoices.Failure({ error: ApiError.ServerError() }),

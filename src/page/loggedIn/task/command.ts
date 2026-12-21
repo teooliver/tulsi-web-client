@@ -1,5 +1,5 @@
 import { Array, Effect, Option, Schema } from 'effect'
-import { Command } from 'foldkit'
+import { Command, Dom } from 'foldkit'
 
 import {
   ApiError,
@@ -11,8 +11,9 @@ import {
 import { isTaskId } from '../../../domain/task'
 import { HistoryNames } from '../../../domain/taskHistory'
 import { waitBeforeLoadingNotice } from '../../../ui/remoteData'
+import { fetchBoardsWithColumns, findBoardOfColumn } from '../taskForm'
 import { Message } from './message'
-import { TaskDetails } from './model'
+import { ACTIONS_MENU_ID, TaskDetails } from './model'
 
 /** Looks up something a Task refers to. A missing one is absent, not a failure. */
 const lookUp = <A, E>(
@@ -89,27 +90,17 @@ export const WaitBeforeTaskLoadingNotice = Command.define(
 
 export const HISTORY_PAGE_SIZE = 50
 
-/** Stays under the browser's limit of parallel requests to one host. */
-const BOARD_COLUMNS_CONCURRENCY = 4
-
 /**
  * Every User, Project and Column, so History Events can name what their ids
- * refer to. The API only lists Columns per Board, so this lists every Board's.
+ * refer to.
  */
 const fetchHistoryNames = (api: AuthorizedApi) =>
   Effect.all(
     {
       users: api.listUsers(undefined),
       projects: api.listProjects(undefined),
-      columns: api.listBoards(undefined).pipe(
-        Effect.flatMap(boards =>
-          Effect.forEach(
-            boards,
-            board => api.listBoardColumns(board.id, undefined),
-            { concurrency: BOARD_COLUMNS_CONCURRENCY },
-          ),
-        ),
-        Effect.map(Array.flatten),
+      columns: fetchBoardsWithColumns(api).pipe(
+        Effect.map(Array.flatMap(({ columns }) => columns)),
       ),
     },
     { concurrency: 'unbounded' },
@@ -172,3 +163,58 @@ export const WaitBeforeHistoryLoadingNotice = Command.define(
       ),
   },
 )
+
+// DELETE
+
+/**
+ * Focuses the actions Menu's button before the delete dialog opens, so focus
+ * goes back there when the dialog closes. The Menu also focuses its button as
+ * it closes, and the dialog has to open after that.
+ */
+export const FocusActionsButton = Command.define('FocusActionsButton', {
+  messages: [Message.CompletedFocusActionsButton],
+  execute: Dom.focus(`#${ACTIONS_MENU_ID}-button`).pipe(
+    Effect.ignore,
+    Effect.as(Message.CompletedFocusActionsButton()),
+  ),
+})
+
+/**
+ * The Board a Column is on, to go to after deleting a Task. None when the
+ * Task was in no Column or its Board can't be found.
+ */
+const findBoardId = (
+  api: AuthorizedApi,
+  maybeColumnId: Option.Option<string>,
+) =>
+  Option.match(maybeColumnId, {
+    onNone: () => Effect.succeed(Option.none<string>()),
+    onSome: columnId =>
+      fetchBoardsWithColumns(api).pipe(
+        Effect.map(boardsWithColumns =>
+          Option.map(
+            findBoardOfColumn(boardsWithColumns, columnId),
+            ({ id }) => id,
+          ),
+        ),
+        Effect.orElseSucceed(() => Option.none<string>()),
+      ),
+  })
+
+/**
+ * Deletes a Task, then finds the Board it was on. Not finding the Board does
+ * not undo the delete, so it is no failure.
+ */
+export const DeleteTask = Command.define('DeleteTask', {
+  args: { taskId: Schema.String, maybeColumnId: Schema.Option(Schema.String) },
+  messages: [Message.SucceededDeleteTask, Message.FailedDeleteTask],
+  execute: ({ taskId, maybeColumnId }) =>
+    Effect.gen(function* () {
+      const api = yield* authorizedApi
+      yield* api.deleteTask(taskId, undefined)
+      const maybeBoardId = yield* findBoardId(api, maybeColumnId)
+      return Message.SucceededDeleteTask({ taskId, maybeBoardId })
+    }).pipe(
+      catchApiError(error => Message.FailedDeleteTask({ taskId, error })),
+    ),
+})

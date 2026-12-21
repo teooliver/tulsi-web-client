@@ -10,6 +10,7 @@ import * as RemoteData from '../../ui/remoteData'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
 import * as EditProject from './editProject'
+import * as EditTask from './editTask'
 import * as NewBoard from './newBoard'
 import * as NewProject from './newProject'
 import * as TaskPage from './task'
@@ -34,6 +35,7 @@ export const Model = taggedStruct('LoggedIn', {
   boardConfigPage: BoardConfigPage.Model,
   taskPage: TaskPage.Model,
   taskDialog: Dialog.Model,
+  editTask: EditTask.Model,
 })
 export type Model = typeof Model.Type
 
@@ -52,4 +54,5 @@ export const init = (route: LoggedInRoute, session: Session): Model =>
     boardConfigPage: BoardConfigPage.init(),
     taskPage: TaskPage.init(),
     taskDialog: Dialog.init({ id: 'task-dialog' }),
+    editTask: EditTask.init(),
   })

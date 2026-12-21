@@ -3,6 +3,7 @@ import { AsyncData } from 'foldkit'
 import {
   Command,
   expectNoOutMessage,
+  expectOutMessage,
   given,
   message,
   model,
@@ -11,7 +12,7 @@ import {
 import { modifyFields } from 'foldkit/struct'
 import { describe, expect, test } from 'vitest'
 
-import { Menu } from '@foldkit/ui'
+import { Dialog, Menu } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
 import { type TaskHistory as HistoryEvent } from '../../../api/generated'
@@ -26,16 +27,26 @@ import {
   writeSpec,
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
+import { Submission } from '../../../ui/submission'
 import {
+  DeleteTask,
   FetchHistory,
   FetchOlderHistory,
   FetchTask,
+  FocusActionsButton,
   HISTORY_PAGE_SIZE,
   WaitBeforeHistoryLoadingNotice,
   WaitBeforeTaskLoadingNotice,
 } from './command'
-import { Message } from './message'
-import { type Model, OlderHistory, TaskDetails, init } from './model'
+import { Message, OutMessage } from './message'
+import {
+  DELETE_CANCEL_BUTTON_ID,
+  type Model,
+  OlderHistory,
+  type TaskAction,
+  TaskDetails,
+  init,
+} from './model'
 import { load, update as taskUpdate } from './update'
 
 const update = (model: Model, message: Message) => taskUpdate(model, message)
@@ -59,7 +70,7 @@ const loadingHistory = modifyFields(loadedWriteSpec, {
   historyDetail: () => RemoteData.loading(writeSpec.id),
 })
 
-const selectedTaskAction = (item: 'ShowHistory' | 'HideHistory') =>
+const selectedTaskAction = (item: TaskAction) =>
   Message.GotActionsMenuMessage({
     message: Menu.Message.SelectedItem({ index: 0, item }),
   })
@@ -447,6 +458,140 @@ describe('task history', () => {
       model(model => {
         expect(model.historyDetail).toEqual(RemoteData.loading(writeSpec.id))
       }),
+    )
+  })
+})
+
+describe('editing the Task', () => {
+  test('asks to edit the shown Task with its Labels', () => {
+    story(
+      update,
+      given(loadedWriteSpec),
+      message(Message.ClickedEditTask()),
+      expectOutMessage(
+        OutMessage.RequestedEditTask({
+          task: assignedWriteSpec,
+          labelIds: [urgent.id],
+        }),
+      ),
+    )
+  })
+})
+
+describe('deleting the Task', () => {
+  const askingToDelete = modifyFields(loadedWriteSpec, {
+    deleteDialog: deleteDialog => Dialog.open(deleteDialog).model,
+  })
+
+  const deleting = modifyFields(askingToDelete, {
+    deletion: () => Submission.Submitting(),
+  })
+
+  test('Delete Task in the actions Menu asks first', () => {
+    story(
+      update,
+      given(loadedWriteSpec),
+      message(selectedTaskAction('DeleteTask')),
+      Command.expectExact(FocusActionsButton()),
+      model(model => {
+        expect(model.deleteDialog.isOpen).toBe(false)
+      }),
+      Command.resolve(
+        FocusActionsButton,
+        Message.CompletedFocusActionsButton(),
+      ),
+      model(model => {
+        expect(model.deleteDialog.isOpen).toBe(true)
+        expect(model.deleteDialog.maybeFocusSelector).toEqual(
+          Option.some(`#${DELETE_CANCEL_BUTTON_ID}`),
+        )
+        expect(model.deletion).toEqual(Submission.Idle())
+      }),
+      Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
+    )
+  })
+
+  test('Cancel closes the dialog without deleting', () => {
+    story(
+      update,
+      given(askingToDelete),
+      message(
+        Message.GotDeleteDialogMessage({
+          message: Dialog.Message.RequestedClose(),
+        }),
+      ),
+      model(model => {
+        expect(model.deleteDialog.isOpen).toBe(false)
+      }),
+      Command.expectExact(Dialog.CloseDialog),
+      Command.resolve(
+        Dialog.CloseDialog,
+        Dialog.Message.CompletedCloseDialog(),
+      ),
+      expectNoOutMessage(),
+    )
+  })
+
+  test('confirming deletes the Task and reports the Board it was on', () => {
+    story(
+      update,
+      given(askingToDelete),
+      message(Message.ClickedConfirmDelete()),
+      Command.expectExact(
+        DeleteTask({ taskId: writeSpec.id, maybeColumnId: Option.none() }),
+      ),
+      model(model => {
+        expect(model.deletion).toEqual(Submission.Submitting())
+      }),
+      Command.resolve(
+        DeleteTask,
+        Message.SucceededDeleteTask({
+          taskId: writeSpec.id,
+          maybeBoardId: Option.some('board-id'),
+        }),
+      ),
+      model(model => {
+        expect(model.deleteDialog.isOpen).toBe(false)
+      }),
+      expectOutMessage(
+        OutMessage.DeletedTask({
+          taskId: writeSpec.id,
+          maybeBoardId: Option.some('board-id'),
+        }),
+      ),
+      Command.resolve(
+        Dialog.CloseDialog,
+        Dialog.Message.CompletedCloseDialog(),
+      ),
+    )
+  })
+
+  test('a failed delete keeps the dialog open with the error', () => {
+    story(
+      update,
+      given(deleting),
+      message(
+        Message.FailedDeleteTask({
+          taskId: writeSpec.id,
+          error: ApiError.NetworkError(),
+        }),
+      ),
+      model(model => {
+        expect(model.deleteDialog.isOpen).toBe(true)
+        expect(model.deletion).toEqual(
+          Submission.Failed({ error: ApiError.NetworkError() }),
+        )
+      }),
+      expectNoOutMessage(),
+    )
+  })
+
+  test('confirming twice deletes once', () => {
+    story(
+      update,
+      given(deleting),
+      message(Message.ClickedConfirmDelete()),
+      Command.expectNone(),
     )
   })
 })

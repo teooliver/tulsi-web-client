@@ -16,6 +16,7 @@ import { homeStyles, homeView } from '../home'
 import { notFoundView } from '../notFound'
 import * as BoardPage from './board'
 import * as BoardConfigPage from './boardConfig'
+import * as EditTask from './editTask'
 import { Message } from './message'
 import { Model } from './model'
 import * as Boards from './page/boards'
@@ -281,6 +282,12 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
           ),
         ],
       ),
+      h.submodel({
+        slotId: 'edit-task',
+        model: model.editTask,
+        view: EditTask.view,
+        toParentMessage: message => Message.GotEditTaskMessage({ message }),
+      }),
     ],
   ),
 )

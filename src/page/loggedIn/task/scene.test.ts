@@ -18,7 +18,7 @@ import {
 import { modifyFields } from 'foldkit/struct'
 import { describe, test } from 'vitest'
 
-import { Menu } from '@foldkit/ui'
+import { Dialog, Menu } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
 import {
@@ -36,9 +36,11 @@ import {
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
 import {
+  DeleteTask,
   FetchHistory,
   FetchOlderHistory,
   FetchTask,
+  FocusActionsButton,
   WaitBeforeHistoryLoadingNotice,
   WaitBeforeTaskLoadingNotice,
 } from './command'
@@ -167,7 +169,9 @@ describe('task page', () => {
       expect(text('Agree on scope before building')).toExist(),
       expect(text('Author')).not.toExist(),
       expect(text('Created')).not.toExist(),
+      expect(role('button', { name: 'Edit' })).toExist(),
       expect(role('button', { name: 'Task actions' })).not.toExist(),
+      expect(text('Delete Task')).not.toExist(),
     )
   })
 
@@ -367,6 +371,91 @@ describe('task history', () => {
         }),
       ),
       expect(text('Ada created this Task')).toExist(),
+    )
+  })
+})
+
+describe('deleting a Task', () => {
+  const inToDo = { ...assignedWriteSpec, column_id: toDo.column.id }
+
+  const loadedInToDo = withTaskDetail(
+    RemoteData.loaded(
+      inToDo.id,
+      TaskDetails.make({
+        task: inToDo,
+        labels: [],
+        maybeAuthor: Option.none(),
+        maybeAssignee: Option.none(),
+        maybeProject: Option.none(),
+      }),
+    ),
+  )
+
+  const deleteDialog = role('dialog', { name: 'Delete LNCH-1?' })
+
+  const askedToDelete = [
+    ...openActionsMenu,
+    ...selectTaskAction('Delete Task'),
+    Command.resolve(FocusActionsButton, Message.CompletedFocusActionsButton()),
+    Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
+    Mount.resolve(
+      Dialog.AcquireResources,
+      Dialog.Message.SucceededAcquireResources(),
+    ),
+  ] as const
+
+  const closedDialog = [
+    Mount.expectEnded(Dialog.AcquireResources),
+    Command.resolve(Dialog.CloseDialog, Dialog.Message.CompletedCloseDialog()),
+    expect(deleteDialog).not.toExist(),
+  ] as const
+
+  // NOTE: with foldkit 0.170.0, once a scene has ended the dialog's
+  // `AcquireResources` Mount, opening the actions Menu again miscounts the
+  // Mounts that end. So this file closes the delete dialog once, and Cancel is
+  // tested in `story.test.ts`.
+  test('asks first, naming the Task, shows a failure, then deletes', () => {
+    scene(
+      { update, view },
+      given(loadedInToDo),
+      ...askedToDelete,
+      inside(
+        deleteDialog,
+        expect(
+          text(
+            '"Write the spec" will disappear from every Board and list. Its History is kept.',
+          ),
+        ).toExist(),
+        expect(role('button', { name: 'Cancel' })).toExist(),
+      ),
+      click(role('button', { name: 'Delete' })),
+      Command.expectExact(
+        DeleteTask({
+          taskId: inToDo.id,
+          maybeColumnId: Option.some(toDo.column.id),
+        }),
+      ),
+      expect(role('button', { name: 'Deleting…' })).toBeDisabled(),
+      Command.resolve(
+        DeleteTask,
+        Message.FailedDeleteTask({
+          taskId: inToDo.id,
+          error: ApiError.NotFound(),
+        }),
+      ),
+      inside(
+        deleteDialog,
+        expect(role('alert')).toHaveText('This Task no longer exists.'),
+        click(role('button', { name: 'Delete' })),
+      ),
+      Command.resolve(
+        DeleteTask,
+        Message.SucceededDeleteTask({
+          taskId: inToDo.id,
+          maybeBoardId: Option.none(),
+        }),
+      ),
+      ...closedDialog,
     )
   })
 })

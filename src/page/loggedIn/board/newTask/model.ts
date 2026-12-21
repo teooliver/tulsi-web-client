@@ -1,10 +1,9 @@
 import { Option, Schema } from 'effect'
 
-import { Combobox, Dialog } from '@foldkit/ui'
+import { Dialog } from '@foldkit/ui'
 
-import { Project } from '../../../../api/generated'
-import { ApiData } from '../../../../ui/remoteData'
 import { Submission, canSubmitWith } from '../../../../ui/submission'
+import { ProjectField, initProjectField } from '../../taskForm'
 
 // MODEL
 
@@ -18,21 +17,15 @@ export const COLUMN_SELECT_ID = 'new-task-column'
 /** The key that opens the drawer on a Board. */
 export const NEW_TASK_SHORTCUT = 'n'
 
-/** The Projects a new Task can go into, fetched each time the drawer opens. */
-export const ProjectChoices = ApiData(Schema.Array(Project))
-export type ProjectChoices = ApiData<ReadonlyArray<Project>>
-
 /**
- * What the User has filled in. Every Task needs a Project, so
- * `maybeProjectId` must be picked before the form can be sent.
+ * What the User has filled in. Every Task needs a Project, so one must be
+ * picked before the form can be sent.
  */
 export const Form = Schema.Struct({
   columnId: Schema.String,
   title: Schema.String,
   description: Schema.String,
-  projectChoices: ProjectChoices.schema,
-  projectPicker: Combobox.Model,
-  maybeProjectId: Schema.Option(Schema.String),
+  project: ProjectField,
   submission: Submission,
 })
 export type Form = typeof Form.Type
@@ -60,22 +53,13 @@ export const init = (): Model =>
     maybeForm: Option.none(),
   })
 
-/** The single-select Combobox the form picks a Project with, by Project id. */
-export const ProjectPicker = Combobox.create<string>()
-
-/** A Project picker with nothing typed or picked. */
-export const initProjectPicker = (): Combobox.Model =>
-  Combobox.init({ id: PROJECT_PICKER_ID })
-
 /** An empty form that puts the Task into the given Column. */
 export const emptyForm = (columnId: string): Form =>
   Form.make({
     columnId,
     title: '',
     description: '',
-    projectChoices: ProjectChoices.Loading(),
-    projectPicker: initProjectPicker(),
-    maybeProjectId: Option.none(),
+    project: initProjectField(PROJECT_PICKER_ID, Option.none()),
     submission: Submission.Idle(),
   })
 
@@ -87,5 +71,5 @@ export const isOpen = (model: Model): boolean => model.drawer.isOpen
  * sending.
  */
 export const canSubmit = (form: Form): boolean =>
-  Option.isSome(form.maybeProjectId) &&
+  Option.isSome(form.project.maybeProjectId) &&
   canSubmitWith(form.submission, [form.title])

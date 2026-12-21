@@ -11,6 +11,9 @@ export type FakeRoute = Readonly<{ status: number; body: unknown }>
 
 const BASE_URL = 'http://api.test'
 
+/** A 204 response can't have a body. */
+const noContent = (route: FakeRoute): boolean => route.status === 204
+
 const jsonBody = (request: HttpClientRequest.HttpClientRequest): unknown =>
   request.body._tag === 'Uint8Array'
     ? JSON.parse(new TextDecoder().decode(request.body.body))
@@ -18,16 +21,19 @@ const jsonBody = (request: HttpClientRequest.HttpClientRequest): unknown =>
 
 /**
  * An Api that answers each path from `routes`, and with a 404 otherwise. Pass
- * `sentBodies` to collect the JSON body of every request it receives.
+ * `sentBodies` to collect the JSON body of every request it receives, and
+ * `sentRequests` to collect each request's method and path.
  */
 export const fakeApi = (
   routes: Readonly<Record<string, FakeRoute>>,
   sentBodies?: Array<unknown>,
+  sentRequests?: Array<string>,
 ) => {
   const httpClient = HttpClient.make(
     (request: HttpClientRequest.HttpClientRequest) => {
       sentBodies?.push(jsonBody(request))
       const path = request.url.replace(BASE_URL, '')
+      sentRequests?.push(`${request.method} ${path}`)
       const route = Option.getOrElse(
         Option.fromNullishOr(routes[path]),
         () => ({ status: 404, body: null }),
@@ -35,7 +41,7 @@ export const fakeApi = (
       return Effect.succeed(
         HttpClientResponse.fromWeb(
           request,
-          new Response(JSON.stringify(route.body), {
+          new Response(noContent(route) ? null : JSON.stringify(route.body), {
             status: route.status,
             headers: { 'content-type': 'application/json' },
           }),

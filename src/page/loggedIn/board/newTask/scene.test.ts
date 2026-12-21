@@ -17,12 +17,12 @@ import { describe, test } from 'vitest'
 import { Animation, Dialog } from '@foldkit/ui'
 
 import { inProgress, toDo } from '../../../../testing/fixture'
+import { drawerStyles } from '../../../../ui/drawer'
 import { FetchProjects, FocusNewTaskButton } from './command'
 import { Message } from './message'
 import { init } from './model'
 import { update } from './update'
 import { view } from './view'
-import styles from './view.module.css'
 
 const sceneView = withViewInputs(view, {
   columns: [toDo.column, inProgress.column],
@@ -103,7 +103,7 @@ describe('closing the New Task drawer', () => {
       inside(newTaskDrawer, click(role('button', { name: 'Close' }))),
       ...closedDrawer(4),
       ...openedDrawer(5),
-      click(selector(`.${styles.backdrop}`)),
+      click(selector(`.${drawerStyles.backdrop}`)),
       ...closedDrawer(6),
     )
   })

@@ -5,6 +5,7 @@ import { modifyFields } from 'foldkit/struct'
 import { Popover } from '@foldkit/ui'
 
 import { type Api, type ApiError } from '../../../api/client'
+import { type Task } from '../../../api/generated'
 import {
   type BoardColumn,
   addTask,
@@ -12,6 +13,8 @@ import {
   findBoardColumn,
   findTaskPlacement,
   moveTask,
+  removeTask,
+  replaceTask,
   taskBelow,
 } from '../../../domain/board'
 import { overlayFolds } from '../../../ui/overlay'
@@ -52,6 +55,17 @@ const withBoardColumns = (
     boardDetail: boardDetail =>
       BoardDetail.withBoardColumns(boardDetail, toNextBoardColumns),
   })
+
+/**
+ * Shows a Task's saved values, moving it to the bottom of its new Column if
+ * its Column changed.
+ */
+export const showSavedTask = (model: Model, savedTask: Task): Model =>
+  withBoardColumns(model, boardColumns => replaceTask(boardColumns, savedTask))
+
+/** Takes a deleted Task off the Board. */
+export const hideDeletedTask = (model: Model, taskId: string): Model =>
+  withBoardColumns(model, boardColumns => removeTask(boardColumns, taskId))
 
 /**
  * Puts a dropped Task where it was dropped and asks the API to save it there,

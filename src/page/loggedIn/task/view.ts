@@ -7,7 +7,7 @@ import {
   childAttributes,
 } from 'foldkit/html'
 
-import { Button } from '@foldkit/ui'
+import { Button, Dialog } from '@foldkit/ui'
 
 import { type ApiError } from '../../../api/client'
 import {
@@ -19,15 +19,24 @@ import {
   type HistoryNames,
   describeHistoryEvent,
 } from '../../../domain/taskHistory'
+import { formStyles } from '../../../ui/form'
+import formDialogStyles from '../../../ui/formDialog.module.css'
 import {
   failedView,
   loadFailedView,
   loadingView,
   statusView,
 } from '../../../ui/notice'
+import {
+  type ErrorTextOverrides,
+  isSubmitting,
+  submissionErrorView,
+} from '../../../ui/submission'
+import { editTaskButtonView } from '../editTask'
 import { Message } from './message'
 import {
   ActionsMenu,
+  DELETE_CANCEL_BUTTON_ID,
   HistoryDetail,
   Model,
   OlderHistory,
@@ -83,10 +92,13 @@ const titleView = (
 const TASK_ACTION_TEXT: Readonly<Record<TaskAction, string>> = {
   ShowHistory: 'Show History',
   HideHistory: 'Hide History',
+  DeleteTask: 'Delete Task',
 }
 
-const taskActions = (model: Model): ReadonlyArray<TaskAction> =>
-  AsyncData.isIdle(model.historyDetail.data) ? ['ShowHistory'] : ['HideHistory']
+const taskActions = (model: Model): ReadonlyArray<TaskAction> => [
+  AsyncData.isIdle(model.historyDetail.data) ? 'ShowHistory' : 'HideHistory',
+  'DeleteTask',
+]
 
 /** Less common things to do with a Task. Only on the Task page. */
 const actionsMenuView = (model: Model, h: HtmlBuilder<Message>): Html =>
@@ -111,7 +123,10 @@ const actionsMenuView = (model: Model, h: HtmlBuilder<Message>): Html =>
     toParentMessage: message => Message.GotActionsMenuMessage({ message }),
   })
 
-/** On its own page a Task shows its Task Reference. A dialog links to it. */
+/**
+ * On its own page a Task shows its Task Reference and the actions Menu. A
+ * dialog links to the Task page instead. Both can edit the Task.
+ */
 const headerView = (
   model: Model,
   inputs: ViewInputs,
@@ -131,11 +146,28 @@ const headerView = (
               titleView(inputs, task.title, h),
             ],
           ),
-          actionsMenuView(model, h),
+          h.div(
+            [h.Class(styles.headerActions)],
+            [
+              editTaskButtonView(Message.ClickedEditTask(), h),
+              actionsMenuView(model, h),
+            ],
+          ),
         ],
       ),
     ),
-    Match.when('Dialog', () => titleView(inputs, task.title, h)),
+    Match.when('Dialog', () =>
+      h.header(
+        [h.Class(styles.header)],
+        [
+          titleView(inputs, task.title, h),
+          h.div(
+            [h.Class(styles.headerActions)],
+            [editTaskButtonView(Message.ClickedEditTask(), h)],
+          ),
+        ],
+      ),
+    ),
     Match.exhaustive,
   )
 
@@ -296,6 +328,88 @@ const historySectionView = (content: Html, h: HtmlBuilder<Message>): Html =>
     [h.h3([h.Class(styles.sectionTitle)], ['History']), content],
   )
 
+// DELETE
+
+const deleteErrorTexts: ErrorTextOverrides = {
+  NotFound: () => 'This Task no longer exists.',
+}
+
+const deleteDialogPanelView = (
+  model: Model,
+  task: Task,
+  render: Dialog.RenderInfo,
+  h: HtmlBuilder<Message>,
+): ReadonlyArray<Html> => [
+  h.div([...render.backdrop, h.Class(formDialogStyles.backdrop)]),
+  h.div(
+    [...render.panel, h.Class(formDialogStyles.panel)],
+    [
+      h.h2(
+        [...render.title, h.Class(formDialogStyles.title)],
+        [`Delete ${task.reference}?`],
+      ),
+      h.div(
+        [h.Class(styles.deleteConfirmation)],
+        [
+          submissionErrorView(model.deletion, h, deleteErrorTexts),
+          h.p(
+            [...render.description, h.Class(styles.deleteText)],
+            [
+              `"${task.title}" will disappear from every Board and list. Its History is kept.`,
+            ],
+          ),
+          h.div(
+            [h.Class(formDialogStyles.actions)],
+            [
+              h.button(
+                [
+                  ...render.closeButton,
+                  h.Id(DELETE_CANCEL_BUTTON_ID),
+                  h.Class(formStyles.secondaryButton),
+                ],
+                ['Cancel'],
+              ),
+              Button.view(
+                {
+                  onClick: Message.ClickedConfirmDelete(),
+                  isDisabled: isSubmitting(model.deletion),
+                  toView: attributes =>
+                    h.button(
+                      [...attributes.button, h.Class(styles.deleteButton)],
+                      [isSubmitting(model.deletion) ? 'Deleting…' : 'Delete'],
+                    ),
+                },
+                h,
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  ),
+]
+
+/** Asks the User to confirm deleting the Task. Only on the Task page. */
+const deleteDialogView = (
+  model: Model,
+  task: Task,
+  h: HtmlBuilder<Message>,
+): Html =>
+  h.submodel({
+    slotId: 'delete-task-dialog',
+    model: model.deleteDialog,
+    view: Dialog.view,
+    viewInputs: {
+      hasDescription: true,
+      toView: (render: Dialog.RenderInfo) =>
+        h.dialog(
+          [...render.dialog],
+          render.isVisible ? deleteDialogPanelView(model, task, render, h) : [],
+        ),
+    },
+    toParentMessage: message => Message.GotDeleteDialogMessage({ message }),
+  })
+
 // TASK
 
 const descriptionView = (description: string, h: HtmlBuilder<Message>) =>
@@ -355,6 +469,7 @@ const loadedView = (
           ),
           descriptionView(task.description, h),
           historyView(model.historyDetail, h),
+          deleteDialogView(model, task, h),
         ],
       ),
     ),

@@ -1,5 +1,5 @@
 export { FailedMove, Model, init } from './model'
 export { Message } from './message'
-export { load, update } from './update'
+export { hideDeletedTask, load, showSavedTask, update } from './update'
 export { shortcutSubscriptions, subscriptions } from './subscription'
 export { view } from './view'

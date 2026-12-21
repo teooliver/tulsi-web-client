@@ -1,7 +1,7 @@
 import { Schema } from 'effect'
 import { defineTaggedUnion } from 'foldkit/schema'
 
-import { Menu } from '@foldkit/ui'
+import { Dialog, Menu } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
 import {
@@ -13,6 +13,7 @@ import {
 } from '../../../api/generated'
 import { HistoryNames } from '../../../domain/taskHistory'
 import { Remote, idle } from '../../../ui/remoteData'
+import { Submission } from '../../../ui/submission'
 
 // MODEL
 
@@ -58,15 +59,29 @@ export const HistoryDetail = Remote(LoadedHistory)
 export type HistoryDetail = Remote<LoadedHistory>
 
 /** What the Task page's actions Menu can do. */
-export const TaskAction = Schema.Literals(['ShowHistory', 'HideHistory'])
+export const TaskAction = Schema.Literals([
+  'ShowHistory',
+  'HideHistory',
+  'DeleteTask',
+])
 export type TaskAction = typeof TaskAction.Type
 
 export const ActionsMenu = Menu.create<TaskAction>()
 
+export const ACTIONS_MENU_ID = 'task-actions'
+export const DELETE_DIALOG_ID = 'delete-task-dialog'
+export const DELETE_CANCEL_BUTTON_ID = 'delete-task-cancel'
+
+/**
+ * `deleteDialog` asks the User to confirm deleting the shown Task, and
+ * `deletion` is where that request is.
+ */
 export const Model = Schema.Struct({
   taskDetail: TaskDetail,
   historyDetail: HistoryDetail,
   actionsMenu: Menu.Model,
+  deleteDialog: Dialog.Model,
+  deletion: Submission,
 })
 export type Model = typeof Model.Type
 
@@ -76,5 +91,10 @@ export const init = (): Model =>
   Model.make({
     taskDetail: idle(),
     historyDetail: idle(),
-    actionsMenu: Menu.init({ id: 'task-actions' }),
+    actionsMenu: Menu.init({ id: ACTIONS_MENU_ID }),
+    deleteDialog: Dialog.init({
+      id: DELETE_DIALOG_ID,
+      focusSelector: `#${DELETE_CANCEL_BUTTON_ID}`,
+    }),
+    deletion: Submission.Idle(),
   })
