@@ -50,4 +50,10 @@ describe('project routes', () => {
   test('the Projects', () => {
     expect(routeOf('/projects')).toEqual(AppRoute.Projects())
   })
+
+  test('a Project, by its id', () => {
+    expect(routeOf('/projects/3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c60')).toEqual(
+      AppRoute.Project({ projectId: '3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c60' }),
+    )
+  })
 })

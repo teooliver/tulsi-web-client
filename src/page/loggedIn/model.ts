@@ -13,6 +13,7 @@ import * as EditProject from './editProject'
 import * as EditTask from './editTask'
 import * as NewBoard from './newBoard'
 import * as NewProject from './newProject'
+import * as ProjectPage from './project'
 import * as TaskPage from './task'
 
 // MODEL
@@ -31,6 +32,7 @@ export const Model = taggedStruct('LoggedIn', {
   projectList: ProjectList,
   newProject: NewProject.Model,
   editProject: EditProject.Model,
+  projectPage: ProjectPage.Model,
   boardPage: BoardPage.Model,
   boardConfigPage: BoardConfigPage.Model,
   taskPage: TaskPage.Model,
@@ -50,6 +52,7 @@ export const init = (route: LoggedInRoute, session: Session): Model =>
     projectList: RemoteData.idle(),
     newProject: NewProject.init(),
     editProject: EditProject.init(),
+    projectPage: ProjectPage.init(),
     boardPage: BoardPage.init(),
     boardConfigPage: BoardConfigPage.init(),
     taskPage: TaskPage.init(),

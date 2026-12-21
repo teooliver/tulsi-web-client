@@ -26,6 +26,7 @@ import { Message, OutMessage } from './message'
 import { Model, init } from './model'
 import * as NewBoard from './newBoard'
 import * as NewProject from './newProject'
+import * as ProjectPage from './project'
 import * as TaskPage from './task'
 
 type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
@@ -215,6 +216,14 @@ const loadRoute =
       Match.withReturnType<RouteReturn>(),
       Match.tag('Boards', () => fetchBoards(model)),
       Match.tag('Projects', () => fetchProjects(model)),
+      Match.tag('Project', ({ projectId }) =>
+        Update.foldChildInit(ProjectPage.load(model.projectPage, projectId), {
+          toParentModel: nextProjectPage =>
+            modifyFields(model, { projectPage: () => nextProjectPage }),
+          toParentMessage: message =>
+            Message.GotProjectPageMessage({ message }),
+        }),
+      ),
       Match.tag('Board', ({ boardId }) =>
         loadBoard(boardId, maybeFromRoute)(model),
       ),
@@ -358,6 +367,15 @@ const foldEditTask = Update.foldChild({
   }),
 })
 
+const foldProjectPage = Update.foldChild({
+  update: (projectPage: ProjectPage.Model, message: ProjectPage.Message) =>
+    ProjectPage.update(projectPage, message),
+  read: (model: Model) => Option.some(model.projectPage),
+  write: (model, nextProjectPage) =>
+    modifyFields(model, { projectPage: () => nextProjectPage }),
+  toParentMessage: message => Message.GotProjectPageMessage({ message }),
+})
+
 const foldBoardPage = Update.foldChild({
   update: (boardPage: BoardPage.Model, message: BoardPage.Message) =>
     BoardPage.update(boardPage, message),
@@ -437,6 +455,8 @@ export const update = (model: Model, message: Message) =>
       }),
 
     GotEditProjectMessage: ({ message }) => foldEditProject(model, message),
+
+    GotProjectPageMessage: ({ message }) => foldProjectPage(model, message),
 
     GotBoardPageMessage: ({ message }) => foldBoardPage(model, message),
 

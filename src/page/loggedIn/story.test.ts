@@ -19,6 +19,7 @@ import {
   adaSession,
   done,
   inProgress,
+  launch,
   roadmap,
   toDo,
   writeSpec,
@@ -44,6 +45,7 @@ import {
 import { Message } from './message'
 import { init } from './model'
 import * as NewBoard from './newBoard'
+import { FetchProject, WaitBeforeProjectLoadingNotice } from './project/command'
 import * as TaskPage from './task'
 import { FetchTask, WaitBeforeTaskLoadingNotice } from './task/command'
 import { boot, changeRoute, update } from './update'
@@ -76,6 +78,20 @@ describe('boards', () => {
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoards.name,
       WaitBeforeBoardsLoadingNotice.name,
+    ])
+  })
+
+  test('moving to a Project fetches it with its Tasks', () => {
+    const changeRoute_ = changeRoute(
+      init(AppRoute.Projects(), adaSession),
+      AppRoute.Project({ projectId: launch.id }),
+    )
+    expect(changeRoute_.model.projectPage.projectDetail).toEqual(
+      RemoteData.loading(launch.id),
+    )
+    expect(changeRoute_.commands?.map(command => command.name)).toEqual([
+      FetchProject.name,
+      WaitBeforeProjectLoadingNotice.name,
     ])
   })
 

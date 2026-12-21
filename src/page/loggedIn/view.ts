@@ -21,6 +21,7 @@ import { Message } from './message'
 import { Model } from './model'
 import * as Boards from './page/boards'
 import * as Projects from './page/projects'
+import * as ProjectPage from './project'
 import * as TaskPage from './task'
 import styles from './view.module.css'
 
@@ -45,7 +46,7 @@ const navItems: ReadonlyArray<NavItem> = [
     label: 'Projects',
     href: projectsRouter(),
     routeTag: 'Projects',
-    nestedRouteTags: [],
+    nestedRouteTags: ['Project'],
   },
 ]
 
@@ -274,6 +275,14 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
                       h,
                     ),
                   Projects: () => Projects.view(model, h),
+                  Project: () =>
+                    h.submodel({
+                      slotId: 'project-page',
+                      model: model.projectPage,
+                      view: ProjectPage.view,
+                      toParentMessage: message =>
+                        Message.GotProjectPageMessage({ message }),
+                    }),
                   NotFound: ({ path }) =>
                     notFoundView(path, homeRouter(), 'Go home', h),
                 }),

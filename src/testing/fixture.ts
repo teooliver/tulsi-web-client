@@ -3,6 +3,7 @@ import {
   type Column,
   type Label,
   type Project,
+  type ProjectTask,
   type Task,
   type TaskHistory,
   type User,
@@ -148,4 +149,21 @@ export const roadmapHistoryNames: HistoryNames = {
   users: [ada, grace],
   projects: [launch],
   columns: [toDo.column, inProgress.column, done.column],
+}
+
+/** `writeSpec` as listed on Launch, in Roadmap's To do Column. */
+export const writeSpecOnLaunch: ProjectTask = {
+  ...writeSpec,
+  project_id: launch.id,
+  column_id: toDo.column.id,
+  board_name: roadmap.name,
+  column_name: toDo.column.name,
+}
+
+/** `buildSidebar` as listed on Launch, in no Column. */
+export const buildSidebarOnLaunch: ProjectTask = {
+  ...buildSidebar,
+  project_id: launch.id,
+  board_name: null,
+  column_name: null,
 }
