@@ -9,6 +9,11 @@
 // the generator would otherwise add a `[key: string]: Json` index signature to
 // every type. Effect's Schema.Struct ignores unknown keys when decoding, so this
 // is safe at runtime.
+//
+// Closing an `allOf` member would make the whole schema impossible (an object
+// can't be a closed Task and also have fields a Task lacks), so first every
+// `allOf` made only of object schemas, such as ProjectTask's
+// `allOf: [Task, { column_name, board_name }]`, is merged into one object.
 
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -37,8 +42,53 @@ const closeObjectSchemas = node => {
   Object.values(node).forEach(closeObjectSchemas)
 }
 
+const COMPONENT_REF_PREFIX = '#/components/schemas/'
+
+const resolveRef = (spec, schema) =>
+  typeof schema.$ref === 'string' &&
+  schema.$ref.startsWith(COMPONENT_REF_PREFIX)
+    ? spec.components.schemas[schema.$ref.slice(COMPONENT_REF_PREFIX.length)]
+    : schema
+
+const isPlainObjectSchema = schema =>
+  schema !== undefined &&
+  schema.type === 'object' &&
+  schema.properties !== undefined &&
+  schema.allOf === undefined
+
+const mergeAllOfObjects = (spec, node) => {
+  if (Array.isArray(node)) {
+    node.forEach(child => mergeAllOfObjects(spec, child))
+    return
+  }
+  if (node === null || typeof node !== 'object') {
+    return
+  }
+  Object.values(node).forEach(child => mergeAllOfObjects(spec, child))
+  if (!Array.isArray(node.allOf)) {
+    return
+  }
+  const members = node.allOf.map(member => resolveRef(spec, member))
+  if (!members.every(isPlainObjectSchema)) {
+    return
+  }
+  delete node.allOf
+  node.type = 'object'
+  node.properties = Object.assign(
+    {},
+    ...members.map(member => member.properties),
+  )
+  const required = [
+    ...new Set(members.flatMap(member => member.required ?? [])),
+  ]
+  if (required.length > 0) {
+    node.required = required
+  }
+}
+
 const generate = () => {
   const spec = JSON.parse(readFileSync(SPEC_PATH, 'utf8'))
+  mergeAllOfObjects(spec, spec)
   closeObjectSchemas(spec)
   const dir = mkdtempSync(join(tmpdir(), 'tulsi-api-'))
   try {
@@ -67,6 +117,7 @@ const commands = {
     }
     const spec = await response.json()
     writeFileSync(SPEC_PATH, JSON.stringify(spec, null, 2) + '\n')
+    execFileSync('oxfmt', [SPEC_PATH], { stdio: 'inherit' })
     console.log(`Wrote ${SPEC_PATH} from ${specUrl}`)
   },
   generate: () => {
