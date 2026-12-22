@@ -5,6 +5,7 @@ declare const styles: {
   readonly "project": string;
   readonly "projectDescription": string;
   readonly "projectHeader": string;
+  readonly "projectLink": string;
   readonly "projectName": string;
   readonly "projectPrefix": string;
   readonly "title": string;

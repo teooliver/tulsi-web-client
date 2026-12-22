@@ -27,6 +27,7 @@ import {
   launch,
   roadmap,
   writeSpec,
+  writeSpecOnLaunch,
 } from '../../testing/fixture'
 import * as RemoteData from '../../ui/remoteData'
 import {
@@ -44,6 +45,7 @@ import * as NewBoard from './newBoard'
 import { CreateBoard } from './newBoard/command'
 import * as NewProject from './newProject'
 import { CreateProject } from './newProject/command'
+import * as ProjectPage from './project'
 import * as TaskPage from './task'
 import { changeRoute, update } from './update'
 import { view } from './view'
@@ -233,6 +235,50 @@ describe('projects page', () => {
         expect(role('heading', { name: 'Launch' })).toExist(),
       ),
       expect(text('Everything for the first release')).toExist(),
+    )
+  })
+
+  test('links each Project to its own page', () => {
+    scene(
+      { update, view },
+      given(
+        onProjects(RemoteData.unkeyed(AsyncData.Success({ data: [launch] }))),
+      ),
+      expect(role('link', { name: 'Launch' })).toHaveAttr(
+        'href',
+        `/projects/${launch.id}`,
+      ),
+    )
+  })
+
+  test('a Project page keeps Projects marked in the sidebar and shows its Tasks', () => {
+    scene(
+      { update, view },
+      given(
+        modifyFields(
+          init(AppRoute.Project({ projectId: launch.id }), adaSession),
+          {
+            projectPage: () => ({
+              projectDetail: RemoteData.loaded(
+                launch.id,
+                ProjectPage.ProjectDetails.make({
+                  project: launch,
+                  tasks: [writeSpecOnLaunch],
+                }),
+              ),
+            }),
+          },
+        ),
+      ),
+      expect(role('link', { name: 'Projects' })).toHaveAttr(
+        'aria-current',
+        'true',
+      ),
+      expect(role('heading', { name: 'Launch', level: 1 })).toExist(),
+      expect(role('link', { name: 'LNCH-1' })).toHaveAttr(
+        'href',
+        '/tasks/LNCH-1',
+      ),
     )
   })
 

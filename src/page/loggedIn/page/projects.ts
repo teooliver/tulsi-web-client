@@ -5,6 +5,7 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 import { Button } from '@foldkit/ui'
 
 import { type Project } from '../../../api/generated'
+import { projectRouter } from '../../../route'
 import { failedView, loadingView, statusView } from '../../../ui/notice'
 import * as EditProject from '../editProject'
 import { Message } from '../message'
@@ -22,7 +23,18 @@ const projectView = (project: Project, h: HtmlBuilder<Message>): Html =>
       h.div(
         [h.Class(styles.projectHeader)],
         [
-          h.h2([h.Class(styles.projectName)], [project.name]),
+          h.h2(
+            [h.Class(styles.projectName)],
+            [
+              h.a(
+                [
+                  h.Href(projectRouter({ projectId: project.id })),
+                  h.Class(styles.projectLink),
+                ],
+                [project.name],
+              ),
+            ],
+          ),
           Button.view(
             {
               onClick: Message.ClickedEditProject({ project }),

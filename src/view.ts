@@ -16,6 +16,7 @@ const title = (model: Model): string =>
       BoardTask: () => 'Task | Tulsi',
       Task: () => 'Task | Tulsi',
       Projects: () => 'Projects | Tulsi',
+      Project: () => 'Project | Tulsi',
       LogIn: () => 'Log in | Tulsi',
       Register: () => 'Register | Tulsi',
       NotFound: () => 'Page not found | Tulsi',

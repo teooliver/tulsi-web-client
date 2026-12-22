@@ -11,6 +11,7 @@ import * as EditProject from './editProject'
 import * as EditTask from './editTask'
 import * as NewBoard from './newBoard'
 import * as NewProject from './newProject'
+import * as ProjectPage from './project'
 import * as TaskPage from './task'
 
 // MESSAGE
@@ -29,6 +30,7 @@ export const Message = defineMessageUnion({
   GotNewProjectMessage: { message: NewProject.Message },
   ClickedEditProject: { project: Project },
   GotEditProjectMessage: { message: EditProject.Message },
+  GotProjectPageMessage: { message: ProjectPage.Message },
   GotBoardPageMessage: { message: BoardPage.Message },
   GotBoardConfigPageMessage: { message: BoardConfigPage.Message },
   GotTaskPageMessage: { message: TaskPage.Message },

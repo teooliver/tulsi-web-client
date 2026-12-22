@@ -11,6 +11,7 @@ export const AppRoute = defineRouteUnion({
   /** A Task, named by its Task Reference (`WEB-42`) or its id. */
   Task: { taskIdOrReference: Schema.String },
   Projects: {},
+  Project: { projectId: Schema.String },
   LogIn: {},
   Register: {},
   NotFound: { path: Schema.String },
@@ -24,6 +25,7 @@ export const LoggedOutRoute = AppRoute.subset([
   'NotFound',
 ])
 export type LoggedOutRoute = typeof LoggedOutRoute.Type
+export const isLoggedOutRoute = Schema.is(LoggedOutRoute)
 
 export const LoggedInRoute = AppRoute.subset([
   'Home',
@@ -33,9 +35,11 @@ export const LoggedInRoute = AppRoute.subset([
   'BoardTask',
   'Task',
   'Projects',
+  'Project',
   'NotFound',
 ])
 export type LoggedInRoute = typeof LoggedInRoute.Type
+export const isLoggedInRoute = Schema.is(LoggedInRoute)
 
 export const homeRouter = pipe(Route.root, Route.mapTo(AppRoute.Home))
 export const boardsRouter = pipe(
@@ -69,6 +73,11 @@ export const projectsRouter = pipe(
   literal('projects'),
   Route.mapTo(AppRoute.Projects),
 )
+export const projectRouter = pipe(
+  literal('projects'),
+  slash(string('projectId')),
+  Route.mapTo(AppRoute.Project),
+)
 export const logInRouter = pipe(literal('log-in'), Route.mapTo(AppRoute.LogIn))
 export const registerRouter = pipe(
   literal('register'),
@@ -81,6 +90,7 @@ const routeParser = Route.oneOf(
   boardRouter,
   taskRouter,
   boardsRouter,
+  projectRouter,
   projectsRouter,
   logInRouter,
   registerRouter,
