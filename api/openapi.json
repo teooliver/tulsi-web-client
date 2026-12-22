@@ -957,7 +957,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The Project's Tasks, newest first and without Deleted Tasks, each with the names of its Column and Board (`null` when it is in no Column)",
+            "description": "The Project's Tasks, newest first and without Deleted Tasks, each with its Column's name and its Board's id and name (`null` when it is in no Column)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2051,6 +2051,11 @@
           {
             "type": "object",
             "properties": {
+              "board_id": {
+                "type": ["string", "null"],
+                "format": "uuid",
+                "description": "The id of the Column's Board; `null` when the Task is in no Column."
+              },
               "board_name": {
                 "type": ["string", "null"],
                 "description": "The name of the Column's Board; `null` when the Task is in no Column.",
@@ -2064,7 +2069,7 @@
             }
           }
         ],
-        "description": "A Task as listed on its Project (`GET /projects/{id}/tasks`): every Task\nfield, plus the names of the Column it is in and of that Column's Board, so\na client can show where the Task stands without fetching every Board."
+        "description": "A Task as listed on its Project (`GET /projects/{id}/tasks`): every Task\nfield, plus the name of the Column it is in and the id and name of that\nColumn's Board, so a client can show where the Task stands, and link to its\nBoard, without fetching every Board."
       },
       "RegisterRequest": {
         "type": "object",

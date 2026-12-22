@@ -1,4 +1,5 @@
 declare const styles: {
+  readonly "boardLink": string;
   readonly "description": string;
   readonly "notOnBoard": string;
   readonly "prefix": string;

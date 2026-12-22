@@ -18,6 +18,7 @@ import { ApiError } from '../../../api/client'
 import {
   buildSidebarOnLaunch,
   launch,
+  roadmap,
   writeSpecOnLaunch,
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
@@ -77,6 +78,10 @@ describe('project page', () => {
         'href',
         '/tasks/LNCH-2',
       ),
+      expect(role('link', { name: 'Roadmap' })).toHaveAttr(
+        'href',
+        `/boards/${roadmap.id}`,
+      ),
     )
   })
 
@@ -88,19 +93,21 @@ describe('project page', () => {
         role('row', { name: /LNCH-2/ }),
         expect(role('cell', { name: 'Not on a Board' })).toExist(),
         expectAll(all.role('cell')).toHaveCount(3),
+        expectAll(all.role('link')).toHaveCount(1),
       ),
     )
   })
 
-  test('treats a Task whose Column names are left out as in no Column', () => {
+  test('treats a Task whose Board and Column are left out as in no Column', () => {
     const {
+      board_id: _boardId,
       board_name: _boardName,
       column_name: _columnName,
-      ...withoutNames
+      ...withoutPlacement
     } = writeSpecOnLaunch
     scene(
       { update, view },
-      given(launchWith([withoutNames])),
+      given(launchWith([withoutPlacement])),
       expect(role('cell', { name: 'Not on a Board' })).toExist(),
     )
   })
