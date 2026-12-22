@@ -1,6 +1,14 @@
 import { Option } from 'effect'
 import { AsyncData } from 'foldkit'
-import { Command, given, message, model, story } from 'foldkit/story'
+import {
+  Command,
+  expectNoOutMessage,
+  expectOutMessage,
+  given,
+  message,
+  model,
+  story,
+} from 'foldkit/story'
 import { describe, expect, test } from 'vitest'
 
 import { ApiError } from '../../../api/client'
@@ -10,8 +18,12 @@ import {
   writeSpecOnLaunch,
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
-import { FetchProject, WaitBeforeProjectLoadingNotice } from './command'
-import { Message } from './message'
+import {
+  FetchProject,
+  WaitBeforeProjectLoadingNotice,
+  WaitBeforeSearch,
+} from './command'
+import { Message, OutMessage } from './message'
 import { type Model, ProjectDetails, init } from './model'
 import { load, update as projectUpdate } from './update'
 
@@ -19,6 +31,7 @@ const update = (model: Model, message: Message) => projectUpdate(model, message)
 
 const launchDetails = ProjectDetails.make({
   project: launch,
+  search: '',
   page: 1,
   tasks: [writeSpecOnLaunch],
   totalTasks: 21,
@@ -27,23 +40,26 @@ const launchDetails = ProjectDetails.make({
 const commandsOf = ({ commands = [] }: ReturnType<typeof update>) =>
   commands.map(({ name, args }) => ({ name, args }))
 
-const loadingLaunch = load(init(), launch.id, 1).model
+const loadingLaunch = load(init(), launch.id, { search: '', page: 1 }).model
 
 const secondPage = ProjectDetails.make({
   project: launch,
+  search: '',
   page: 2,
   tasks: [buildSidebarOnLaunch],
   totalTasks: 21,
 })
 
-const loadedLaunch = {
+const loadedLaunch: Model = {
+  search: '',
   page: 1,
+  searchText: '',
   projectDetail: RemoteData.loaded(launch.id, launchDetails),
 }
 
 describe('project page', () => {
   test('loading a Project fetches it with its Tasks', () => {
-    const load_ = load(init(), launch.id, 1)
+    const load_ = load(init(), launch.id, { search: '', page: 1 })
     expect(load_.model.projectDetail).toEqual(RemoteData.loading(launch.id))
     expect(load_.commands?.map(command => command.name)).toEqual([
       FetchProject.name,
@@ -52,7 +68,7 @@ describe('project page', () => {
   })
 
   test('loading the shown Project again keeps it while it refreshes', () => {
-    const load_ = load(loadedLaunch, launch.id, 1)
+    const load_ = load(loadedLaunch, launch.id, { search: '', page: 1 })
     expect(load_.model.projectDetail.data).toEqual(
       AsyncData.Refreshing({ data: launchDetails }),
     )
@@ -62,7 +78,7 @@ describe('project page', () => {
   })
 
   test('loading another Project drops the shown one', () => {
-    const load_ = load(loadedLaunch, 'another-project', 1)
+    const load_ = load(loadedLaunch, 'another-project', { search: '', page: 1 })
     expect(load_.model.projectDetail).toEqual(
       RemoteData.loading('another-project'),
     )
@@ -106,7 +122,7 @@ describe('project page', () => {
   test('a Project fetched after moving on to another Project is ignored', () => {
     story(
       update,
-      given(load(init(), 'another-project', 1).model),
+      given(load(init(), 'another-project', { search: '', page: 1 }).model),
       message(
         Message.SucceededFetchProject({
           projectId: launch.id,
@@ -128,6 +144,7 @@ describe('project page', () => {
       message(
         Message.FailedFetchProject({
           projectId: launch.id,
+          search: '',
           page: 1,
           error: ApiError.NetworkError(),
         }),
@@ -164,9 +181,12 @@ describe('project page', () => {
   })
 
   test('moving to another page keeps the shown page until the new one arrives', () => {
-    const load_ = load(loadedLaunch, launch.id, 2)
+    const load_ = load(loadedLaunch, launch.id, { search: '', page: 2 })
     expect(commandsOf(load_)).toEqual([
-      { name: FetchProject.name, args: { projectId: launch.id, page: 2 } },
+      {
+        name: FetchProject.name,
+        args: { projectId: launch.id, search: '', page: 2 },
+      },
     ])
     story(
       update,
@@ -192,9 +212,9 @@ describe('project page', () => {
 
   test('a page that arrives after moving on to another page is ignored', () => {
     const backOnFirstPage = load(
-      load(loadedLaunch, launch.id, 2).model,
+      load(loadedLaunch, launch.id, { search: '', page: 2 }).model,
       launch.id,
-      1,
+      { search: '', page: 1 },
     ).model
     story(
       update,
@@ -208,6 +228,7 @@ describe('project page', () => {
       message(
         Message.FailedFetchProject({
           projectId: launch.id,
+          search: '',
           page: 2,
           error: ApiError.NetworkError(),
         }),
@@ -221,10 +242,11 @@ describe('project page', () => {
   test('a page that fails to load says so, and retrying asks for that page', () => {
     story(
       update,
-      given(load(loadedLaunch, launch.id, 2).model),
+      given(load(loadedLaunch, launch.id, { search: '', page: 2 }).model),
       message(
         Message.FailedFetchProject({
           projectId: launch.id,
+          search: '',
           page: 2,
           error: ApiError.NetworkError(),
         }),
@@ -236,12 +258,106 @@ describe('project page', () => {
         expect(
           commandsOf(update(model, Message.ClickedRetryFetchProject())),
         ).toEqual([
-          { name: FetchProject.name, args: { projectId: launch.id, page: 2 } },
+          {
+            name: FetchProject.name,
+            args: { projectId: launch.id, search: '', page: 2 },
+          },
           {
             name: WaitBeforeProjectLoadingNotice.name,
             args: { projectId: launch.id },
           },
         ])
+      }),
+    )
+  })
+
+  const waited = (searchText: string) =>
+    Message.CompletedWaitBeforeSearch({ projectId: launch.id, searchText })
+
+  test('typing waits, and only the last text typed is searched for', () => {
+    const typedLo = update(loadedLaunch, Message.UpdatedSearch({ value: 'lo' }))
+    expect(commandsOf(typedLo)).toEqual([
+      {
+        name: WaitBeforeSearch.name,
+        args: { projectId: launch.id, searchText: 'lo' },
+      },
+    ])
+    const typedLog = update(
+      typedLo.model,
+      Message.UpdatedSearch({ value: 'log ' }),
+    ).model
+    story(
+      update,
+      given(typedLog),
+      message(waited('lo')),
+      expectNoOutMessage(),
+      message(waited('log ')),
+      expectOutMessage(
+        OutMessage.ChangedSearch({ projectId: launch.id, search: 'log' }),
+      ),
+    )
+  })
+
+  test('text that comes down to the same search is not searched again', () => {
+    story(
+      update,
+      given({ ...loadedLaunch, searchText: '  ' }),
+      message(waited('  ')),
+      expectNoOutMessage(),
+    )
+  })
+
+  test('the box keeps text typed while the link catches up', () => {
+    const load_ = load(
+      { ...loadedLaunch, search: 'log', searchText: 'login' },
+      launch.id,
+      { search: 'log', page: 1 },
+    )
+    expect(load_.model.searchText).toBe('login')
+    expect(commandsOf(load_)).toEqual([
+      {
+        name: FetchProject.name,
+        args: { projectId: launch.id, search: 'log', page: 1 },
+      },
+    ])
+  })
+
+  test('the box follows a link to another search or Project', () => {
+    const searching = { ...loadedLaunch, search: 'log', searchText: 'log' }
+    const boxAfter = (projectId: string, search: string) =>
+      load(searching, projectId, { search, page: 1 }).model.searchText
+    expect(boxAfter(launch.id, 'docs')).toBe('docs')
+    expect(boxAfter(launch.id, '')).toBe('')
+    expect(boxAfter('another-project', '')).toBe('')
+  })
+
+  test('an older search that arrives late is ignored', () => {
+    const searchingLogin = load(loadedLaunch, launch.id, {
+      search: 'login',
+      page: 1,
+    }).model
+    story(
+      update,
+      given(searchingLogin),
+      message(
+        Message.SucceededFetchProject({
+          projectId: launch.id,
+          projectDetails: ProjectDetails.make({
+            ...launchDetails,
+            search: 'log',
+          }),
+        }),
+      ),
+      message(
+        Message.FailedFetchProject({
+          projectId: launch.id,
+          search: 'log',
+          page: 1,
+          error: ApiError.NetworkError(),
+        }),
+      ),
+      model(model => {
+        expect(model).toEqual(searchingLogin)
       }),
     )
   })

@@ -26,7 +26,7 @@ const escapeAttributes = <Message>(
 type TextFieldConfig<Message> = Readonly<{
   id: string
   label: string
-  type: 'text' | 'email' | 'password'
+  type: 'text' | 'email' | 'password' | 'search'
   autocomplete: string
   value: string
   onInput: (value: string) => Message

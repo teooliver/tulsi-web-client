@@ -8,6 +8,7 @@ declare const styles: {
   readonly "prefix": string;
   readonly "project": string;
   readonly "reference": string;
+  readonly "search": string;
   readonly "sectionTitle": string;
   readonly "table": string;
   readonly "tableWrapper": string;

@@ -14,7 +14,7 @@ import { describe, expect, test } from 'vitest'
 import { Animation, Dialog } from '@foldkit/ui'
 
 import { ApiError } from '../../api/client'
-import { AppRoute } from '../../route'
+import { AppRoute, type LoggedInRoute } from '../../route'
 import {
   adaSession,
   done,
@@ -33,6 +33,7 @@ import {
   FetchProjects,
   NavigateToBoard,
   NavigateToBoards,
+  ShowSearchInLink,
   WaitBeforeBoardsLoadingNotice,
   WaitBeforeProjectsLoadingNotice,
 } from './command'
@@ -46,6 +47,7 @@ import { Message } from './message'
 import { init } from './model'
 import * as NewBoard from './newBoard'
 import { FetchProject, WaitBeforeProjectLoadingNotice } from './project/command'
+import { Message as ProjectPageMessage } from './project/message'
 import * as TaskPage from './task'
 import { FetchTask, WaitBeforeTaskLoadingNotice } from './task/command'
 import { boot, changeRoute, update } from './update'
@@ -84,7 +86,7 @@ describe('boards', () => {
   test('moving to a Project fetches it with its Tasks', () => {
     const changeRoute_ = changeRoute(
       init(AppRoute.Projects(), adaSession),
-      AppRoute.Project({ projectId: launch.id, page: 1 }),
+      AppRoute.Project({ projectId: launch.id, search: '', page: 1 }),
     )
     expect(changeRoute_.model.projectPage.projectDetail).toEqual(
       RemoteData.loading(launch.id),
@@ -93,6 +95,45 @@ describe('boards', () => {
       FetchProject.name,
       WaitBeforeProjectLoadingNotice.name,
     ])
+  })
+
+  const settledSearch = (route: LoggedInRoute) => {
+    const typed = modifyFields(
+      changeRoute(
+        init(AppRoute.Projects(), adaSession),
+        AppRoute.Project({ projectId: launch.id, search: '', page: 1 }),
+      ).model,
+      { route: () => route },
+    )
+    const settled = update(
+      modifyFields(typed, {
+        projectPage: modifyFields({ searchText: () => 'spec' }),
+      }),
+      Message.GotProjectPageMessage({
+        message: ProjectPageMessage.CompletedWaitBeforeSearch({
+          projectId: launch.id,
+          searchText: 'spec',
+        }),
+      }),
+    )
+    return (settled.commands ?? []).map(({ name, args }) => ({ name, args }))
+  }
+
+  test('a search goes in the link of the Project', () => {
+    expect(
+      settledSearch(
+        AppRoute.Project({ projectId: launch.id, search: '', page: 3 }),
+      ),
+    ).toEqual([
+      {
+        name: ShowSearchInLink.name,
+        args: { projectId: launch.id, search: 'spec' },
+      },
+    ])
+  })
+
+  test('a search that settles after leaving the Project does not go back', () => {
+    expect(settledSearch(AppRoute.Boards())).toEqual([])
   })
 
   test('moving Home fetches nothing', () => {

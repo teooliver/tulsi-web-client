@@ -1,9 +1,10 @@
 import { Effect, Schema } from 'effect'
 import { Command } from 'foldkit'
-import { pushUrl } from 'foldkit/navigation'
+import { pushUrl, replaceUrl } from 'foldkit/navigation'
 
 import { authorizedApi, catchApiError } from '../../api/client'
-import { boardRouter, boardsRouter } from '../../route'
+import { FIRST_PAGE } from '../../domain/paging'
+import { boardRouter, boardsRouter, projectRouter } from '../../route'
 import { waitBeforeLoadingNotice } from '../../ui/remoteData'
 import { Message } from './message'
 
@@ -59,4 +60,17 @@ export const NavigateToBoards = Command.define('NavigateToBoards', {
   execute: pushUrl(boardsRouter()).pipe(
     Effect.as(Message.CompletedNavigateToBoards()),
   ),
+})
+
+/**
+ * Puts a search in the shown Project's link, on its first page. It replaces
+ * the link, so Back leaves the Project instead of undoing each search.
+ */
+export const ShowSearchInLink = Command.define('ShowSearchInLink', {
+  args: { projectId: Schema.String, search: Schema.String },
+  messages: [Message.CompletedShowSearchInLink],
+  execute: ({ projectId, search }) =>
+    replaceUrl(projectRouter({ projectId, search, page: FIRST_PAGE })).pipe(
+      Effect.as(Message.CompletedShowSearchInLink()),
+    ),
 })

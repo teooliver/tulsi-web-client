@@ -975,11 +975,21 @@
               "format": "int64",
               "minimum": 0
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Only Tasks whose title or Task Reference contains this text, ignoring\ncase and surrounding spaces. Blank is the same as leaving it out.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "WEB-42"
           }
         ],
         "responses": {
           "200": {
-            "description": "One page of the Project's Tasks and how many it has in all, newest first and without Deleted Tasks, each with its Column's name and its Board's id and name (`null` when it is in no Column)",
+            "description": "One page of the Project's Tasks, or of those matching `q`, and how many there are in all, newest first and without Deleted Tasks, each with its Column's name and its Board's id and name (`null` when it is in no Column)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2108,7 +2118,7 @@
           "total": {
             "type": "integer",
             "format": "int64",
-            "description": "How many Tasks the Project has across all pages, without Deleted Tasks.",
+            "description": "How many Tasks there are across all pages, without Deleted Tasks: all of\nthe Project's, or only the matching ones when searching with `q`.",
             "example": 120
           }
         }

@@ -6,9 +6,10 @@ import { type ApiError } from '../../../api/client'
 import { type Project, type ProjectTask } from '../../../api/generated'
 import { FIRST_PAGE, pageCount } from '../../../domain/paging'
 import { boardRouter, projectRouter, taskRouter } from '../../../route'
+import { textFieldView } from '../../../ui/form'
 import { loadFailedView, loadingView, statusView } from '../../../ui/notice'
 import { Message } from './message'
-import { type Model, type ProjectDetails } from './model'
+import { type Model, type ProjectDetails, isUpToDate } from './model'
 import styles from './view.module.css'
 
 // VIEW
@@ -120,12 +121,12 @@ const pageLinkView = (
  * Previous goes to the last page.
  */
 const pagerView = (
-  { project, page, totalTasks }: ProjectDetails,
+  { project, search, page, totalTasks }: ProjectDetails,
   h: HtmlBuilder<Message>,
 ): Html => {
   const lastPage = pageCount(totalTasks)
   const linkTo = (target: number): string =>
-    projectRouter({ projectId: project.id, page: target })
+    projectRouter({ projectId: project.id, search, page: target })
   return lastPage === FIRST_PAGE && page === FIRST_PAGE
     ? h.empty
     : h.nav(
@@ -148,26 +149,55 @@ const pagerView = (
       )
 }
 
+/** Hidden while there is nothing to search: a Project without Tasks. */
+const searchView = (
+  { searchText }: Model,
+  { search, totalTasks }: ProjectDetails,
+  h: HtmlBuilder<Message>,
+): Html =>
+  totalTasks === 0 && search === '' && searchText === ''
+    ? h.empty
+    : h.search(
+        [h.Class(styles.search)],
+        [
+          textFieldView(
+            {
+              id: 'project-task-search',
+              label: 'Search Tasks',
+              type: 'search',
+              autocomplete: 'off',
+              value: searchText,
+              onInput: value => Message.UpdatedSearch({ value }),
+            },
+            h,
+          ),
+        ],
+      )
+
+const noTasksText = ({ search, totalTasks }: ProjectDetails): string => {
+  if (totalTasks > 0) {
+    return 'There are no Tasks on this page.'
+  }
+  return search === ''
+    ? 'This Project has no Tasks yet.'
+    : `No Tasks match '${search}'.`
+}
+
 const tasksView = (
+  model: Model,
   projectDetails: ProjectDetails,
-  isChangingPage: boolean,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.section(
-    [h.Class(styles.tasks), h.AriaBusy(isChangingPage)],
+    [h.Class(styles.tasks), h.AriaBusy(!isUpToDate(model, projectDetails))],
     [
       h.h2(
         [h.Id('project-tasks-title'), h.Class(styles.sectionTitle)],
         ['Tasks'],
       ),
+      searchView(model, projectDetails, h),
       Array.match(projectDetails.tasks, {
-        onEmpty: () =>
-          statusView(
-            projectDetails.totalTasks === 0
-              ? 'This Project has no Tasks yet.'
-              : 'There are no Tasks on this page.',
-            h,
-          ),
+        onEmpty: () => statusView(noTasksText(projectDetails), h),
         onNonEmpty: nonEmptyTasks => tasksTableView(nonEmptyTasks, h),
       }),
       projectDetails.totalTasks === 0 ? h.empty : pagerView(projectDetails, h),
@@ -187,15 +217,15 @@ const headerView = (project: Project, h: HtmlBuilder<Message>): Html =>
   )
 
 const loadedView = (
+  model: Model,
   projectDetails: ProjectDetails,
-  isChangingPage: boolean,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.article(
     [h.Class(styles.project)],
     [
       headerView(projectDetails.project, h),
-      tasksView(projectDetails, isChangingPage, h),
+      tasksView(model, projectDetails, h),
     ],
   )
 
@@ -219,8 +249,7 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
         onLoading: () =>
           loadingView(model.projectDetail, 'Loading Project…', h),
         onFailure: error => projectFailedView(error, h),
-        onData: projectDetails =>
-          loadedView(projectDetails, projectDetails.page !== model.page, h),
+        onData: projectDetails => loadedView(model, projectDetails, h),
       }),
     ],
   ),

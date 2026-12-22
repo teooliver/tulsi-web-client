@@ -4,31 +4,46 @@ import { modifyFields } from 'foldkit/struct'
 
 import { type Api, type ApiError } from '../../../api/client'
 import * as RemoteData from '../../../ui/remoteData'
-import { FetchProject, WaitBeforeProjectLoadingNotice } from './command'
-import { Message } from './message'
-import { type Model, type ProjectDetail } from './model'
+import {
+  FetchProject,
+  WaitBeforeProjectLoadingNotice,
+  WaitBeforeSearch,
+} from './command'
+import { Message, OutMessage } from './message'
+import { type Model, type ProjectDetail, isUpToDate } from './model'
 
-type UpdateReturn = Update.Return<Model, Message, Api>
+type LoadReturn = Update.Return<Model, Message, Api>
+type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
+
+/** What the page shows of a Project: a page of its Tasks, maybe searched. */
+type Shown = Readonly<{ search: string; page: number }>
 
 // LOAD
 
 /**
  * Starts showing a page of a Project's Tasks. The same Project stays shown,
- * with the page it had, while the new page loads; another Project is dropped.
+ * with the Tasks it had, while the new ones load; another Project is dropped.
+ * The search box follows the link, except when the link only caught up with
+ * the search or changed the page: the User may have typed on since.
  */
 export const load = (
   model: Model,
   projectId: string,
-  page: number,
-): UpdateReturn => {
+  { search, page }: Shown,
+): LoadReturn => {
+  const isSameSearch =
+    Option.contains(model.projectDetail.maybeKey, projectId) &&
+    search === model.search
   const projectDetail = RemoteData.load(model.projectDetail, projectId)
   return {
     model: modifyFields(model, {
+      search: () => search,
       page: () => page,
+      searchText: searchText => (isSameSearch ? searchText : search),
       projectDetail: () => projectDetail,
     }),
     commands: [
-      FetchProject({ projectId, page }),
+      FetchProject({ projectId, search, page }),
       ...RemoteData.loadingNoticeWait(model.projectDetail, projectDetail, () =>
         WaitBeforeProjectLoadingNotice({ projectId }),
       ),
@@ -37,20 +52,20 @@ export const load = (
 }
 
 /**
- * A failed refresh keeps the page shown, but a failed move to another page
- * must not leave the old page under the new link.
+ * A failed refresh keeps the Tasks shown, but a failed search or move to
+ * another page must not leave the old Tasks under the new link.
  */
 const failFetch = (
-  projectDetail: ProjectDetail,
+  model: Model,
   projectId: string,
-  page: number,
   error: ApiError,
 ): ProjectDetail => {
-  const isOtherPageShown = Option.exists(
+  const { projectDetail } = model
+  const isShowingOthers = Option.exists(
     RemoteData.getData(projectDetail),
-    shown => shown.page !== page,
+    shown => !isUpToDate(model, shown),
   )
-  return isOtherPageShown && RemoteData.isLoadingFor(projectDetail, projectId)
+  return isShowingOthers && RemoteData.isLoadingFor(projectDetail, projectId)
     ? RemoteData.failed(projectId, error)
     : RemoteData.settleFor(projectDetail, projectId, Result.fail(error))
 }
@@ -62,12 +77,12 @@ export const update = (model: Model, message: Message) =>
     ClickedRetryFetchProject: () =>
       Option.match(RemoteData.failedKey(model.projectDetail), {
         onNone: (): UpdateReturn => ({ model }),
-        onSome: projectId => load(model, projectId, model.page),
+        onSome: projectId => load(model, projectId, model),
       }),
 
-    /** A response for a page the User has since left is ignored. */
+    /** A response for a search or page the User has since left is ignored. */
     SucceededFetchProject: ({ projectId, projectDetails }) =>
-      projectDetails.page === model.page
+      isUpToDate(model, projectDetails)
         ? {
             model: modifyFields(model, {
               projectDetail: projectDetail =>
@@ -80,12 +95,11 @@ export const update = (model: Model, message: Message) =>
           }
         : { model },
 
-    FailedFetchProject: ({ projectId, page, error }) =>
-      page === model.page
+    FailedFetchProject: ({ projectId, search, page, error }) =>
+      search === model.search && page === model.page
         ? {
             model: modifyFields(model, {
-              projectDetail: projectDetail =>
-                failFetch(projectDetail, projectId, page, error),
+              projectDetail: () => failFetch(model, projectId, error),
             }),
           }
         : { model },
@@ -96,4 +110,27 @@ export const update = (model: Model, message: Message) =>
           RemoteData.showLoadingNoticeFor(projectDetail, projectId),
       }),
     }),
+
+    UpdatedSearch: ({ value }) => ({
+      model: modifyFields(model, { searchText: () => value }),
+      commands: Option.match(model.projectDetail.maybeKey, {
+        onNone: () => [],
+        onSome: projectId => [
+          WaitBeforeSearch({ projectId, searchText: value }),
+        ],
+      }),
+    }),
+
+    /** Only the last wait still matches the box, so typing on restarts it. */
+    CompletedWaitBeforeSearch: ({ projectId, searchText }) => {
+      const search = searchText.trim()
+      return searchText === model.searchText &&
+        Option.contains(model.projectDetail.maybeKey, projectId) &&
+        search !== model.search
+        ? {
+            model: modifyFields(model, { search: () => search }),
+            outMessage: OutMessage.ChangedSearch({ projectId, search }),
+          }
+        : { model }
+    },
   })
