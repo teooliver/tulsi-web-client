@@ -21,6 +21,7 @@
 }
 
 .project {
+  position: relative;
   min-width: 0;
   padding: var(--space-4);
   background: var(--color-surface);
@@ -43,6 +44,8 @@
 }
 
 .editButton {
+  position: relative;
+  z-index: 1;
   flex-shrink: 0;
   padding: var(--space-1) var(--space-3);
   font: inherit;
@@ -71,13 +74,29 @@
   color: var(--color-text-muted);
 }
 
+/* The whole card opens the Project: the link's ::after covers it. */
 .projectLink {
   color: inherit;
   text-decoration: none;
 }
 
-.projectLink:hover,
+.projectLink::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+/* The focus ring goes round the card the link covers, as on a Board card. */
 .projectLink:focus-visible {
-  color: var(--color-accent);
-  text-decoration: underline;
+  outline: none;
+}
+
+.project:has(.projectLink:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.project:hover,
+.project:has(.projectLink:focus-visible) {
+  border-color: var(--color-accent);
 }
