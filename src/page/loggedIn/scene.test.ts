@@ -256,14 +256,17 @@ describe('projects page', () => {
       { update, view },
       given(
         modifyFields(
-          init(AppRoute.Project({ projectId: launch.id }), adaSession),
+          init(AppRoute.Project({ projectId: launch.id, page: 1 }), adaSession),
           {
             projectPage: () => ({
+              page: 1,
               projectDetail: RemoteData.loaded(
                 launch.id,
                 ProjectPage.ProjectDetails.make({
                   project: launch,
+                  page: 1,
                   tasks: [writeSpecOnLaunch],
+                  totalTasks: 1,
                 }),
               ),
             }),

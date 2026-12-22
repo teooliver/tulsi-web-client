@@ -1,6 +1,8 @@
-import { Schema, pipe } from 'effect'
+import { Option, Schema, SchemaTransformation, pipe } from 'effect'
 import { Route } from 'foldkit'
-import { defineRouteUnion, literal, slash, string } from 'foldkit/route'
+import { defineRouteUnion, literal, query, slash, string } from 'foldkit/route'
+
+import { FIRST_PAGE, PageNumber, parsePageNumber } from './domain/paging'
 
 export const AppRoute = defineRouteUnion({
   Home: {},
@@ -11,7 +13,8 @@ export const AppRoute = defineRouteUnion({
   /** A Task, named by its Task Reference (`WEB-42`) or its id. */
   Task: { taskIdOrReference: Schema.String },
   Projects: {},
-  Project: { projectId: Schema.String },
+  /** A Project, showing one page of its Tasks. */
+  Project: { projectId: Schema.String, page: PageNumber },
   LogIn: {},
   Register: {},
   NotFound: { path: Schema.String },
@@ -73,9 +76,32 @@ export const projectsRouter = pipe(
   literal('projects'),
   Route.mapTo(AppRoute.Projects),
 )
+/**
+ * The page in `?page=2`. A missing or invalid one is the first page, and the
+ * first page is left out of the links we build.
+ */
+const PageQuery = Schema.Struct({
+  page: Schema.optionalKey(Schema.String),
+}).pipe(
+  Schema.decodeTo(
+    Schema.Struct({ page: PageNumber }),
+    SchemaTransformation.transform({
+      decode: ({ page }: { readonly page?: string }) => ({
+        page: Option.getOrElse(
+          Option.flatMap(Option.fromUndefinedOr(page), parsePageNumber),
+          () => FIRST_PAGE,
+        ),
+      }),
+      encode: ({ page }: { readonly page: number }) =>
+        page === FIRST_PAGE ? {} : { page: `${page}` },
+    }),
+  ),
+)
+
 export const projectRouter = pipe(
   literal('projects'),
   slash(string('projectId')),
+  query(PageQuery),
   Route.mapTo(AppRoute.Project),
 )
 export const logInRouter = pipe(literal('log-in'), Route.mapTo(AppRoute.LogIn))

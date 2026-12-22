@@ -40,6 +40,7 @@ const view = Submodel.defineView<Model, Message>((model, h): Html =>
 )
 
 const withProjectDetail = (projectDetail: ProjectDetail): Model => ({
+  page: 1,
   projectDetail,
 })
 
@@ -47,9 +48,28 @@ const launchWith = (tasks: ProjectDetails['tasks']) =>
   withProjectDetail(
     RemoteData.loaded(
       launch.id,
-      ProjectDetails.make({ project: launch, tasks }),
+      ProjectDetails.make({
+        project: launch,
+        page: 1,
+        tasks,
+        totalTasks: tasks.length,
+      }),
     ),
   )
+
+const onPage = (
+  page: number,
+  tasks: ProjectDetails['tasks'],
+  totalTasks: number,
+): Model => ({
+  page,
+  projectDetail: RemoteData.loaded(
+    launch.id,
+    ProjectDetails.make({ project: launch, page, tasks, totalTasks }),
+  ),
+})
+
+const pager = role('navigation', { name: 'Pages of Tasks' })
 
 describe('project page', () => {
   test('shows the Project and a table of its Tasks with where each one is', () => {
@@ -157,11 +177,68 @@ describe('project page', () => {
           projectId: launch.id,
           projectDetails: ProjectDetails.make({
             project: launch,
+            page: 1,
             tasks: [writeSpecOnLaunch],
+            totalTasks: 1,
           }),
         }),
       ),
       expect(role('heading', { name: 'Launch', level: 1 })).toExist(),
+    )
+  })
+
+  test('links to the pages before and after', () => {
+    scene(
+      { update, view },
+      given(onPage(2, [writeSpecOnLaunch], 50)),
+      inside(
+        pager,
+        expect(text('Page 2 of 3')).toExist(),
+        expect(role('link', { name: 'Previous' })).toHaveAttr(
+          'href',
+          `/projects/${launch.id}`,
+        ),
+        expect(role('link', { name: 'Next' })).toHaveAttr(
+          'href',
+          `/projects/${launch.id}?page=3`,
+        ),
+      ),
+    )
+  })
+
+  test('links nowhere past the first and last page', () => {
+    scene(
+      { update, view },
+      given(onPage(1, [writeSpecOnLaunch], 21)),
+      expect(role('link', { name: 'Previous' })).not.toExist(),
+      expect(role('link', { name: 'Next' })).toExist(),
+    )
+    scene(
+      { update, view },
+      given(onPage(2, [writeSpecOnLaunch], 21)),
+      expect(role('link', { name: 'Previous' })).toExist(),
+      expect(role('link', { name: 'Next' })).not.toExist(),
+    )
+  })
+
+  test('shows no page controls when every Task fits on one page', () => {
+    scene(
+      { update, view },
+      given(onPage(1, [writeSpecOnLaunch], 20)),
+      expect(pager).not.toExist(),
+    )
+  })
+
+  test('a page past the end says so and links back to the last page', () => {
+    scene(
+      { update, view },
+      given(onPage(9, [], 50)),
+      expect(text('There are no Tasks on this page.')).toExist(),
+      expect(role('link', { name: 'Previous' })).toHaveAttr(
+        'href',
+        `/projects/${launch.id}?page=3`,
+      ),
+      expect(role('link', { name: 'Next' })).not.toExist(),
     )
   })
 })

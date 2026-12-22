@@ -8,40 +8,50 @@ import {
   failWithApiError,
 } from '../../../api/client'
 import { isId } from '../../../domain/id'
+import { PAGE_SIZE, PageNumber, pageOffset } from '../../../domain/paging'
 import { waitBeforeLoadingNotice } from '../../../ui/remoteData'
 import { Message } from './message'
 import { ProjectDetails } from './model'
 
 /**
- * Fetches a Project with its Tasks. A link whose id is not shaped like one
+ * Fetches a Project with one page of its Tasks. A link whose id is not shaped like one
  * names no Project, so it is not found without asking the API.
  */
 export const FetchProject = Command.define('FetchProject', {
-  args: { projectId: Schema.String },
+  args: { projectId: Schema.String, page: PageNumber },
   messages: [Message.SucceededFetchProject, Message.FailedFetchProject],
-  execute: ({ projectId }) =>
+  execute: ({ projectId, page }) =>
     Effect.gen(function* () {
       if (!isId(projectId)) {
         return yield* Effect.fail(ApiError.NotFound())
       }
       const api = yield* authorizedApi
-      const [project, tasks] = yield* Effect.all(
+      const [project, { tasks, total }] = yield* Effect.all(
         [
           api
             .getProject(projectId, undefined)
             .pipe(Effect.catch(failWithApiError)),
           api
-            .listProjectTasks(projectId, undefined)
+            .listProjectTasks(projectId, {
+              params: { limit: PAGE_SIZE, offset: pageOffset(page) },
+            })
             .pipe(Effect.catch(failWithApiError)),
         ],
         { concurrency: 'unbounded' },
       )
       return Message.SucceededFetchProject({
         projectId,
-        projectDetails: ProjectDetails.make({ project, tasks }),
+        projectDetails: ProjectDetails.make({
+          project,
+          page,
+          tasks,
+          totalTasks: total,
+        }),
       })
     }).pipe(
-      catchApiError(error => Message.FailedFetchProject({ projectId, error })),
+      catchApiError(error =>
+        Message.FailedFetchProject({ projectId, page, error }),
+      ),
     ),
 })
 

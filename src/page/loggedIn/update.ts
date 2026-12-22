@@ -216,13 +216,16 @@ const loadRoute =
       Match.withReturnType<RouteReturn>(),
       Match.tag('Boards', () => fetchBoards(model)),
       Match.tag('Projects', () => fetchProjects(model)),
-      Match.tag('Project', ({ projectId }) =>
-        Update.foldChildInit(ProjectPage.load(model.projectPage, projectId), {
-          toParentModel: nextProjectPage =>
-            modifyFields(model, { projectPage: () => nextProjectPage }),
-          toParentMessage: message =>
-            Message.GotProjectPageMessage({ message }),
-        }),
+      Match.tag('Project', ({ projectId, page }) =>
+        Update.foldChildInit(
+          ProjectPage.load(model.projectPage, projectId, page),
+          {
+            toParentModel: nextProjectPage =>
+              modifyFields(model, { projectPage: () => nextProjectPage }),
+            toParentMessage: message =>
+              Message.GotProjectPageMessage({ message }),
+          },
+        ),
       ),
       Match.tag('Board', ({ boardId }) =>
         loadBoard(boardId, maybeFromRoute)(model),

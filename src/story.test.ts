@@ -107,7 +107,7 @@ describe('restoring a Session', () => {
       restoredSession,
     )
     expect(restored.model.route).toEqual(
-      AppRoute.Project({ projectId: launch.id }),
+      AppRoute.Project({ projectId: launch.id, page: 1 }),
     )
     expect(commandNames(restored)).toEqual([
       FetchProject.name,
@@ -306,13 +306,20 @@ describe('update', () => {
       message(Message.ChangedUrl({ url: url(`/projects/${launch.id}`) })),
       Command.expectExact(FetchProject, WaitBeforeProjectLoadingNotice),
       model(model => {
-        expect(model.route).toEqual(AppRoute.Project({ projectId: launch.id }))
+        expect(model.route).toEqual(
+          AppRoute.Project({ projectId: launch.id, page: 1 }),
+        )
       }),
       Command.resolve(
         FetchProject,
         ProjectPageMessage.SucceededFetchProject({
           projectId: launch.id,
-          projectDetails: ProjectDetails.make({ project: launch, tasks: [] }),
+          projectDetails: ProjectDetails.make({
+            project: launch,
+            page: 1,
+            tasks: [],
+            totalTasks: 0,
+          }),
         }),
       ),
       Command.resolve(

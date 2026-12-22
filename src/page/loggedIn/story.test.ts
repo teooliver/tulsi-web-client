@@ -84,7 +84,7 @@ describe('boards', () => {
   test('moving to a Project fetches it with its Tasks', () => {
     const changeRoute_ = changeRoute(
       init(AppRoute.Projects(), adaSession),
-      AppRoute.Project({ projectId: launch.id }),
+      AppRoute.Project({ projectId: launch.id, page: 1 }),
     )
     expect(changeRoute_.model.projectPage.projectDetail).toEqual(
       RemoteData.loading(launch.id),
