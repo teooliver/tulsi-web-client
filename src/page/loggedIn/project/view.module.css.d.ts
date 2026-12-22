@@ -2,6 +2,9 @@ declare const styles: {
   readonly "boardLink": string;
   readonly "description": string;
   readonly "notOnBoard": string;
+  readonly "pageLink": string;
+  readonly "pageLinkOff": string;
+  readonly "pager": string;
   readonly "prefix": string;
   readonly "project": string;
   readonly "reference": string;

@@ -953,21 +953,43 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many Tasks to return at most. Defaults to 20; more than 100 counts\nas 100.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "How many Tasks to skip. Defaults to 0.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "The Project's Tasks, newest first and without Deleted Tasks, each with its Column's name and its Board's id and name (`null` when it is in no Column)",
+            "description": "One page of the Project's Tasks and how many it has in all, newest first and without Deleted Tasks, each with its Column's name and its Board's id and name (`null` when it is in no Column)",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ProjectTask"
-                  }
+                  "$ref": "#/components/schemas/ProjectTaskPage"
                 }
               }
             }
+          },
+          "400": {
+            "description": "`limit` is below 1, `offset` is negative, or either is not a number"
           },
           "404": {
             "description": "Project not found"
@@ -2070,6 +2092,26 @@
           }
         ],
         "description": "A Task as listed on its Project (`GET /projects/{id}/tasks`): every Task\nfield, plus the name of the Column it is in and the id and name of that\nColumn's Board, so a client can show where the Task stands, and link to its\nBoard, without fetching every Board."
+      },
+      "ProjectTaskPage": {
+        "type": "object",
+        "description": "One page of a Project's Tasks (`GET /projects/{id}/tasks`).",
+        "required": ["tasks", "total"],
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectTask"
+            },
+            "description": "The Tasks on this page, newest first; empty when `offset` is past the\nend."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many Tasks the Project has across all pages, without Deleted Tasks.",
+            "example": 120
+          }
+        }
       },
       "RegisterRequest": {
         "type": "object",

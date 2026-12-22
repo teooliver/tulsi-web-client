@@ -1,9 +1,14 @@
+import { Option } from 'effect'
 import { AsyncData } from 'foldkit'
 import { Command, given, message, model, story } from 'foldkit/story'
 import { describe, expect, test } from 'vitest'
 
 import { ApiError } from '../../../api/client'
-import { launch, writeSpecOnLaunch } from '../../../testing/fixture'
+import {
+  buildSidebarOnLaunch,
+  launch,
+  writeSpecOnLaunch,
+} from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
 import { FetchProject, WaitBeforeProjectLoadingNotice } from './command'
 import { Message } from './message'
@@ -14,18 +19,31 @@ const update = (model: Model, message: Message) => projectUpdate(model, message)
 
 const launchDetails = ProjectDetails.make({
   project: launch,
+  page: 1,
   tasks: [writeSpecOnLaunch],
+  totalTasks: 21,
 })
 
-const loadingLaunch = load(init(), launch.id).model
+const commandsOf = ({ commands = [] }: ReturnType<typeof update>) =>
+  commands.map(({ name, args }) => ({ name, args }))
+
+const loadingLaunch = load(init(), launch.id, 1).model
+
+const secondPage = ProjectDetails.make({
+  project: launch,
+  page: 2,
+  tasks: [buildSidebarOnLaunch],
+  totalTasks: 21,
+})
 
 const loadedLaunch = {
+  page: 1,
   projectDetail: RemoteData.loaded(launch.id, launchDetails),
 }
 
 describe('project page', () => {
   test('loading a Project fetches it with its Tasks', () => {
-    const load_ = load(init(), launch.id)
+    const load_ = load(init(), launch.id, 1)
     expect(load_.model.projectDetail).toEqual(RemoteData.loading(launch.id))
     expect(load_.commands?.map(command => command.name)).toEqual([
       FetchProject.name,
@@ -34,7 +52,7 @@ describe('project page', () => {
   })
 
   test('loading the shown Project again keeps it while it refreshes', () => {
-    const load_ = load(loadedLaunch, launch.id)
+    const load_ = load(loadedLaunch, launch.id, 1)
     expect(load_.model.projectDetail.data).toEqual(
       AsyncData.Refreshing({ data: launchDetails }),
     )
@@ -44,7 +62,7 @@ describe('project page', () => {
   })
 
   test('loading another Project drops the shown one', () => {
-    const load_ = load(loadedLaunch, 'another-project')
+    const load_ = load(loadedLaunch, 'another-project', 1)
     expect(load_.model.projectDetail).toEqual(
       RemoteData.loading('another-project'),
     )
@@ -88,7 +106,7 @@ describe('project page', () => {
   test('a Project fetched after moving on to another Project is ignored', () => {
     story(
       update,
-      given(load(init(), 'another-project').model),
+      given(load(init(), 'another-project', 1).model),
       message(
         Message.SucceededFetchProject({
           projectId: launch.id,
@@ -110,6 +128,7 @@ describe('project page', () => {
       message(
         Message.FailedFetchProject({
           projectId: launch.id,
+          page: 1,
           error: ApiError.NetworkError(),
         }),
       ),
@@ -140,6 +159,89 @@ describe('project page', () => {
         expect(model.projectDetail).toEqual(
           RemoteData.loaded(launch.id, launchDetails),
         )
+      }),
+    )
+  })
+
+  test('moving to another page keeps the shown page until the new one arrives', () => {
+    const load_ = load(loadedLaunch, launch.id, 2)
+    expect(commandsOf(load_)).toEqual([
+      { name: FetchProject.name, args: { projectId: launch.id, page: 2 } },
+    ])
+    story(
+      update,
+      given(load_.model),
+      model(model => {
+        expect(RemoteData.getData(model.projectDetail)).toEqual(
+          Option.some(launchDetails),
+        )
+      }),
+      message(
+        Message.SucceededFetchProject({
+          projectId: launch.id,
+          projectDetails: secondPage,
+        }),
+      ),
+      model(model => {
+        expect(model.projectDetail).toEqual(
+          RemoteData.loaded(launch.id, secondPage),
+        )
+      }),
+    )
+  })
+
+  test('a page that arrives after moving on to another page is ignored', () => {
+    const backOnFirstPage = load(
+      load(loadedLaunch, launch.id, 2).model,
+      launch.id,
+      1,
+    ).model
+    story(
+      update,
+      given(backOnFirstPage),
+      message(
+        Message.SucceededFetchProject({
+          projectId: launch.id,
+          projectDetails: secondPage,
+        }),
+      ),
+      message(
+        Message.FailedFetchProject({
+          projectId: launch.id,
+          page: 2,
+          error: ApiError.NetworkError(),
+        }),
+      ),
+      model(model => {
+        expect(model).toEqual(backOnFirstPage)
+      }),
+    )
+  })
+
+  test('a page that fails to load says so, and retrying asks for that page', () => {
+    story(
+      update,
+      given(load(loadedLaunch, launch.id, 2).model),
+      message(
+        Message.FailedFetchProject({
+          projectId: launch.id,
+          page: 2,
+          error: ApiError.NetworkError(),
+        }),
+      ),
+      model(model => {
+        expect(model.projectDetail).toEqual(
+          RemoteData.failed(launch.id, ApiError.NetworkError()),
+        )
+        expect(
+          commandsOf(update(model, Message.ClickedRetryFetchProject())),
+        ).toEqual([
+          { name: FetchProject.name, args: { projectId: launch.id, page: 2 } },
+          {
+            name: WaitBeforeProjectLoadingNotice.name,
+            args: { projectId: launch.id },
+          },
+        ])
       }),
     )
   })

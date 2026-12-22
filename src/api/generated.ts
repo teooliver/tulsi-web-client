@@ -80,6 +80,10 @@ export type ProjectTask = { readonly "assigned_to"?: string | null, readonly "au
 
 export const ProjectTask = Schema.Struct({ "assigned_to": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "uuid" })), "author": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "uuid" })), "column_id": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "uuid" })), "created_at": Schema.String.annotate({ "format": "date-time" }), "description": Schema.String, "id": Schema.String.annotate({ "format": "uuid" }), "project_id": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "uuid" })), "reference": Schema.String.annotate({ "description": "The Task Reference, e.g. `WEB-42`: the prefix of the Project the Task\nwas created in plus `reference_number`. Never changes, even if the\nTask changes Project, and is never reused.", "examples": ["WEB-42"] }), "reference_number": Schema.Number.annotate({ "description": "The number part of `reference`, counting up per prefix.", "examples": [42], "format": "int32" }).check(Schema.isInt().annotate({ "expected": "an integer" })), "title": Schema.String, "updated_at": Schema.String.annotate({ "format": "date-time" }), "board_id": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "description": "The id of the Column's Board; `null` when the Task is in no Column.", "format": "uuid" })), "board_name": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "description": "The name of the Column's Board; `null` when the Task is in no Column.", "examples": ["Roadmap"] })), "column_name": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "description": "`null` when the Task is in no Column.", "examples": ["In progress"] })) }).annotate({ "description": "A Task as listed on its Project (`GET /projects/{id}/tasks`): every Task\nfield, plus the name of the Column it is in and the id and name of that\nColumn's Board, so a client can show where the Task stands, and link to its\nBoard, without fetching every Board.", "identifier": "ProjectTask" })
 
+export type ProjectTaskPage = { readonly "tasks": globalThis.ReadonlyArray<ProjectTask>, readonly "total": number }
+
+export const ProjectTaskPage = Schema.Struct({ "tasks": Schema.Array(ProjectTask).annotate({ "description": "The Tasks on this page, newest first; empty when `offset` is past the\nend." }), "total": Schema.Number.annotate({ "description": "How many Tasks the Project has across all pages, without Deleted Tasks.", "examples": [120], "format": "int64" }).check(Schema.isInt().annotate({ "expected": "an integer" })) }).annotate({ "description": "One page of a Project's Tasks (`GET /projects/{id}/tasks`).", "identifier": "ProjectTaskPage" })
+
 export type SavedViewFilters = { readonly "assigned_to"?: globalThis.ReadonlyArray<string> | null, readonly "author"?: globalThis.ReadonlyArray<string> | null, readonly "column_id"?: globalThis.ReadonlyArray<string> | null, readonly "created_after"?: string | null, readonly "created_before"?: string | null, readonly "label_id"?: globalThis.ReadonlyArray<string> | null, readonly "project_id"?: globalThis.ReadonlyArray<string> | null }
 
 export const SavedViewFilters = Schema.Struct({ "assigned_to": Schema.optionalKey(Schema.Union([Schema.Array(Schema.String.annotate({ "format": "uuid" })), Schema.Null])), "author": Schema.optionalKey(Schema.Union([Schema.Array(Schema.String.annotate({ "format": "uuid" })), Schema.Null])), "column_id": Schema.optionalKey(Schema.Union([Schema.Array(Schema.String.annotate({ "format": "uuid" })), Schema.Null])), "created_after": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "date-time" })), "created_before": Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate({ "format": "date-time" })), "label_id": Schema.optionalKey(Schema.Union([Schema.Array(Schema.String.annotate({ "format": "uuid" })), Schema.Null])), "project_id": Schema.optionalKey(Schema.Union([Schema.Array(Schema.String.annotate({ "format": "uuid" })), Schema.Null])) }).annotate({ "identifier": "SavedViewFilters" })
@@ -304,13 +308,17 @@ export type DeleteProjectPathParams = { readonly "id": string }
 
 export const DeleteProjectPathParams = Schema.Struct({ "id": Schema.String.annotate({ "format": "uuid" }) })
 
+export type ListProjectTasksParams = { readonly "limit"?: number, readonly "offset"?: number }
+
+export const ListProjectTasksParams = Schema.Struct({ "limit": Schema.optionalKey(Schema.Number.annotate({ "format": "int64" }).check(Schema.isInt().annotate({ "expected": "an integer" })).check(Schema.isGreaterThanOrEqualTo(1).annotate({ "expected": "a value greater than or equal to 1" }))), "offset": Schema.optionalKey(Schema.Number.annotate({ "format": "int64" }).check(Schema.isInt().annotate({ "expected": "an integer" })).check(Schema.isGreaterThanOrEqualTo(0).annotate({ "expected": "a value greater than or equal to 0" }))) })
+
 export type ListProjectTasksPathParams = { readonly "id": string }
 
 export const ListProjectTasksPathParams = Schema.Struct({ "id": Schema.String.annotate({ "format": "uuid" }) })
 
-export type ListProjectTasks200 = globalThis.ReadonlyArray<ProjectTask>
+export type ListProjectTasks200 = ProjectTaskPage
 
-export const ListProjectTasks200 = Schema.Array(ProjectTask)
+export const ListProjectTasks200 = ProjectTaskPage
 
 export type ListSavedViews200 = globalThis.ReadonlyArray<SavedViewResponse>
 
@@ -861,8 +869,10 @@ export const make = <E, R>(
   ),
     "listProjectTasks": (id, options: Parameters<TulsiApi["listProjectTasks"]>[1]) => __makePathRequest(HttpClientRequest.get, [id], () => "/projects/" + __encodePathParam("id", id, "simple", false) + "/tasks").pipe(
     Effect.flatMap((request) => request.pipe(
+      HttpClientRequest.setUrlParams({ "limit": options?.params?.["limit"] as any, "offset": options?.params?.["offset"] as any }),
       withResponse(options?.config)(HttpClientResponse.matchStatus({
       "2xx": decodeSuccess(ListProjectTasks200),
+      "400": decodeVoidError("400"),
       "404": decodeVoidError("404"),
       "500": decodeVoidError("500"),
       orElse: unexpectedStatus
@@ -1199,8 +1209,8 @@ export interface TulsiApi<E = HttpClientError.HttpClientError, R = never> {
     <Config extends OperationConfig | undefined = undefined>(id: (typeof DeleteProjectPathParams.Encoded)["id"], options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<void, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"409", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "listProjectTasks": {
-    <Config extends OperationConfig | undefined = undefined>(id: (typeof ListProjectTasksPathParams.Encoded)["id"], options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<ListProjectTasks200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
-    <Config extends OperationConfig | undefined = undefined>(id: (typeof ListProjectTasksPathParams.Encoded)["id"], options: { readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<ListProjectTasks200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(id: (typeof ListProjectTasksPathParams.Encoded)["id"], options: { readonly params?: typeof ListProjectTasksParams.Encoded | undefined; readonly config: Config }): Effect.Effect<WithOptionalResponse<ListProjectTasks200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"400", undefined> | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
+    <Config extends OperationConfig | undefined = undefined>(id: (typeof ListProjectTasksPathParams.Encoded)["id"], options: { readonly params?: typeof ListProjectTasksParams.Encoded | undefined; readonly config?: Config | undefined } | undefined): Effect.Effect<WithOptionalResponse<ListProjectTasks200, Config | undefined>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"400", undefined> | TulsiApiError<"404", undefined> | TulsiApiError<"500", undefined>, R>;
   }
   readonly "listSavedViews": {
     <Config extends OperationConfig | undefined = undefined>(options: { readonly config: Config }): Effect.Effect<WithOptionalResponse<ListSavedViews200, Config>, E | HttpClientError.HttpClientError | SchemaError | TulsiApiError<"500", undefined>, R>;

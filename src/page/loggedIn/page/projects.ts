@@ -5,6 +5,7 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 import { Button } from '@foldkit/ui'
 
 import { type Project } from '../../../api/generated'
+import { FIRST_PAGE } from '../../../domain/paging'
 import { projectRouter } from '../../../route'
 import { failedView, loadingView, statusView } from '../../../ui/notice'
 import * as EditProject from '../editProject'
@@ -28,7 +29,9 @@ const projectView = (project: Project, h: HtmlBuilder<Message>): Html =>
             [
               h.a(
                 [
-                  h.Href(projectRouter({ projectId: project.id })),
+                  h.Href(
+                    projectRouter({ projectId: project.id, page: FIRST_PAGE }),
+                  ),
                   h.Class(styles.projectLink),
                 ],
                 [project.name],

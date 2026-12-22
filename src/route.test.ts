@@ -2,7 +2,7 @@ import { Option } from 'effect'
 import { fromString } from 'foldkit/url'
 import { describe, expect, test } from 'vitest'
 
-import { AppRoute, urlToAppRoute } from './route'
+import { AppRoute, projectRouter, urlToAppRoute } from './route'
 
 const routeOf = (raw: string): AppRoute =>
   urlToAppRoute(
@@ -53,7 +53,31 @@ describe('project routes', () => {
 
   test('a Project, by its id', () => {
     expect(routeOf('/projects/3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c60')).toEqual(
-      AppRoute.Project({ projectId: '3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c60' }),
+      AppRoute.Project({
+        projectId: '3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c60',
+        page: 1,
+      }),
+    )
+  })
+
+  test('a page of a Project', () => {
+    expect(routeOf('/projects/p1?page=2')).toEqual(
+      AppRoute.Project({ projectId: 'p1', page: 2 }),
+    )
+  })
+
+  test('a missing or invalid page is the first page', () => {
+    for (const search of ['', '?page=', '?page=0', '?page=-1', '?page=two']) {
+      expect(routeOf(`/projects/p1${search}`)).toEqual(
+        AppRoute.Project({ projectId: 'p1', page: 1 }),
+      )
+    }
+  })
+
+  test('a link leaves out the first page', () => {
+    expect(projectRouter({ projectId: 'p1', page: 1 })).toBe('/projects/p1')
+    expect(projectRouter({ projectId: 'p1', page: 2 })).toBe(
+      '/projects/p1?page=2',
     )
   })
 })

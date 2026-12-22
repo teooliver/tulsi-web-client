@@ -77,3 +77,23 @@
 .notOnBoard {
   color: var(--color-text-muted);
 }
+
+.tasks[aria-busy='true'] .tableWrapper {
+  opacity: 0.6;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.pageLink {
+  color: var(--color-accent);
+}
+
+.pageLinkOff {
+  color: var(--color-text-muted);
+}

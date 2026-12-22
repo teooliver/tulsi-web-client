@@ -1,4 +1,4 @@
-import { Array, Effect, Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 import { Command } from 'foldkit'
 
 import { authorizedApi, catchApiError } from '../../../api/client'
@@ -11,10 +11,12 @@ export const CheckTasks = Command.define('CheckTasks', {
   execute: ({ projectId }) =>
     Effect.gen(function* () {
       const api = yield* authorizedApi
-      const tasks = yield* api.listProjectTasks(projectId, undefined)
+      const { total } = yield* api.listProjectTasks(projectId, {
+        params: { limit: 1 },
+      })
       return Message.SucceededCheckTasks({
         projectId,
-        hasTasks: Array.isReadonlyArrayNonEmpty(tasks),
+        hasTasks: total > 0,
       })
     }).pipe(
       catchApiError(error => Message.FailedCheckTasks({ projectId, error })),

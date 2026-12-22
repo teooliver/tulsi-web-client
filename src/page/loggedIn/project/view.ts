@@ -4,7 +4,8 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { type ApiError } from '../../../api/client'
 import { type Project, type ProjectTask } from '../../../api/generated'
-import { boardRouter, taskRouter } from '../../../route'
+import { FIRST_PAGE, pageCount } from '../../../domain/paging'
+import { boardRouter, projectRouter, taskRouter } from '../../../route'
 import { loadFailedView, loadingView, statusView } from '../../../ui/notice'
 import { Message } from './message'
 import { type Model, type ProjectDetails } from './model'
@@ -103,21 +104,73 @@ const tasksTableView = (
     ],
   )
 
+/** A link to another page, or plain text when there is no such page. */
+const pageLinkView = (
+  label: string,
+  maybeHref: Option.Option<string>,
+  h: HtmlBuilder<Message>,
+): Html =>
+  Option.match(maybeHref, {
+    onNone: () => h.span([h.Class(styles.pageLinkOff)], [label]),
+    onSome: href => h.a([h.Href(href), h.Class(styles.pageLink)], [label]),
+  })
+
+/**
+ * Moves between pages, when there is more than one. From past the last page,
+ * Previous goes to the last page.
+ */
+const pagerView = (
+  { project, page, totalTasks }: ProjectDetails,
+  h: HtmlBuilder<Message>,
+): Html => {
+  const lastPage = pageCount(totalTasks)
+  const linkTo = (target: number): string =>
+    projectRouter({ projectId: project.id, page: target })
+  return lastPage === FIRST_PAGE && page === FIRST_PAGE
+    ? h.empty
+    : h.nav(
+        [h.Class(styles.pager), h.AriaLabel('Pages of Tasks')],
+        [
+          pageLinkView(
+            'Previous',
+            page > FIRST_PAGE
+              ? Option.some(linkTo(Math.min(page - 1, lastPage)))
+              : Option.none(),
+            h,
+          ),
+          h.span([h.Role('status')], [`Page ${page} of ${lastPage}`]),
+          pageLinkView(
+            'Next',
+            page < lastPage ? Option.some(linkTo(page + 1)) : Option.none(),
+            h,
+          ),
+        ],
+      )
+}
+
 const tasksView = (
-  tasks: ReadonlyArray<ProjectTask>,
+  projectDetails: ProjectDetails,
+  isChangingPage: boolean,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.section(
-    [h.Class(styles.tasks)],
+    [h.Class(styles.tasks), h.AriaBusy(isChangingPage)],
     [
       h.h2(
         [h.Id('project-tasks-title'), h.Class(styles.sectionTitle)],
         ['Tasks'],
       ),
-      Array.match(tasks, {
-        onEmpty: () => statusView('This Project has no Tasks yet.', h),
+      Array.match(projectDetails.tasks, {
+        onEmpty: () =>
+          statusView(
+            projectDetails.totalTasks === 0
+              ? 'This Project has no Tasks yet.'
+              : 'There are no Tasks on this page.',
+            h,
+          ),
         onNonEmpty: nonEmptyTasks => tasksTableView(nonEmptyTasks, h),
       }),
+      projectDetails.totalTasks === 0 ? h.empty : pagerView(projectDetails, h),
     ],
   )
 
@@ -134,12 +187,16 @@ const headerView = (project: Project, h: HtmlBuilder<Message>): Html =>
   )
 
 const loadedView = (
-  { project, tasks }: ProjectDetails,
+  projectDetails: ProjectDetails,
+  isChangingPage: boolean,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.article(
     [h.Class(styles.project)],
-    [headerView(project, h), tasksView(tasks, h)],
+    [
+      headerView(projectDetails.project, h),
+      tasksView(projectDetails, isChangingPage, h),
+    ],
   )
 
 const projectFailedView = (error: ApiError, h: HtmlBuilder<Message>): Html =>
@@ -162,7 +219,8 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
         onLoading: () =>
           loadingView(model.projectDetail, 'Loading Project…', h),
         onFailure: error => projectFailedView(error, h),
-        onData: projectDetails => loadedView(projectDetails, h),
+        onData: projectDetails =>
+          loadedView(projectDetails, projectDetails.page !== model.page, h),
       }),
     ],
   ),
