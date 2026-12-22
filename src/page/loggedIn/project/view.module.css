@@ -70,6 +70,10 @@
   color: var(--color-accent);
 }
 
+.boardLink {
+  color: var(--color-accent);
+}
+
 .notOnBoard {
   color: var(--color-text-muted);
 }

@@ -4,7 +4,7 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { type ApiError } from '../../../api/client'
 import { type Project, type ProjectTask } from '../../../api/generated'
-import { taskRouter } from '../../../route'
+import { boardRouter, taskRouter } from '../../../route'
 import { loadFailedView, loadingView, statusView } from '../../../ui/notice'
 import { Message } from './message'
 import { type Model, type ProjectDetails } from './model'
@@ -13,8 +13,8 @@ import styles from './view.module.css'
 // VIEW
 
 /**
- * Where a Task is: its Board and Column, or "Not on a Board" across both
- * cells when it is in no Column. A missing name counts as none.
+ * Where a Task is: a link to its Board, and its Column, or "Not on a Board"
+ * across both cells when it is in no Column. A missing field counts as `null`.
  */
 const placementCells = (
   task: ProjectTask,
@@ -22,6 +22,7 @@ const placementCells = (
 ): ReadonlyArray<Html> =>
   Option.match(
     Option.all({
+      boardId: Option.fromNullishOr(task.board_id),
       boardName: Option.fromNullishOr(task.board_name),
       columnName: Option.fromNullishOr(task.column_name),
     }),
@@ -29,8 +30,16 @@ const placementCells = (
       onNone: () => [
         h.td([h.Colspan(2), h.Class(styles.notOnBoard)], ['Not on a Board']),
       ],
-      onSome: ({ boardName, columnName }) => [
-        h.td([], [boardName]),
+      onSome: ({ boardId, boardName, columnName }) => [
+        h.td(
+          [],
+          [
+            h.a(
+              [h.Href(boardRouter({ boardId })), h.Class(styles.boardLink)],
+              [boardName],
+            ),
+          ],
+        ),
         h.td([], [columnName]),
       ],
     },

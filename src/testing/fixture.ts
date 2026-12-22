@@ -156,6 +156,7 @@ export const writeSpecOnLaunch: ProjectTask = {
   ...writeSpec,
   project_id: launch.id,
   column_id: toDo.column.id,
+  board_id: roadmap.id,
   board_name: roadmap.name,
   column_name: toDo.column.name,
 }
@@ -164,6 +165,7 @@ export const writeSpecOnLaunch: ProjectTask = {
 export const buildSidebarOnLaunch: ProjectTask = {
   ...buildSidebar,
   project_id: launch.id,
+  board_id: null,
   board_name: null,
   column_name: null,
 }
