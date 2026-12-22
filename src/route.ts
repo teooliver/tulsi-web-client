@@ -13,8 +13,13 @@ export const AppRoute = defineRouteUnion({
   /** A Task, named by its Task Reference (`WEB-42`) or its id. */
   Task: { taskIdOrReference: Schema.String },
   Projects: {},
-  /** A Project, showing one page of its Tasks. */
-  Project: { projectId: Schema.String, page: PageNumber },
+  /** A Project, showing one page of its Tasks, or of those matching `search`
+   * when it isn't empty. */
+  Project: {
+    projectId: Schema.String,
+    search: Schema.String,
+    page: PageNumber,
+  },
   LogIn: {},
   Register: {},
   NotFound: { path: Schema.String },
@@ -77,23 +82,40 @@ export const projectsRouter = pipe(
   Route.mapTo(AppRoute.Projects),
 )
 /**
- * The page in `?page=2`. A missing or invalid one is the first page, and the
- * first page is left out of the links we build.
+ * The search and page in `?q=login&page=2`. A missing or blank search finds
+ * every Task, and a missing or invalid page is the first page. Links we build
+ * leave both out.
  */
-const PageQuery = Schema.Struct({
+const ProjectQuery = Schema.Struct({
+  q: Schema.optionalKey(Schema.String),
   page: Schema.optionalKey(Schema.String),
 }).pipe(
   Schema.decodeTo(
-    Schema.Struct({ page: PageNumber }),
+    Schema.Struct({ search: Schema.String, page: PageNumber }),
     SchemaTransformation.transform({
-      decode: ({ page }: { readonly page?: string }) => ({
+      decode: ({
+        q = '',
+        page,
+      }: {
+        readonly q?: string
+        readonly page?: string
+      }) => ({
+        search: q.trim(),
         page: Option.getOrElse(
           Option.flatMap(Option.fromUndefinedOr(page), parsePageNumber),
           () => FIRST_PAGE,
         ),
       }),
-      encode: ({ page }: { readonly page: number }) =>
-        page === FIRST_PAGE ? {} : { page: `${page}` },
+      encode: ({
+        search,
+        page,
+      }: {
+        readonly search: string
+        readonly page: number
+      }) => ({
+        ...(search === '' ? {} : { q: search }),
+        ...(page === FIRST_PAGE ? {} : { page: `${page}` }),
+      }),
     }),
   ),
 )
@@ -101,7 +123,7 @@ const PageQuery = Schema.Struct({
 export const projectRouter = pipe(
   literal('projects'),
   slash(string('projectId')),
-  query(PageQuery),
+  query(ProjectQuery),
   Route.mapTo(AppRoute.Project),
 )
 export const logInRouter = pipe(literal('log-in'), Route.mapTo(AppRoute.LogIn))

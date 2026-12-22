@@ -55,6 +55,7 @@ describe('project routes', () => {
     expect(routeOf('/projects/3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c60')).toEqual(
       AppRoute.Project({
         projectId: '3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c60',
+        search: '',
         page: 1,
       }),
     )
@@ -62,21 +63,37 @@ describe('project routes', () => {
 
   test('a page of a Project', () => {
     expect(routeOf('/projects/p1?page=2')).toEqual(
-      AppRoute.Project({ projectId: 'p1', page: 2 }),
+      AppRoute.Project({ projectId: 'p1', search: '', page: 2 }),
     )
   })
 
   test('a missing or invalid page is the first page', () => {
     for (const search of ['', '?page=', '?page=0', '?page=-1', '?page=two']) {
       expect(routeOf(`/projects/p1${search}`)).toEqual(
-        AppRoute.Project({ projectId: 'p1', page: 1 }),
+        AppRoute.Project({ projectId: 'p1', search: '', page: 1 }),
       )
     }
   })
 
+  test('a search in a Project, without surrounding spaces', () => {
+    expect(routeOf('/projects/p1?q=%20log%20in%20&page=2')).toEqual(
+      AppRoute.Project({ projectId: 'p1', search: 'log in', page: 2 }),
+    )
+    expect(routeOf('/projects/p1?q=%20')).toEqual(
+      AppRoute.Project({ projectId: 'p1', search: '', page: 1 }),
+    )
+  })
+
+  test('a link to a search reads back as the same search', () => {
+    const route = { projectId: 'p1', search: '100% a&b=c #1 é', page: 2 }
+    expect(routeOf(projectRouter(route))).toEqual(AppRoute.Project(route))
+  })
+
   test('a link leaves out the first page', () => {
-    expect(projectRouter({ projectId: 'p1', page: 1 })).toBe('/projects/p1')
-    expect(projectRouter({ projectId: 'p1', page: 2 })).toBe(
+    expect(projectRouter({ projectId: 'p1', search: '', page: 1 })).toBe(
+      '/projects/p1',
+    )
+    expect(projectRouter({ projectId: 'p1', search: '', page: 2 })).toBe(
       '/projects/p1?page=2',
     )
   })

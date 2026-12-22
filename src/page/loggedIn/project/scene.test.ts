@@ -11,6 +11,7 @@ import {
   role,
   scene,
   text,
+  type,
 } from 'foldkit/scene'
 import { describe, test } from 'vitest'
 
@@ -22,7 +23,11 @@ import {
   writeSpecOnLaunch,
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
-import { FetchProject, WaitBeforeProjectLoadingNotice } from './command'
+import {
+  FetchProject,
+  WaitBeforeProjectLoadingNotice,
+  WaitBeforeSearch,
+} from './command'
 import { Message } from './message'
 import { type Model, type ProjectDetail, ProjectDetails } from './model'
 import { update as projectUpdate } from './update'
@@ -40,7 +45,9 @@ const view = Submodel.defineView<Model, Message>((model, h): Html =>
 )
 
 const withProjectDetail = (projectDetail: ProjectDetail): Model => ({
+  search: '',
   page: 1,
+  searchText: '',
   projectDetail,
 })
 
@@ -50,6 +57,7 @@ const launchWith = (tasks: ProjectDetails['tasks']) =>
       launch.id,
       ProjectDetails.make({
         project: launch,
+        search: '',
         page: 1,
         tasks,
         totalTasks: tasks.length,
@@ -61,11 +69,14 @@ const onPage = (
   page: number,
   tasks: ProjectDetails['tasks'],
   totalTasks: number,
+  search = '',
 ): Model => ({
+  search,
   page,
+  searchText: search,
   projectDetail: RemoteData.loaded(
     launch.id,
-    ProjectDetails.make({ project: launch, page, tasks, totalTasks }),
+    ProjectDetails.make({ project: launch, search, page, tasks, totalTasks }),
   ),
 })
 
@@ -177,6 +188,7 @@ describe('project page', () => {
           projectId: launch.id,
           projectDetails: ProjectDetails.make({
             project: launch,
+            search: '',
             page: 1,
             tasks: [writeSpecOnLaunch],
             totalTasks: 1,
@@ -239,6 +251,54 @@ describe('project page', () => {
         `/projects/${launch.id}?page=3`,
       ),
       expect(role('link', { name: 'Next' })).not.toExist(),
+    )
+  })
+
+  const searchBox = role('searchbox', { name: 'Search Tasks' })
+
+  test('typing in the search box changes its text', () => {
+    scene(
+      { update, view },
+      given(onPage(1, [writeSpecOnLaunch], 1)),
+      type(searchBox, 'spec'),
+      expect(searchBox).toHaveValue('spec'),
+      Command.resolve(
+        WaitBeforeSearch,
+        Message.CompletedWaitBeforeSearch({
+          projectId: launch.id,
+          searchText: 'spec',
+        }),
+      ),
+    )
+  })
+
+  test('shows the search it found Tasks for, and keeps it between pages', () => {
+    scene(
+      { update, view },
+      given(onPage(1, [writeSpecOnLaunch], 21, 'the spec')),
+      expect(searchBox).toHaveValue('the spec'),
+      expect(role('link', { name: 'Next' })).toHaveAttr(
+        'href',
+        `/projects/${launch.id}?q=the+spec&page=2`,
+      ),
+    )
+  })
+
+  test('says so when no Task matches, and keeps the search box', () => {
+    scene(
+      { update, view },
+      given(onPage(1, [], 0, 'login')),
+      expect(text("No Tasks match 'login'.")).toExist(),
+      expect(role('table')).not.toExist(),
+      expect(searchBox).toHaveValue('login'),
+    )
+  })
+
+  test('has no search box in a Project without Tasks', () => {
+    scene(
+      { update, view },
+      given(onPage(1, [], 0)),
+      expect(searchBox).not.toExist(),
     )
   })
 })

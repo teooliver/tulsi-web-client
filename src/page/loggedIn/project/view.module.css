@@ -32,6 +32,10 @@
   font-size: var(--text-lg);
 }
 
+.search {
+  max-width: 24rem;
+}
+
 .tableWrapper {
   overflow-x: auto;
   background: var(--color-surface);

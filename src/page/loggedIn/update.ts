@@ -17,6 +17,7 @@ import {
   FetchProjects,
   NavigateToBoard,
   NavigateToBoards,
+  ShowSearchInLink,
   WaitBeforeBoardsLoadingNotice,
   WaitBeforeProjectsLoadingNotice,
 } from './command'
@@ -216,9 +217,9 @@ const loadRoute =
       Match.withReturnType<RouteReturn>(),
       Match.tag('Boards', () => fetchBoards(model)),
       Match.tag('Projects', () => fetchProjects(model)),
-      Match.tag('Project', ({ projectId, page }) =>
+      Match.tag('Project', ({ projectId, search, page }) =>
         Update.foldChildInit(
-          ProjectPage.load(model.projectPage, projectId, page),
+          ProjectPage.load(model.projectPage, projectId, { search, page }),
           {
             toParentModel: nextProjectPage =>
               modifyFields(model, { projectPage: () => nextProjectPage }),
@@ -370,6 +371,17 @@ const foldEditTask = Update.foldChild({
   }),
 })
 
+/** A search that settles after the User left the Project must not go back. */
+const showSearchInLink =
+  (projectId: string, search: string): RouteStep =>
+  model => ({
+    model,
+    commands:
+      model.route._tag === 'Project' && model.route.projectId === projectId
+        ? [ShowSearchInLink({ projectId, search })]
+        : [],
+  })
+
 const foldProjectPage = Update.foldChild({
   update: (projectPage: ProjectPage.Model, message: ProjectPage.Message) =>
     ProjectPage.update(projectPage, message),
@@ -377,6 +389,10 @@ const foldProjectPage = Update.foldChild({
   write: (model, nextProjectPage) =>
     modifyFields(model, { projectPage: () => nextProjectPage }),
   toParentMessage: message => Message.GotProjectPageMessage({ message }),
+  foldOutMessage: ProjectPage.OutMessage.match<RouteStep>({
+    ChangedSearch: ({ projectId, search }) =>
+      showSearchInLink(projectId, search),
+  }),
 })
 
 const foldBoardPage = Update.foldChild({
@@ -475,4 +491,6 @@ export const update = (model: Model, message: Message) =>
     CompletedNavigateToBoard: () => ({ model }),
 
     CompletedNavigateToBoards: () => ({ model }),
+
+    CompletedShowSearchInLink: () => ({ model }),
   })

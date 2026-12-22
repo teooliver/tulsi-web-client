@@ -82,7 +82,7 @@ export const ProjectTask = Schema.Struct({ "assigned_to": Schema.optionalKey(Sch
 
 export type ProjectTaskPage = { readonly "tasks": globalThis.ReadonlyArray<ProjectTask>, readonly "total": number }
 
-export const ProjectTaskPage = Schema.Struct({ "tasks": Schema.Array(ProjectTask).annotate({ "description": "The Tasks on this page, newest first; empty when `offset` is past the\nend." }), "total": Schema.Number.annotate({ "description": "How many Tasks the Project has across all pages, without Deleted Tasks.", "examples": [120], "format": "int64" }).check(Schema.isInt().annotate({ "expected": "an integer" })) }).annotate({ "description": "One page of a Project's Tasks (`GET /projects/{id}/tasks`).", "identifier": "ProjectTaskPage" })
+export const ProjectTaskPage = Schema.Struct({ "tasks": Schema.Array(ProjectTask).annotate({ "description": "The Tasks on this page, newest first; empty when `offset` is past the\nend." }), "total": Schema.Number.annotate({ "description": "How many Tasks there are across all pages, without Deleted Tasks: all of\nthe Project's, or only the matching ones when searching with `q`.", "examples": [120], "format": "int64" }).check(Schema.isInt().annotate({ "expected": "an integer" })) }).annotate({ "description": "One page of a Project's Tasks (`GET /projects/{id}/tasks`).", "identifier": "ProjectTaskPage" })
 
 export type SavedViewFilters = { readonly "assigned_to"?: globalThis.ReadonlyArray<string> | null, readonly "author"?: globalThis.ReadonlyArray<string> | null, readonly "column_id"?: globalThis.ReadonlyArray<string> | null, readonly "created_after"?: string | null, readonly "created_before"?: string | null, readonly "label_id"?: globalThis.ReadonlyArray<string> | null, readonly "project_id"?: globalThis.ReadonlyArray<string> | null }
 
@@ -308,9 +308,9 @@ export type DeleteProjectPathParams = { readonly "id": string }
 
 export const DeleteProjectPathParams = Schema.Struct({ "id": Schema.String.annotate({ "format": "uuid" }) })
 
-export type ListProjectTasksParams = { readonly "limit"?: number, readonly "offset"?: number }
+export type ListProjectTasksParams = { readonly "limit"?: number, readonly "offset"?: number, readonly "q"?: string }
 
-export const ListProjectTasksParams = Schema.Struct({ "limit": Schema.optionalKey(Schema.Number.annotate({ "format": "int64" }).check(Schema.isInt().annotate({ "expected": "an integer" })).check(Schema.isGreaterThanOrEqualTo(1).annotate({ "expected": "a value greater than or equal to 1" }))), "offset": Schema.optionalKey(Schema.Number.annotate({ "format": "int64" }).check(Schema.isInt().annotate({ "expected": "an integer" })).check(Schema.isGreaterThanOrEqualTo(0).annotate({ "expected": "a value greater than or equal to 0" }))) })
+export const ListProjectTasksParams = Schema.Struct({ "limit": Schema.optionalKey(Schema.Number.annotate({ "format": "int64" }).check(Schema.isInt().annotate({ "expected": "an integer" })).check(Schema.isGreaterThanOrEqualTo(1).annotate({ "expected": "a value greater than or equal to 1" }))), "offset": Schema.optionalKey(Schema.Number.annotate({ "format": "int64" }).check(Schema.isInt().annotate({ "expected": "an integer" })).check(Schema.isGreaterThanOrEqualTo(0).annotate({ "expected": "a value greater than or equal to 0" }))), "q": Schema.optionalKey(Schema.String) })
 
 export type ListProjectTasksPathParams = { readonly "id": string }
 
@@ -869,7 +869,7 @@ export const make = <E, R>(
   ),
     "listProjectTasks": (id, options: Parameters<TulsiApi["listProjectTasks"]>[1]) => __makePathRequest(HttpClientRequest.get, [id], () => "/projects/" + __encodePathParam("id", id, "simple", false) + "/tasks").pipe(
     Effect.flatMap((request) => request.pipe(
-      HttpClientRequest.setUrlParams({ "limit": options?.params?.["limit"] as any, "offset": options?.params?.["offset"] as any }),
+      HttpClientRequest.setUrlParams({ "limit": options?.params?.["limit"] as any, "offset": options?.params?.["offset"] as any, "q": options?.params?.["q"] as any }),
       withResponse(options?.config)(HttpClientResponse.matchStatus({
       "2xx": decodeSuccess(ListProjectTasks200),
       "400": decodeVoidError("400"),

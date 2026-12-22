@@ -30,7 +30,11 @@ const projectView = (project: Project, h: HtmlBuilder<Message>): Html =>
               h.a(
                 [
                   h.Href(
-                    projectRouter({ projectId: project.id, page: FIRST_PAGE }),
+                    projectRouter({
+                      projectId: project.id,
+                      search: '',
+                      page: FIRST_PAGE,
+                    }),
                   ),
                   h.Class(styles.projectLink),
                 ],
