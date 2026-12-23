@@ -149,7 +149,10 @@ const pagerView = (
       )
 }
 
-/** Hidden while there is nothing to search: a Project without Tasks. */
+/**
+ * Searches when the User presses Enter, not while they type. Hidden while there
+ * is nothing to search: a Project without Tasks.
+ */
 const searchView = (
   { searchText }: Model,
   { search, totalTasks }: ProjectDetails,
@@ -160,16 +163,21 @@ const searchView = (
     : h.search(
         [h.Class(styles.search)],
         [
-          textFieldView(
-            {
-              id: 'project-task-search',
-              label: 'Search Tasks',
-              type: 'search',
-              autocomplete: 'off',
-              value: searchText,
-              onInput: value => Message.UpdatedSearch({ value }),
-            },
-            h,
+          h.form(
+            [h.OnSubmit(Message.SubmittedSearch())],
+            [
+              textFieldView(
+                {
+                  id: 'project-task-search',
+                  label: 'Search Tasks',
+                  type: 'search',
+                  autocomplete: 'off',
+                  value: searchText,
+                  onInput: value => Message.UpdatedSearch({ value }),
+                },
+                h,
+              ),
+            ],
           ),
         ],
       )

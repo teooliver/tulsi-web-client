@@ -27,8 +27,8 @@ export type ProjectDetail = Remote<ProjectDetails>
 /**
  * `search` and `page` are what the page should show. The loaded Tasks stay
  * shown until those arrive, so `projectDetail` can differ from them.
- * `searchText` is what the search box holds, which becomes `search` once the
- * User stops typing.
+ * `searchText` is what the search box holds, which becomes `search` when the
+ * User submits it.
  */
 export const Model = Schema.Struct({
   search: Schema.String,

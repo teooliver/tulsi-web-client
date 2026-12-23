@@ -4,11 +4,7 @@ import { modifyFields } from 'foldkit/struct'
 
 import { type Api, type ApiError } from '../../../api/client'
 import * as RemoteData from '../../../ui/remoteData'
-import {
-  FetchProject,
-  WaitBeforeProjectLoadingNotice,
-  WaitBeforeSearch,
-} from './command'
+import { FetchProject, WaitBeforeProjectLoadingNotice } from './command'
 import { Message, OutMessage } from './message'
 import { type Model, type ProjectDetail, isUpToDate } from './model'
 
@@ -113,24 +109,20 @@ export const update = (model: Model, message: Message) =>
 
     UpdatedSearch: ({ value }) => ({
       model: modifyFields(model, { searchText: () => value }),
-      commands: Option.match(model.projectDetail.maybeKey, {
-        onNone: () => [],
-        onSome: projectId => [
-          WaitBeforeSearch({ projectId, searchText: value }),
-        ],
-      }),
     }),
 
-    /** Only the last wait still matches the box, so typing on restarts it. */
-    CompletedWaitBeforeSearch: ({ projectId, searchText }) => {
-      const search = searchText.trim()
-      return searchText === model.searchText &&
-        Option.contains(model.projectDetail.maybeKey, projectId) &&
-        search !== model.search
-        ? {
-            model: modifyFields(model, { search: () => search }),
-            outMessage: OutMessage.ChangedSearch({ projectId, search }),
-          }
-        : { model }
+    /** Submitting the search already shown does nothing. */
+    SubmittedSearch: () => {
+      const search = model.searchText.trim()
+      return Option.match(model.projectDetail.maybeKey, {
+        onNone: (): UpdateReturn => ({ model }),
+        onSome: projectId =>
+          search === model.search
+            ? { model }
+            : {
+                model: modifyFields(model, { search: () => search }),
+                outMessage: OutMessage.ChangedSearch({ projectId, search }),
+              },
+      })
     },
   })
