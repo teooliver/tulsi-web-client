@@ -7,6 +7,7 @@ import { Dialog } from '@foldkit/ui'
 import { type Api } from '../../api/client'
 import { type Board, type Project, type Task } from '../../api/generated'
 import { type Session } from '../../domain/session'
+import { type ShownTasks } from '../../domain/shownTasks'
 import { type LoggedInRoute } from '../../route'
 import { overlayFolds } from '../../ui/overlay'
 import * as RemoteData from '../../ui/remoteData'
@@ -17,7 +18,7 @@ import {
   FetchProjects,
   NavigateToBoard,
   NavigateToBoards,
-  ShowSearchInLink,
+  ShowTasksInLink,
   WaitBeforeBoardsLoadingNotice,
   WaitBeforeProjectsLoadingNotice,
 } from './command'
@@ -175,6 +176,9 @@ const shownTask = (route: LoggedInRoute): Option.Option<string> =>
     Match.orElse(() => Option.none()),
   )
 
+const shownProjectId = (route: LoggedInRoute): Option.Option<string> =>
+  route._tag === 'Project' ? Option.some(route.projectId) : Option.none()
+
 /**
  * A Board or Task the previous route already showed is kept as it is. Opening
  * or closing a Task over its Board does not fetch the Board again.
@@ -210,6 +214,36 @@ const loadTask =
           toParentMessage: message => Message.GotTaskPageMessage({ message }),
         })
 
+const foldProjectPageLoad =
+  (
+    load: (
+      projectPage: ProjectPage.Model,
+    ) => Update.Return<ProjectPage.Model, ProjectPage.Message, Api>,
+  ): RouteStep =>
+  model =>
+    Update.foldChildInit(load(model.projectPage), {
+      toParentModel: nextProjectPage =>
+        modifyFields(model, { projectPage: () => nextProjectPage }),
+      toParentMessage: message => Message.GotProjectPageMessage({ message }),
+    })
+
+const loadProject = (projectId: string, shownTasks: ShownTasks): RouteStep =>
+  foldProjectPageLoad(projectPage =>
+    ProjectPage.load(projectPage, projectId, shownTasks),
+  )
+
+/**
+ * The Boards to pick from are fetched on arriving at a Project, not again for
+ * each page, search or choice there.
+ */
+const loadProjectBoards = (
+  projectId: string,
+  maybeFromRoute: Option.Option<LoggedInRoute>,
+): RouteStep =>
+  wasShown(maybeFromRoute, shownProjectId, projectId)
+    ? model => ({ model })
+    : foldProjectPageLoad(ProjectPage.loadBoards)
+
 const loadRoute =
   (route: LoggedInRoute, maybeFromRoute: Option.Option<LoggedInRoute>) =>
   (model: Model): RouteReturn =>
@@ -217,16 +251,11 @@ const loadRoute =
       Match.withReturnType<RouteReturn>(),
       Match.tag('Boards', () => fetchBoards(model)),
       Match.tag('Projects', () => fetchProjects(model)),
-      Match.tag('Project', ({ projectId, search, page }) =>
-        Update.foldChildInit(
-          ProjectPage.load(model.projectPage, projectId, { search, page }),
-          {
-            toParentModel: nextProjectPage =>
-              modifyFields(model, { projectPage: () => nextProjectPage }),
-            toParentMessage: message =>
-              Message.GotProjectPageMessage({ message }),
-          },
-        ),
+      Match.tag('Project', ({ projectId, ...shownTasks }) =>
+        Update.combine(model, [
+          loadProject(projectId, shownTasks),
+          loadProjectBoards(projectId, maybeFromRoute),
+        ]),
       ),
       Match.tag('Board', ({ boardId }) =>
         loadBoard(boardId, maybeFromRoute)(model),
@@ -371,9 +400,9 @@ const foldEditTask = Update.foldChild({
   }),
 })
 
-const showSearchInLink =
-  (projectId: string, search: string): RouteStep =>
-  model => ({ model, commands: [ShowSearchInLink({ projectId, search })] })
+const showTasksInLink =
+  (projectId: string, shownTasks: ShownTasks): RouteStep =>
+  model => ({ model, commands: [ShowTasksInLink({ projectId, shownTasks })] })
 
 const foldProjectPage = Update.foldChild({
   update: (projectPage: ProjectPage.Model, message: ProjectPage.Message) =>
@@ -383,8 +412,8 @@ const foldProjectPage = Update.foldChild({
     modifyFields(model, { projectPage: () => nextProjectPage }),
   toParentMessage: message => Message.GotProjectPageMessage({ message }),
   foldOutMessage: ProjectPage.OutMessage.match<RouteStep>({
-    ChangedSearch: ({ projectId, search }) =>
-      showSearchInLink(projectId, search),
+    ChangedShownTasks: ({ projectId, shownTasks }) =>
+      showTasksInLink(projectId, shownTasks),
   }),
 })
 
@@ -485,5 +514,5 @@ export const update = (model: Model, message: Message) =>
 
     CompletedNavigateToBoards: () => ({ model }),
 
-    CompletedShowSearchInLink: () => ({ model }),
+    CompletedShowTasksInLink: () => ({ model }),
   })

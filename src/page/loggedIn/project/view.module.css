@@ -33,6 +33,25 @@
 }
 
 .search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.searchFields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.searchFields > * {
+  flex: 0 1 12rem;
+  min-width: 0;
+}
+
+.searchFields > .searchForm {
+  flex: 1 1 16rem;
   max-width: 24rem;
 }
 

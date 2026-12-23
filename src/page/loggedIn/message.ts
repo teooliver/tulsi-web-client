@@ -38,7 +38,7 @@ export const Message = defineMessageUnion({
   GotEditTaskMessage: { message: EditTask.Message },
   CompletedNavigateToBoard: {},
   CompletedNavigateToBoards: {},
-  CompletedShowSearchInLink: {},
+  CompletedShowTasksInLink: {},
 })
 export type Message = typeof Message.Type
 

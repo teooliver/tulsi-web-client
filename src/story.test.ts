@@ -14,6 +14,7 @@ import {
   RedirectToLogIn,
   RestoreSession,
 } from './command'
+import { ALL_TASKS } from './domain/shownTasks'
 import { init } from './main'
 import { Message } from './message'
 import { LoggedIn, LoggedOut, Restoring } from './model'
@@ -31,6 +32,7 @@ import { Message as LoggedInMessage } from './page/loggedIn/message'
 import { ProjectDetails } from './page/loggedIn/project'
 import {
   FetchProject,
+  FetchBoards as FetchProjectPageBoards,
   WaitBeforeProjectLoadingNotice,
 } from './page/loggedIn/project/command'
 import { Message as ProjectPageMessage } from './page/loggedIn/project/message'
@@ -107,11 +109,12 @@ describe('restoring a Session', () => {
       restoredSession,
     )
     expect(restored.model.route).toEqual(
-      AppRoute.Project({ projectId: launch.id, search: '', page: 1 }),
+      AppRoute.Project({ projectId: launch.id, ...ALL_TASKS }),
     )
     expect(commandNames(restored)).toEqual([
       FetchProject.name,
       WaitBeforeProjectLoadingNotice.name,
+      FetchProjectPageBoards.name,
     ])
   })
 
@@ -304,10 +307,18 @@ describe('update', () => {
       update,
       given(LoggedIn.init(AppRoute.Projects(), adaSession)),
       message(Message.ChangedUrl({ url: url(`/projects/${launch.id}`) })),
-      Command.expectExact(FetchProject, WaitBeforeProjectLoadingNotice),
+      Command.expectExact(
+        FetchProject,
+        WaitBeforeProjectLoadingNotice,
+        FetchProjectPageBoards,
+      ),
+      Command.resolve(
+        FetchProjectPageBoards,
+        ProjectPageMessage.SucceededFetchBoards({ boardsWithColumns: [] }),
+      ),
       model(model => {
         expect(model.route).toEqual(
-          AppRoute.Project({ projectId: launch.id, search: '', page: 1 }),
+          AppRoute.Project({ projectId: launch.id, ...ALL_TASKS }),
         )
       }),
       Command.resolve(
@@ -316,8 +327,7 @@ describe('update', () => {
           projectId: launch.id,
           projectDetails: ProjectDetails.make({
             project: launch,
-            search: '',
-            page: 1,
+            shownTasks: ALL_TASKS,
             tasks: [],
             totalTasks: 0,
           }),

@@ -3,43 +3,50 @@ import { type Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
 import { type Api, type ApiError } from '../../../api/client'
+import { FIRST_PAGE } from '../../../domain/paging'
+import {
+  ANY,
+  type ShownTasks,
+  isSameShownTasks,
+} from '../../../domain/shownTasks'
 import * as RemoteData from '../../../ui/remoteData'
-import { FetchProject, WaitBeforeProjectLoadingNotice } from './command'
+import { findBoardOfColumn } from '../taskForm'
+import {
+  FetchBoards,
+  FetchProject,
+  WaitBeforeProjectLoadingNotice,
+} from './command'
 import { Message, OutMessage } from './message'
 import { type Model, type ProjectDetail, isUpToDate } from './model'
 
 type LoadReturn = Update.Return<Model, Message, Api>
 type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, Api>
 
-/** What the page shows of a Project: a page of its Tasks, maybe searched. */
-type Shown = Readonly<{ search: string; page: number }>
-
 // LOAD
 
 /**
- * Starts showing a page of a Project's Tasks. The same Project stays shown,
+ * Starts showing some of a Project's Tasks. The same Project stays shown,
  * with the Tasks it had, while the new ones load; another Project is dropped.
  * The search box follows the link, except when the link only caught up with
- * the search or changed the page: the User may have typed on since.
+ * the search or changed the rest: the User may have typed on since.
  */
 export const load = (
   model: Model,
   projectId: string,
-  { search, page }: Shown,
+  shownTasks: ShownTasks,
 ): LoadReturn => {
   const isSameSearch =
     Option.contains(model.projectDetail.maybeKey, projectId) &&
-    search === model.search
+    shownTasks.search === model.shownTasks.search
   const projectDetail = RemoteData.load(model.projectDetail, projectId)
   return {
     model: modifyFields(model, {
-      search: () => search,
-      page: () => page,
-      searchText: searchText => (isSameSearch ? searchText : search),
+      shownTasks: () => shownTasks,
+      searchText: searchText => (isSameSearch ? searchText : shownTasks.search),
       projectDetail: () => projectDetail,
     }),
     commands: [
-      FetchProject({ projectId, search, page }),
+      FetchProject({ projectId, shownTasks }),
       ...RemoteData.loadingNoticeWait(model.projectDetail, projectDetail, () =>
         WaitBeforeProjectLoadingNotice({ projectId }),
       ),
@@ -47,9 +54,15 @@ export const load = (
   }
 }
 
+/** Fetches the Boards to pick from. Those already loaded stay meanwhile. */
+export const loadBoards = (model: Model): LoadReturn => ({
+  model: modifyFields(model, { boardChoices: RemoteData.reload }),
+  commands: [FetchBoards()],
+})
+
 /**
- * A failed refresh keeps the Tasks shown, but a failed search or move to
- * another page must not leave the old Tasks under the new link.
+ * A failed refresh keeps the Tasks shown, but a failed search, choice or move
+ * to another page must not leave the old Tasks under the new link.
  */
 const failFetch = (
   model: Model,
@@ -66,6 +79,43 @@ const failFetch = (
     : RemoteData.settleFor(projectDetail, projectId, Result.fail(error))
 }
 
+// SHOWN TASKS
+
+/**
+ * Asks for the first page of other Tasks, through the link. Does nothing when
+ * they are the ones already asked for.
+ */
+const changeShownTasks = (
+  model: Model,
+  changes: Partial<Omit<ShownTasks, 'page'>>,
+): UpdateReturn => {
+  const samePage: ShownTasks = { ...model.shownTasks, ...changes }
+  const shownTasks: ShownTasks = { ...samePage, page: FIRST_PAGE }
+  return Option.match(model.projectDetail.maybeKey, {
+    onNone: (): UpdateReturn => ({ model }),
+    onSome: projectId =>
+      isSameShownTasks(samePage, model.shownTasks)
+        ? { model }
+        : {
+            model: modifyFields(model, { shownTasks: () => shownTasks }),
+            outMessage: OutMessage.ChangedShownTasks({ projectId, shownTasks }),
+          },
+  })
+}
+
+/** Whether a Column is on a Board. Unknown, so no, until the Boards load. */
+const isColumnOnBoard = (
+  model: Model,
+  columnId: string,
+  boardId: string,
+): boolean =>
+  Option.exists(
+    Option.flatMap(RemoteData.getData(model.boardChoices), boards =>
+      findBoardOfColumn(boards, columnId),
+    ),
+    board => board.id === boardId,
+  )
+
 // UPDATE
 
 export const update = (model: Model, message: Message) =>
@@ -73,10 +123,10 @@ export const update = (model: Model, message: Message) =>
     ClickedRetryFetchProject: () =>
       Option.match(RemoteData.failedKey(model.projectDetail), {
         onNone: (): UpdateReturn => ({ model }),
-        onSome: projectId => load(model, projectId, model),
+        onSome: projectId => load(model, projectId, model.shownTasks),
       }),
 
-    /** A response for a search or page the User has since left is ignored. */
+    /** A response for Tasks the User has since moved on from is ignored. */
     SucceededFetchProject: ({ projectId, projectDetails }) =>
       isUpToDate(model, projectDetails)
         ? {
@@ -91,8 +141,8 @@ export const update = (model: Model, message: Message) =>
           }
         : { model },
 
-    FailedFetchProject: ({ projectId, search, page, error }) =>
-      search === model.search && page === model.page
+    FailedFetchProject: ({ projectId, shownTasks, error }) =>
+      isSameShownTasks(shownTasks, model.shownTasks)
         ? {
             model: modifyFields(model, {
               projectDetail: () => failFetch(model, projectId, error),
@@ -112,17 +162,35 @@ export const update = (model: Model, message: Message) =>
     }),
 
     /** Submitting the search already shown does nothing. */
-    SubmittedSearch: () => {
-      const search = model.searchText.trim()
-      return Option.match(model.projectDetail.maybeKey, {
-        onNone: (): UpdateReturn => ({ model }),
-        onSome: projectId =>
-          search === model.search
-            ? { model }
-            : {
-                model: modifyFields(model, { search: () => search }),
-                outMessage: OutMessage.ChangedSearch({ projectId, search }),
-              },
+    SubmittedSearch: () =>
+      changeShownTasks(model, { search: model.searchText.trim() }),
+
+    /** A Column that isn't on the picked Board is cleared. */
+    SelectedBoard: ({ boardId }) => {
+      const { columnId } = model.shownTasks
+      const keepsColumn =
+        boardId === ANY || isColumnOnBoard(model, columnId, boardId)
+      return changeShownTasks(model, {
+        boardId,
+        columnId: keepsColumn ? columnId : ANY,
       })
     },
+
+    SelectedColumn: ({ columnId }) => changeShownTasks(model, { columnId }),
+
+    ClickedRetryFetchBoards: () => loadBoards(model),
+
+    SucceededFetchBoards: ({ boardsWithColumns }) => ({
+      model: modifyFields(model, {
+        boardChoices: boardChoices =>
+          RemoteData.settle(boardChoices, Result.succeed(boardsWithColumns)),
+      }),
+    }),
+
+    FailedFetchBoards: ({ error }) => ({
+      model: modifyFields(model, {
+        boardChoices: boardChoices =>
+          RemoteData.settle(boardChoices, Result.fail(error)),
+      }),
+    }),
   })

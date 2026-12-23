@@ -14,6 +14,7 @@ import { describe, expect, test } from 'vitest'
 import { Animation, Dialog } from '@foldkit/ui'
 
 import { ApiError } from '../../api/client'
+import { ALL_TASKS } from '../../domain/shownTasks'
 import { AppRoute } from '../../route'
 import {
   adaSession,
@@ -33,7 +34,7 @@ import {
   FetchProjects,
   NavigateToBoard,
   NavigateToBoards,
-  ShowSearchInLink,
+  ShowTasksInLink,
   WaitBeforeBoardsLoadingNotice,
   WaitBeforeProjectsLoadingNotice,
 } from './command'
@@ -46,7 +47,11 @@ import {
 import { Message } from './message'
 import { init } from './model'
 import * as NewBoard from './newBoard'
-import { FetchProject, WaitBeforeProjectLoadingNotice } from './project/command'
+import {
+  FetchProject,
+  FetchBoards as FetchProjectPageBoards,
+  WaitBeforeProjectLoadingNotice,
+} from './project/command'
 import { Message as ProjectPageMessage } from './project/message'
 import * as TaskPage from './task'
 import { FetchTask, WaitBeforeTaskLoadingNotice } from './task/command'
@@ -86,7 +91,7 @@ describe('boards', () => {
   test('moving to a Project fetches it with its Tasks', () => {
     const changeRoute_ = changeRoute(
       init(AppRoute.Projects(), adaSession),
-      AppRoute.Project({ projectId: launch.id, search: '', page: 1 }),
+      AppRoute.Project({ projectId: launch.id, ...ALL_TASKS }),
     )
     expect(changeRoute_.model.projectPage.projectDetail).toEqual(
       RemoteData.loading(launch.id),
@@ -94,13 +99,28 @@ describe('boards', () => {
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchProject.name,
       WaitBeforeProjectLoadingNotice.name,
+      FetchProjectPageBoards.name,
+    ])
+  })
+
+  test('other Tasks of the same Project do not fetch the Boards again', () => {
+    const { model: onProject } = changeRoute(
+      init(AppRoute.Projects(), adaSession),
+      AppRoute.Project({ projectId: launch.id, ...ALL_TASKS }),
+    )
+    const nextPage = changeRoute(
+      onProject,
+      AppRoute.Project({ projectId: launch.id, ...ALL_TASKS, page: 2 }),
+    )
+    expect(nextPage.commands?.map(command => command.name)).toEqual([
+      FetchProject.name,
     ])
   })
 
   test('a submitted search goes in the link of the Project', () => {
     const { model: onProject } = changeRoute(
       init(AppRoute.Projects(), adaSession),
-      AppRoute.Project({ projectId: launch.id, search: '', page: 3 }),
+      AppRoute.Project({ projectId: launch.id, ...ALL_TASKS, page: 3 }),
     )
     const submitted = update(
       modifyFields(onProject, {
@@ -114,8 +134,11 @@ describe('boards', () => {
       (submitted.commands ?? []).map(({ name, args }) => ({ name, args })),
     ).toEqual([
       {
-        name: ShowSearchInLink.name,
-        args: { projectId: launch.id, search: 'spec' },
+        name: ShowTasksInLink.name,
+        args: {
+          projectId: launch.id,
+          shownTasks: { ...ALL_TASKS, search: 'spec' },
+        },
       },
     ])
   })

@@ -1,7 +1,7 @@
 import { Equal, Option, flow } from 'effect'
 import { Attribute, Html, HtmlBuilder } from 'foldkit/html'
 
-import { Button, Input, Textarea } from '@foldkit/ui'
+import { Button, Input, Select, Textarea } from '@foldkit/ui'
 
 import styles from './form.module.css'
 
@@ -126,6 +126,50 @@ export const textareaFieldView = <Message>(
               h.Class(`${styles.input} ${styles.textarea}`),
               ...escapeAttributes(config.onEscape, h),
             ]),
+          ],
+        ),
+    },
+    h,
+  )
+
+type SelectFieldConfig<Message> = Readonly<{
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => Message
+}>
+
+/** An `option` of a select, selected when it has the select's `value`. */
+export const optionView = <Message>(
+  option: Readonly<{ value: string; text: string }>,
+  value: string,
+  h: HtmlBuilder<Message>,
+): Html =>
+  h.keyed('option')(
+    option.value,
+    [h.Value(option.value), h.Selected(option.value === value)],
+    [option.text],
+  )
+
+export const selectFieldView = <Message>(
+  config: SelectFieldConfig<Message>,
+  options: ReadonlyArray<Html>,
+  h: HtmlBuilder<Message>,
+): Html =>
+  Select.view(
+    {
+      id: config.id,
+      value: config.value,
+      onChange: config.onChange,
+      toView: attributes =>
+        h.div(
+          [h.Class(styles.field)],
+          [
+            h.label(
+              [...attributes.label, h.Class(styles.label)],
+              [config.label],
+            ),
+            h.select([...attributes.select, h.Class(styles.input)], options),
           ],
         ),
     },

@@ -1,10 +1,8 @@
 import { Array } from 'effect'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
-import { Select } from '@foldkit/ui'
-
 import { type Column } from '../../../api/generated'
-import { formStyles } from '../../../ui/form'
+import { optionView, selectFieldView } from '../../../ui/form'
 import { type BoardWithColumns } from './boardsWithColumns'
 
 // VIEW
@@ -15,43 +13,28 @@ type ColumnFieldConfig<Message> = Readonly<{
   onChange: (columnId: string) => Message
 }>
 
-const optionView = <Message>(
-  column: Column,
+/** The options for some Columns. */
+export const columnOptionViews = <Message>(
+  columns: ReadonlyArray<Column>,
   value: string,
   h: HtmlBuilder<Message>,
-): Html =>
-  h.keyed('option')(
-    column.id,
-    [h.Value(column.id), h.Selected(column.id === value)],
-    [column.name],
+): ReadonlyArray<Html> =>
+  Array.map(columns, ({ id, name }) =>
+    optionView({ value: id, text: name }, value, h),
   )
 
-const selectView = <Message>(
-  config: ColumnFieldConfig<Message>,
-  options: ReadonlyArray<Html>,
+/** The options for every Board's Columns, grouped by Board. */
+export const groupedColumnOptionViews = <Message>(
+  boardsWithColumns: ReadonlyArray<BoardWithColumns>,
+  value: string,
   h: HtmlBuilder<Message>,
-): Html =>
-  Select.view(
-    {
-      id: config.id,
-      value: config.value,
-      onChange: config.onChange,
-      toView: attributes =>
-        h.div(
-          [h.Class(formStyles.field)],
-          [
-            h.label(
-              [...attributes.label, h.Class(formStyles.label)],
-              ['Column'],
-            ),
-            h.select(
-              [...attributes.select, h.Class(formStyles.input)],
-              options,
-            ),
-          ],
-        ),
-    },
-    h,
+): ReadonlyArray<Html> =>
+  Array.map(boardsWithColumns, ({ board, columns }) =>
+    h.keyed('optgroup')(
+      board.id,
+      [h.Attribute('label', board.name)],
+      columnOptionViews(columns, value, h),
+    ),
   )
 
 /** Picks one of a Board's Columns. */
@@ -61,9 +44,9 @@ export const columnFieldView = <Message>(
   },
   h: HtmlBuilder<Message>,
 ): Html =>
-  selectView(
-    config,
-    Array.map(config.columns, column => optionView(column, config.value, h)),
+  selectFieldView(
+    { ...config, label: 'Column' },
+    columnOptionViews(config.columns, config.value, h),
     h,
   )
 
@@ -80,23 +63,13 @@ export const groupedColumnFieldView = <Message>(
   },
   h: HtmlBuilder<Message>,
 ): Html =>
-  selectView(
-    config,
+  selectFieldView(
+    { ...config, label: 'Column' },
     [
       config.value === NO_COLUMN
-        ? h.keyed('option')(
-            NO_COLUMN,
-            [h.Value(NO_COLUMN), h.Selected(true)],
-            ['No Column'],
-          )
+        ? optionView({ value: NO_COLUMN, text: 'No Column' }, NO_COLUMN, h)
         : h.empty,
-      ...Array.map(config.boardsWithColumns, ({ board, columns }) =>
-        h.keyed('optgroup')(
-          board.id,
-          [h.Attribute('label', board.name)],
-          Array.map(columns, column => optionView(column, config.value, h)),
-        ),
-      ),
+      ...groupedColumnOptionViews(config.boardsWithColumns, config.value, h),
     ],
     h,
   )

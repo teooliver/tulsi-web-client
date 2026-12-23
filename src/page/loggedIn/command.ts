@@ -3,7 +3,7 @@ import { Command } from 'foldkit'
 import { pushUrl, replaceUrl } from 'foldkit/navigation'
 
 import { authorizedApi, catchApiError } from '../../api/client'
-import { FIRST_PAGE } from '../../domain/paging'
+import { ShownTasks } from '../../domain/shownTasks'
 import { boardRouter, boardsRouter, projectRouter } from '../../route'
 import { waitBeforeLoadingNotice } from '../../ui/remoteData'
 import { Message } from './message'
@@ -63,14 +63,14 @@ export const NavigateToBoards = Command.define('NavigateToBoards', {
 })
 
 /**
- * Puts a search in the shown Project's link, on its first page. It replaces
- * the link, so Back leaves the Project instead of undoing each search.
+ * Puts which Tasks to show in the shown Project's link. It replaces the link,
+ * so Back leaves the Project instead of undoing each search or choice.
  */
-export const ShowSearchInLink = Command.define('ShowSearchInLink', {
-  args: { projectId: Schema.String, search: Schema.String },
-  messages: [Message.CompletedShowSearchInLink],
-  execute: ({ projectId, search }) =>
-    replaceUrl(projectRouter({ projectId, search, page: FIRST_PAGE })).pipe(
-      Effect.as(Message.CompletedShowSearchInLink()),
+export const ShowTasksInLink = Command.define('ShowTasksInLink', {
+  args: { projectId: Schema.String, shownTasks: ShownTasks },
+  messages: [Message.CompletedShowTasksInLink],
+  execute: ({ projectId, shownTasks }) =>
+    replaceUrl(projectRouter({ projectId, ...shownTasks })).pipe(
+      Effect.as(Message.CompletedShowTasksInLink()),
     ),
 })

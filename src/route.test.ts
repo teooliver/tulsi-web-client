@@ -2,7 +2,9 @@ import { Option } from 'effect'
 import { fromString } from 'foldkit/url'
 import { describe, expect, test } from 'vitest'
 
+import { ALL_TASKS } from './domain/shownTasks'
 import { AppRoute, projectRouter, urlToAppRoute } from './route'
+import { roadmap, toDo } from './testing/fixture'
 
 const routeOf = (raw: string): AppRoute =>
   urlToAppRoute(
@@ -55,45 +57,74 @@ describe('project routes', () => {
     expect(routeOf('/projects/3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c60')).toEqual(
       AppRoute.Project({
         projectId: '3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c60',
-        search: '',
-        page: 1,
+        ...ALL_TASKS,
       }),
     )
   })
 
   test('a page of a Project', () => {
     expect(routeOf('/projects/p1?page=2')).toEqual(
-      AppRoute.Project({ projectId: 'p1', search: '', page: 2 }),
+      AppRoute.Project({ projectId: 'p1', ...ALL_TASKS, page: 2 }),
     )
   })
 
   test('a missing or invalid page is the first page', () => {
     for (const search of ['', '?page=', '?page=0', '?page=-1', '?page=two']) {
       expect(routeOf(`/projects/p1${search}`)).toEqual(
-        AppRoute.Project({ projectId: 'p1', search: '', page: 1 }),
+        AppRoute.Project({ projectId: 'p1', ...ALL_TASKS }),
       )
     }
   })
 
   test('a search in a Project, without surrounding spaces', () => {
     expect(routeOf('/projects/p1?q=%20log%20in%20&page=2')).toEqual(
-      AppRoute.Project({ projectId: 'p1', search: 'log in', page: 2 }),
+      AppRoute.Project({
+        projectId: 'p1',
+        ...ALL_TASKS,
+        search: 'log in',
+        page: 2,
+      }),
     )
     expect(routeOf('/projects/p1?q=%20')).toEqual(
-      AppRoute.Project({ projectId: 'p1', search: '', page: 1 }),
+      AppRoute.Project({ projectId: 'p1', ...ALL_TASKS }),
     )
   })
 
-  test('a link to a search reads back as the same search', () => {
-    const route = { projectId: 'p1', search: '100% a&b=c #1 é', page: 2 }
+  test('a Board and a Column in a Project', () => {
+    expect(
+      routeOf(`/projects/p1?board=${roadmap.id}&column=${toDo.column.id}`),
+    ).toEqual(
+      AppRoute.Project({
+        projectId: 'p1',
+        ...ALL_TASKS,
+        boardId: roadmap.id,
+        columnId: toDo.column.id,
+      }),
+    )
+  })
+
+  test('a Board or Column that is not an id leaves no Task out', () => {
+    expect(routeOf('/projects/p1?board=roadmap&column=')).toEqual(
+      AppRoute.Project({ projectId: 'p1', ...ALL_TASKS }),
+    )
+  })
+
+  test('a link to some Tasks reads back as the same Tasks', () => {
+    const route = {
+      projectId: 'p1',
+      search: '100% a&b=c #1 é',
+      boardId: roadmap.id,
+      columnId: toDo.column.id,
+      page: 2,
+    }
     expect(routeOf(projectRouter(route))).toEqual(AppRoute.Project(route))
   })
 
   test('a link leaves out the first page', () => {
-    expect(projectRouter({ projectId: 'p1', search: '', page: 1 })).toBe(
+    expect(projectRouter({ projectId: 'p1', ...ALL_TASKS })).toBe(
       '/projects/p1',
     )
-    expect(projectRouter({ projectId: 'p1', search: '', page: 2 })).toBe(
+    expect(projectRouter({ projectId: 'p1', ...ALL_TASKS, page: 2 })).toBe(
       '/projects/p1?page=2',
     )
   })

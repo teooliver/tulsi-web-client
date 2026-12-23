@@ -20,6 +20,7 @@ import { describe, test } from 'vitest'
 import { Dialog } from '@foldkit/ui'
 
 import { ApiError } from '../../api/client'
+import { ALL_TASKS } from '../../domain/shownTasks'
 import { AppRoute } from '../../route'
 import {
   ada,
@@ -257,20 +258,19 @@ describe('projects page', () => {
       given(
         modifyFields(
           init(
-            AppRoute.Project({ projectId: launch.id, search: '', page: 1 }),
+            AppRoute.Project({ projectId: launch.id, ...ALL_TASKS }),
             adaSession,
           ),
           {
             projectPage: () => ({
-              search: '',
-              page: 1,
+              shownTasks: ALL_TASKS,
               searchText: '',
+              boardChoices: RemoteData.idle(),
               projectDetail: RemoteData.loaded(
                 launch.id,
                 ProjectPage.ProjectDetails.make({
                   project: launch,
-                  search: '',
-                  page: 1,
+                  shownTasks: ALL_TASKS,
                   tasks: [writeSpecOnLaunch],
                   totalTasks: 1,
                 }),

@@ -2,7 +2,9 @@ import { Option, Schema, SchemaTransformation, pipe } from 'effect'
 import { Route } from 'foldkit'
 import { defineRouteUnion, literal, query, slash, string } from 'foldkit/route'
 
-import { FIRST_PAGE, PageNumber, parsePageNumber } from './domain/paging'
+import { isId } from './domain/id'
+import { FIRST_PAGE, parsePageNumber } from './domain/paging'
+import { ANY, ShownTasks } from './domain/shownTasks'
 
 export const AppRoute = defineRouteUnion({
   Home: {},
@@ -13,13 +15,8 @@ export const AppRoute = defineRouteUnion({
   /** A Task, named by its Task Reference (`WEB-42`) or its id. */
   Task: { taskIdOrReference: Schema.String },
   Projects: {},
-  /** A Project, showing one page of its Tasks, or of those matching `search`
-   * when it isn't empty. */
-  Project: {
-    projectId: Schema.String,
-    search: Schema.String,
-    page: PageNumber,
-  },
+  /** A Project, showing some of its Tasks. */
+  Project: { projectId: Schema.String, ...ShownTasks.fields },
   LogIn: {},
   Register: {},
   NotFound: { path: Schema.String },
@@ -82,38 +79,43 @@ export const projectsRouter = pipe(
   Route.mapTo(AppRoute.Projects),
 )
 /**
- * The search and page in `?q=login&page=2`. A missing or blank search finds
- * every Task, and a missing or invalid page is the first page. Links we build
- * leave both out.
+ * Which Tasks a Project's link shows, as in
+ * `?q=login&board=<id>&column=<id>&page=2`. A missing or blank search finds
+ * every Task, a missing or invalid Board or Column leaves none out, and a
+ * missing or invalid page is the first page. Links we build leave these out.
  */
 const ProjectQuery = Schema.Struct({
   q: Schema.optionalKey(Schema.String),
+  board: Schema.optionalKey(Schema.String),
+  column: Schema.optionalKey(Schema.String),
   page: Schema.optionalKey(Schema.String),
 }).pipe(
   Schema.decodeTo(
-    Schema.Struct({ search: Schema.String, page: PageNumber }),
+    ShownTasks,
     SchemaTransformation.transform({
       decode: ({
         q = '',
+        board = ANY,
+        column = ANY,
         page,
       }: {
         readonly q?: string
+        readonly board?: string
+        readonly column?: string
         readonly page?: string
       }) => ({
         search: q.trim(),
+        boardId: isId(board) ? board : ANY,
+        columnId: isId(column) ? column : ANY,
         page: Option.getOrElse(
           Option.flatMap(Option.fromUndefinedOr(page), parsePageNumber),
           () => FIRST_PAGE,
         ),
       }),
-      encode: ({
-        search,
-        page,
-      }: {
-        readonly search: string
-        readonly page: number
-      }) => ({
+      encode: ({ search, boardId, columnId, page }: ShownTasks) => ({
         ...(search === '' ? {} : { q: search }),
+        ...(boardId === ANY ? {} : { board: boardId }),
+        ...(columnId === ANY ? {} : { column: columnId }),
         ...(page === FIRST_PAGE ? {} : { page: `${page}` }),
       }),
     }),
