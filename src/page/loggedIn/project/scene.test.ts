@@ -6,10 +6,13 @@ import {
   click,
   expect,
   expectAll,
+  expectNoOutMessage,
+  expectOutMessage,
   given,
   inside,
   role,
   scene,
+  submit,
   text,
   type,
 } from 'foldkit/scene'
@@ -23,12 +26,8 @@ import {
   writeSpecOnLaunch,
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
-import {
-  FetchProject,
-  WaitBeforeProjectLoadingNotice,
-  WaitBeforeSearch,
-} from './command'
-import { Message } from './message'
+import { FetchProject, WaitBeforeProjectLoadingNotice } from './command'
+import { Message, OutMessage } from './message'
 import { type Model, type ProjectDetail, ProjectDetails } from './model'
 import { update as projectUpdate } from './update'
 import { view as projectView } from './view'
@@ -256,18 +255,16 @@ describe('project page', () => {
 
   const searchBox = role('searchbox', { name: 'Search Tasks' })
 
-  test('typing in the search box changes its text', () => {
+  test('the search box searches when submitted, not while typing', () => {
     scene(
       { update, view },
       given(onPage(1, [writeSpecOnLaunch], 1)),
       type(searchBox, 'spec'),
       expect(searchBox).toHaveValue('spec'),
-      Command.resolve(
-        WaitBeforeSearch,
-        Message.CompletedWaitBeforeSearch({
-          projectId: launch.id,
-          searchText: 'spec',
-        }),
+      expectNoOutMessage(),
+      submit(role('form')),
+      expectOutMessage(
+        OutMessage.ChangedSearch({ projectId: launch.id, search: 'spec' }),
       ),
     )
   })

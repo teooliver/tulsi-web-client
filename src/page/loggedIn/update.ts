@@ -371,16 +371,9 @@ const foldEditTask = Update.foldChild({
   }),
 })
 
-/** A search that settles after the User left the Project must not go back. */
 const showSearchInLink =
   (projectId: string, search: string): RouteStep =>
-  model => ({
-    model,
-    commands:
-      model.route._tag === 'Project' && model.route.projectId === projectId
-        ? [ShowSearchInLink({ projectId, search })]
-        : [],
-  })
+  model => ({ model, commands: [ShowSearchInLink({ projectId, search })] })
 
 const foldProjectPage = Update.foldChild({
   update: (projectPage: ProjectPage.Model, message: ProjectPage.Message) =>

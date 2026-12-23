@@ -14,7 +14,7 @@ import { describe, expect, test } from 'vitest'
 import { Animation, Dialog } from '@foldkit/ui'
 
 import { ApiError } from '../../api/client'
-import { AppRoute, type LoggedInRoute } from '../../route'
+import { AppRoute } from '../../route'
 import {
   adaSession,
   done,
@@ -97,43 +97,27 @@ describe('boards', () => {
     ])
   })
 
-  const settledSearch = (route: LoggedInRoute) => {
-    const typed = modifyFields(
-      changeRoute(
-        init(AppRoute.Projects(), adaSession),
-        AppRoute.Project({ projectId: launch.id, search: '', page: 1 }),
-      ).model,
-      { route: () => route },
+  test('a submitted search goes in the link of the Project', () => {
+    const { model: onProject } = changeRoute(
+      init(AppRoute.Projects(), adaSession),
+      AppRoute.Project({ projectId: launch.id, search: '', page: 3 }),
     )
-    const settled = update(
-      modifyFields(typed, {
+    const submitted = update(
+      modifyFields(onProject, {
         projectPage: modifyFields({ searchText: () => 'spec' }),
       }),
       Message.GotProjectPageMessage({
-        message: ProjectPageMessage.CompletedWaitBeforeSearch({
-          projectId: launch.id,
-          searchText: 'spec',
-        }),
+        message: ProjectPageMessage.SubmittedSearch(),
       }),
     )
-    return (settled.commands ?? []).map(({ name, args }) => ({ name, args }))
-  }
-
-  test('a search goes in the link of the Project', () => {
     expect(
-      settledSearch(
-        AppRoute.Project({ projectId: launch.id, search: '', page: 3 }),
-      ),
+      (submitted.commands ?? []).map(({ name, args }) => ({ name, args })),
     ).toEqual([
       {
         name: ShowSearchInLink.name,
         args: { projectId: launch.id, search: 'spec' },
       },
     ])
-  })
-
-  test('a search that settles after leaving the Project does not go back', () => {
-    expect(settledSearch(AppRoute.Boards())).toEqual([])
   })
 
   test('moving Home fetches nothing', () => {

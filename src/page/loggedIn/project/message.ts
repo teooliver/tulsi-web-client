@@ -21,10 +21,7 @@ export const Message = defineMessageUnion({
   },
   CompletedWaitBeforeProjectLoadingNotice: { projectId: Schema.String },
   UpdatedSearch: { value: Schema.String },
-  CompletedWaitBeforeSearch: {
-    projectId: Schema.String,
-    searchText: Schema.String,
-  },
+  SubmittedSearch: {},
 })
 export type Message = typeof Message.Type
 

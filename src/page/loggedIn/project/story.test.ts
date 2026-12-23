@@ -18,11 +18,7 @@ import {
   writeSpecOnLaunch,
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
-import {
-  FetchProject,
-  WaitBeforeProjectLoadingNotice,
-  WaitBeforeSearch,
-} from './command'
+import { FetchProject, WaitBeforeProjectLoadingNotice } from './command'
 import { Message, OutMessage } from './message'
 import { type Model, ProjectDetails, init } from './model'
 import { load, update as projectUpdate } from './update'
@@ -271,29 +267,29 @@ describe('project page', () => {
     )
   })
 
-  const waited = (searchText: string) =>
-    Message.CompletedWaitBeforeSearch({ projectId: launch.id, searchText })
-
-  test('typing waits, and only the last text typed is searched for', () => {
-    const typedLo = update(loadedLaunch, Message.UpdatedSearch({ value: 'lo' }))
-    expect(commandsOf(typedLo)).toEqual([
-      {
-        name: WaitBeforeSearch.name,
-        args: { projectId: launch.id, searchText: 'lo' },
-      },
-    ])
-    const typedLog = update(
-      typedLo.model,
-      Message.UpdatedSearch({ value: 'log ' }),
-    ).model
+  test('typing does not search until the User submits', () => {
+    const typed = update(loadedLaunch, Message.UpdatedSearch({ value: 'log ' }))
+    expect(commandsOf(typed)).toEqual([])
+    expect(typed.model.search).toBe('')
     story(
       update,
-      given(typedLog),
-      message(waited('lo')),
+      given(loadedLaunch),
+      message(Message.UpdatedSearch({ value: 'log ' })),
       expectNoOutMessage(),
-      message(waited('log ')),
+      message(Message.SubmittedSearch()),
       expectOutMessage(
         OutMessage.ChangedSearch({ projectId: launch.id, search: 'log' }),
+      ),
+    )
+  })
+
+  test('submitting an emptied box clears the search', () => {
+    story(
+      update,
+      given({ ...loadedLaunch, search: 'log', searchText: '' }),
+      message(Message.SubmittedSearch()),
+      expectOutMessage(
+        OutMessage.ChangedSearch({ projectId: launch.id, search: '' }),
       ),
     )
   })
@@ -302,7 +298,7 @@ describe('project page', () => {
     story(
       update,
       given({ ...loadedLaunch, searchText: '  ' }),
-      message(waited('  ')),
+      message(Message.SubmittedSearch()),
       expectNoOutMessage(),
     )
   })

@@ -1,4 +1,4 @@
-import { Duration, Effect, Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 import { Command } from 'foldkit'
 
 import {
@@ -78,15 +78,3 @@ export const WaitBeforeProjectLoadingNotice = Command.define(
       ),
   },
 )
-
-/** How long the User must stop typing before their search runs. */
-export const SEARCH_DELAY = Duration.millis(300)
-
-export const WaitBeforeSearch = Command.define('WaitBeforeSearch', {
-  args: { projectId: Schema.String, searchText: Schema.String },
-  messages: [Message.CompletedWaitBeforeSearch],
-  execute: ({ projectId, searchText }) =>
-    Effect.sleep(SEARCH_DELAY).pipe(
-      Effect.as(Message.CompletedWaitBeforeSearch({ projectId, searchText })),
-    ),
-})
