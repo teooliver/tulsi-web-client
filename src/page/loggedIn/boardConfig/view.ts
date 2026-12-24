@@ -11,6 +11,7 @@ import {
   type ColumnDirection,
   byPosition,
 } from '../../../domain/board'
+import { DEFAULT_BOARD_LAYOUT } from '../../../domain/boardLayout'
 import { boardRouter } from '../../../route'
 import {
   formErrorView,
@@ -532,7 +533,12 @@ const loadedView = (
     [],
     [
       h.a(
-        [h.Href(boardRouter({ boardId: board.id })), h.Class(styles.backLink)],
+        [
+          h.Href(
+            boardRouter({ boardId: board.id, layout: DEFAULT_BOARD_LAYOUT }),
+          ),
+          h.Class(styles.backLink),
+        ],
         [`← Back to ${board.name}`],
       ),
       h.header(

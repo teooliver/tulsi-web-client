@@ -4,6 +4,7 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { type ApiError } from '../../../api/client'
 import { type Project, type ProjectTask } from '../../../api/generated'
+import { DEFAULT_BOARD_LAYOUT } from '../../../domain/boardLayout'
 import { FIRST_PAGE, pageCount } from '../../../domain/paging'
 import { ANY, isNarrowed } from '../../../domain/shownTasks'
 import { boardRouter, projectRouter, taskRouter } from '../../../route'
@@ -49,7 +50,10 @@ const placementCells = (
           [],
           [
             h.a(
-              [h.Href(boardRouter({ boardId })), h.Class(styles.boardLink)],
+              [
+                h.Href(boardRouter({ boardId, layout: DEFAULT_BOARD_LAYOUT })),
+                h.Class(styles.boardLink),
+              ],
               [boardName],
             ),
           ],

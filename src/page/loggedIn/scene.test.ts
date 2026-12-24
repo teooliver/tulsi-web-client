@@ -27,6 +27,7 @@ import {
   adaSession,
   launch,
   roadmap,
+  toDo,
   writeSpec,
   writeSpecOnLaunch,
 } from '../../testing/fixture'
@@ -566,7 +567,12 @@ describe('board page', () => {
   test('keeps Boards marked in the sidebar', () => {
     scene(
       { update, view },
-      given(init(AppRoute.Board({ boardId: roadmap.id }), adaSession)),
+      given(
+        init(
+          AppRoute.Board({ boardId: roadmap.id, layout: 'Columns' }),
+          adaSession,
+        ),
+      ),
       expect(role('link', { name: 'Boards' })).toHaveAttr(
         'aria-current',
         'true',
@@ -595,10 +601,14 @@ describe('task', () => {
 
   const onWriteSpecOverRoadmap = withWriteSpecLoaded(
     changeRoute(
-      init(AppRoute.Board({ boardId: roadmap.id }), adaSession),
+      init(
+        AppRoute.Board({ boardId: roadmap.id, layout: 'Columns' }),
+        adaSession,
+      ),
       AppRoute.BoardTask({
         boardId: roadmap.id,
         taskIdOrReference: writeSpec.id,
+        layout: 'Columns',
       }),
     ).model,
   )
@@ -623,6 +633,42 @@ describe('task', () => {
       expect(role('link', { name: 'Boards' })).toHaveAttr(
         'aria-current',
         'true',
+      ),
+    )
+  })
+
+  test('a Task opened from the list keeps the list behind it', () => {
+    scene(
+      { update, view },
+      given(
+        modifyFields(onWriteSpecOverRoadmap, {
+          route: () =>
+            AppRoute.BoardTask({
+              boardId: roadmap.id,
+              taskIdOrReference: writeSpec.id,
+              layout: 'List',
+            }),
+          boardPage: boardPage =>
+            modifyFields(boardPage, {
+              boardDetail: () =>
+                RemoteData.loaded(roadmap.id, {
+                  board: roadmap,
+                  boardColumns: [toDo],
+                }),
+            }),
+        }),
+      ),
+      Mount.resolve(
+        Dialog.AcquireResources,
+        Dialog.Message.SucceededAcquireResources(),
+      ),
+      expect(role('dialog', { name: 'Write the spec' })).toExist(),
+      inside(
+        role('navigation', { name: 'Board layout' }),
+        expect(role('link', { name: 'List' })).toHaveAttr(
+          'aria-current',
+          'true',
+        ),
       ),
     )
   })

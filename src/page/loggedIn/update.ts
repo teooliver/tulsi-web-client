@@ -6,6 +6,10 @@ import { Dialog } from '@foldkit/ui'
 
 import { type Api } from '../../api/client'
 import { type Board, type Project, type Task } from '../../api/generated'
+import {
+  type BoardLayout,
+  DEFAULT_BOARD_LAYOUT,
+} from '../../domain/boardLayout'
 import { type Session } from '../../domain/session'
 import { type ShownTasks } from '../../domain/shownTasks'
 import { type LoggedInRoute } from '../../route'
@@ -167,6 +171,14 @@ const shownBoardId = (route: LoggedInRoute): Option.Option<string> =>
     Match.orElse(() => Option.none()),
   )
 
+/** The layout of the Board the route shows, or the default on other pages. */
+const shownBoardLayout = (route: LoggedInRoute): BoardLayout =>
+  Match.value(route).pipe(
+    Match.withReturnType<BoardLayout>(),
+    Match.tag('Board', 'BoardTask', ({ layout }) => layout),
+    Match.orElse(() => DEFAULT_BOARD_LAYOUT),
+  )
+
 const shownTask = (route: LoggedInRoute): Option.Option<string> =>
   Match.value(route).pipe(
     Match.withReturnType<Option.Option<string>>(),
@@ -287,13 +299,13 @@ const loadRoute =
 
 // TASK DIALOG
 
-/** A person closed the dialog, so the URL goes back to the Board. */
+/** A person closed the dialog, so the URL goes back to the Board as it was. */
 const navigateToShownBoard: Update.Step<Model, Message> = stepModel =>
   Match.value(stepModel.route).pipe(
     Match.withReturnType<Update.Return<Model, Message>>(),
-    Match.tag('BoardTask', ({ boardId }) => ({
+    Match.tag('BoardTask', ({ boardId, layout }) => ({
       model: stepModel,
-      commands: [NavigateToBoard({ boardId })],
+      commands: [NavigateToBoard({ boardId, layout })],
     })),
     Match.orElse(() => ({ model: stepModel })),
   )
@@ -366,7 +378,8 @@ const goToBoardWithoutTask =
     commands: [
       Option.match(maybeBoardId, {
         onNone: () => NavigateToBoards(),
-        onSome: boardId => NavigateToBoard({ boardId }),
+        onSome: boardId =>
+          NavigateToBoard({ boardId, layout: shownBoardLayout(model.route) }),
       }),
     ],
   })

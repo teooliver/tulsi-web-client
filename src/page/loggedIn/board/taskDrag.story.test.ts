@@ -55,6 +55,7 @@ const slotTags = (slots: ReadonlyArray<TaskDrag.TaskSlot>) =>
       Resting: ({ task }) => task.title,
       Carried: ({ task }) => `carried ${task.title}`,
       DropPlaceholder: () => 'placeholder',
+      Vacated: ({ task }) => `vacated ${task.title}`,
     }),
   )
 
@@ -141,25 +142,55 @@ describe('moving a Task with the keyboard', () => {
 describe('taskSlots', () => {
   test('lists the Tasks of a Column when nothing is dragged', () => {
     expect(
-      slotTags(TaskDrag.taskSlots(TaskDrag.init(), boardColumns, toDo)),
+      slotTags(
+        TaskDrag.taskSlots(TaskDrag.init(), 'Columns', boardColumns, toDo),
+      ),
     ).toEqual(['Write the spec', 'Build the sidebar'])
   })
 
   test('takes the dragged Task out of its Column', () => {
     const taskDrag = draggingOver(inProgress.column.id, 0)
 
-    expect(slotTags(TaskDrag.taskSlots(taskDrag, boardColumns, toDo))).toEqual([
-      'Build the sidebar',
-    ])
+    expect(
+      slotTags(TaskDrag.taskSlots(taskDrag, 'Columns', boardColumns, toDo)),
+    ).toEqual(['Build the sidebar'])
   })
 
   test('marks where the dragged Task would land', () => {
     const taskDrag = draggingOver(inProgress.column.id, 0)
 
     expect(
-      slotTags(TaskDrag.taskSlots(taskDrag, boardColumns, inProgress)),
+      slotTags(
+        TaskDrag.taskSlots(taskDrag, 'Columns', boardColumns, inProgress),
+      ),
     ).toEqual(['placeholder'])
     expect(TaskDrag.isDropTarget(taskDrag, inProgress.column.id)).toBe(true)
     expect(TaskDrag.isDropTarget(taskDrag, done.column.id)).toBe(false)
+  })
+  test('holds the place of the dragged Task in a list', () => {
+    const slotsOver = (columnId: string, index: number) =>
+      slotTags(
+        TaskDrag.taskSlots(
+          draggingOver(columnId, index),
+          'List',
+          boardColumns,
+          toDo,
+        ),
+      )
+
+    expect(slotsOver(inProgress.column.id, 0)).toEqual([
+      'vacated Write the spec',
+      'Build the sidebar',
+    ])
+    expect(slotsOver(toDo.column.id, 0)).toEqual([
+      'placeholder',
+      'vacated Write the spec',
+      'Build the sidebar',
+    ])
+    expect(slotsOver(toDo.column.id, 1)).toEqual([
+      'vacated Write the spec',
+      'Build the sidebar',
+      'placeholder',
+    ])
   })
 })

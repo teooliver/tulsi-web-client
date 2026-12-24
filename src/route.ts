@@ -2,6 +2,7 @@ import { Option, Schema, SchemaTransformation, pipe } from 'effect'
 import { Route } from 'foldkit'
 import { defineRouteUnion, literal, query, slash, string } from 'foldkit/route'
 
+import { BoardLayout, DEFAULT_BOARD_LAYOUT } from './domain/boardLayout'
 import { isId } from './domain/id'
 import { FIRST_PAGE, parsePageNumber } from './domain/paging'
 import { ANY, ShownTasks } from './domain/shownTasks'
@@ -9,9 +10,14 @@ import { ANY, ShownTasks } from './domain/shownTasks'
 export const AppRoute = defineRouteUnion({
   Home: {},
   Boards: {},
-  Board: { boardId: Schema.String },
+  Board: { boardId: Schema.String, layout: BoardLayout },
   BoardConfig: { boardId: Schema.String },
-  BoardTask: { boardId: Schema.String, taskIdOrReference: Schema.String },
+  /** A Task open over its Board. */
+  BoardTask: {
+    boardId: Schema.String,
+    taskIdOrReference: Schema.String,
+    layout: BoardLayout,
+  },
   /** A Task, named by its Task Reference (`WEB-42`) or its id. */
   Task: { taskIdOrReference: Schema.String },
   Projects: {},
@@ -51,9 +57,36 @@ export const boardsRouter = pipe(
   literal('boards'),
   Route.mapTo(AppRoute.Boards),
 )
+
+const LIST_VIEW = 'list'
+
+/**
+ * How a Board's link lays out its Columns: `?view=list` for a list. A missing
+ * or invalid value is the default layout, which links we build leave out.
+ */
+const BoardQuery = Schema.Struct({
+  view: Schema.optionalKey(Schema.String),
+}).pipe(
+  Schema.decodeTo(
+    Schema.Struct({ layout: BoardLayout }),
+    SchemaTransformation.transform({
+      decode: ({
+        view,
+      }: {
+        readonly view?: string
+      }): { readonly layout: BoardLayout } => ({
+        layout: view === LIST_VIEW ? 'List' : DEFAULT_BOARD_LAYOUT,
+      }),
+      encode: ({ layout }: { readonly layout: BoardLayout }) =>
+        layout === 'List' ? { view: LIST_VIEW } : {},
+    }),
+  ),
+)
+
 export const boardRouter = pipe(
   literal('boards'),
   slash(string('boardId')),
+  query(BoardQuery),
   Route.mapTo(AppRoute.Board),
 )
 export const boardConfigRouter = pipe(
@@ -67,6 +100,7 @@ export const boardTaskRouter = pipe(
   slash(string('boardId')),
   slash(literal('tasks')),
   slash(string('taskIdOrReference')),
+  query(BoardQuery),
   Route.mapTo(AppRoute.BoardTask),
 )
 export const taskRouter = pipe(

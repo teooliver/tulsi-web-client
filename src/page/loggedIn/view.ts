@@ -4,6 +4,7 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { Button, Dialog } from '@foldkit/ui'
 
+import { type BoardLayout } from '../../domain/boardLayout'
 import {
   type LoggedInRoute,
   boardsRouter,
@@ -207,6 +208,7 @@ const taskDialogView = (
 /** A Board, with the Task the route names open in a dialog over it. */
 const boardWithTaskView = (
   model: Model,
+  layout: BoardLayout,
   isTaskShown: boolean,
   h: HtmlBuilder<Message>,
 ): Html =>
@@ -217,6 +219,7 @@ const boardWithTaskView = (
         slotId: 'board-page',
         model: model.boardPage,
         view: BoardPage.view,
+        viewInputs: { layout },
         toParentMessage: message => Message.GotBoardPageMessage({ message }),
       }),
       taskDialogView(model, isTaskShown, h),
@@ -258,7 +261,8 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
                       h,
                     ),
                   Boards: () => Boards.view(model, h),
-                  Board: () => boardWithTaskView(model, false, h),
+                  Board: ({ layout }) =>
+                    boardWithTaskView(model, layout, false, h),
                   BoardConfig: () =>
                     h.submodel({
                       slotId: 'board-config-page',
@@ -267,7 +271,8 @@ export const view = Submodel.defineView<Model, Message>((model, h) =>
                       toParentMessage: message =>
                         Message.GotBoardConfigPageMessage({ message }),
                     }),
-                  BoardTask: () => boardWithTaskView(model, true, h),
+                  BoardTask: ({ layout }) =>
+                    boardWithTaskView(model, layout, true, h),
                   Task: () =>
                     taskPageView(
                       model,

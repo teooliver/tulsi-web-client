@@ -3,6 +3,7 @@ import { Command } from 'foldkit'
 import { pushUrl } from 'foldkit/navigation'
 
 import { authorizedApi, catchApiError, toApiError } from '../../../api/client'
+import { BoardLayout } from '../../../domain/boardLayout'
 import { boardTaskRouter } from '../../../route'
 import { Message } from './message'
 
@@ -60,12 +61,16 @@ export const FetchUsers = Command.define('FetchUsers', {
   }).pipe(catchApiError(error => Message.FailedFetchUsers({ error }))),
 })
 
-/** Opens a Task over its Board, with its Task Reference in the URL. */
+/** Opens a Task over its Board, keeping the Board's layout, with its Task Reference in the URL. */
 export const NavigateToBoardTask = Command.define('NavigateToBoardTask', {
-  args: { boardId: Schema.String, reference: Schema.String },
+  args: {
+    boardId: Schema.String,
+    reference: Schema.String,
+    layout: BoardLayout,
+  },
   messages: [Message.CompletedNavigateToBoardTask],
-  execute: ({ boardId, reference }) =>
-    pushUrl(boardTaskRouter({ boardId, taskIdOrReference: reference })).pipe(
-      Effect.as(Message.CompletedNavigateToBoardTask()),
-    ),
+  execute: ({ boardId, reference, layout }) =>
+    pushUrl(
+      boardTaskRouter({ boardId, taskIdOrReference: reference, layout }),
+    ).pipe(Effect.as(Message.CompletedNavigateToBoardTask())),
 })

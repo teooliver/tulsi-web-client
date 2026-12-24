@@ -1,6 +1,8 @@
 declare const styles: {
   readonly "assignee": string;
+  readonly "assigneeHeading": string;
   readonly "backLink": string;
+  readonly "carriedRow": string;
   readonly "carriedTask": string;
   readonly "column": string;
   readonly "columnHeader": string;
@@ -13,9 +15,12 @@ declare const styles: {
   readonly "dismiss": string;
   readonly "dropPlaceholder": string;
   readonly "dropTargetColumn": string;
+  readonly "dropTargetListColumn": string;
   readonly "estimate": string;
+  readonly "estimateHeading": string;
   readonly "failedMove": string;
   readonly "failedMoveText": string;
+  readonly "ghostRow": string;
   readonly "ghostTask": string;
   readonly "header": string;
   readonly "headerActions": string;
@@ -25,10 +30,22 @@ declare const styles: {
   readonly "keyboardControlsButton": string;
   readonly "keyboardControlsPanel": string;
   readonly "keysCell": string;
+  readonly "layoutLink": string;
+  readonly "layoutSwitch": string;
   readonly "link": string;
+  readonly "listColumn": string;
+  readonly "listColumnHeader": string;
+  readonly "listColumns": string;
   readonly "noColumns": string;
+  readonly "noRows": string;
   readonly "noTasks": string;
   readonly "popoverBackdrop": string;
+  readonly "row": string;
+  readonly "rowContent": string;
+  readonly "rowDropPlaceholder": string;
+  readonly "rowHeadings": string;
+  readonly "rowTitle": string;
+  readonly "rows": string;
   readonly "shortcutHint": string;
   readonly "task": string;
   readonly "taskCount": string;
@@ -38,6 +55,7 @@ declare const styles: {
   readonly "taskTitle": string;
   readonly "tasks": string;
   readonly "title": string;
+  readonly "vacatedRow": string;
 };
 export = styles;
 

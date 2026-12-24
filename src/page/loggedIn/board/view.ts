@@ -7,9 +7,10 @@ import { Button, Popover } from '@foldkit/ui'
 import { type ApiError } from '../../../api/client'
 import { type Board, type Task, type User } from '../../../api/generated'
 import { type BoardColumn, byPosition } from '../../../domain/board'
+import { type BoardLayout } from '../../../domain/boardLayout'
 import { estimateText } from '../../../domain/estimate'
 import { findAssignee } from '../../../domain/task'
-import { boardConfigRouter, boardsRouter } from '../../../route'
+import { boardConfigRouter, boardRouter, boardsRouter } from '../../../route'
 import { loadFailedView, loadingView } from '../../../ui/notice'
 import * as RemoteData from '../../../ui/remoteData'
 import { Message } from './message'
@@ -17,6 +18,8 @@ import { FailedMove, Model } from './model'
 import * as NewTask from './newTask'
 import * as TaskDrag from './taskDrag'
 import styles from './view.module.css'
+
+export type ViewInputs = Readonly<{ layout: BoardLayout }>
 
 // TASK
 
@@ -60,11 +63,13 @@ const assigneeView = (
       ),
   })
 
-const taskContent = (
+type TaskContentView = (
   task: Task,
   users: ReadonlyArray<User>,
   h: HtmlBuilder<Message>,
-): ReadonlyArray<Html> => [
+) => ReadonlyArray<Html>
+
+const cardContent: TaskContentView = (task, users, h) => [
   h.div(
     [h.Class(styles.taskHeader)],
     [
@@ -79,12 +84,123 @@ const taskContent = (
   assigneeView(task, users, h),
 ]
 
+/** One line, or two on a phone. Each part keeps its place without the others. */
+const rowContent: TaskContentView = (task, users, h) => [
+  h.div(
+    [h.Class(styles.rowContent)],
+    [
+      h.span([h.Class(styles.taskReference)], [task.reference]),
+      h.span([h.Class(styles.rowTitle)], [task.title]),
+      assigneeView(task, users, h),
+      estimateBadgeView(task, h),
+    ],
+  ),
+]
+
+/**
+ * Names the parts of a Column's rows that don't explain themselves, in line
+ * with them. Hidden from screen readers, which hear the name in each row.
+ */
+const rowHeadingsView = (h: HtmlBuilder<Message>): Html =>
+  h.div(
+    [h.Class(styles.rowHeadings), h.AriaHidden(true)],
+    [
+      h.span([h.Class(styles.assigneeHeading)], ['Assignee']),
+      h.span([h.Class(styles.estimateHeading)], ['Estimate']),
+    ],
+  )
+
+// LAYOUT
+
+/**
+ * What sets the two layouts apart. Both draw the same Columns and Tasks, in
+ * the same order, so dragging works the same way in either.
+ */
+type LayoutParts = Readonly<{
+  taskContent: TaskContentView
+  headingsView: (h: HtmlBuilder<Message>) => Html
+  columns: string
+  column: string
+  dropTargetColumn: string
+  columnHeader: string
+  tasks: string
+  noTasks: string
+  task: string
+  carriedTask: string
+  ghostTask: string
+  dropPlaceholder: string
+  vacatedPlace: string
+}>
+
+const layoutParts: Readonly<Record<BoardLayout, LayoutParts>> = {
+  Columns: {
+    taskContent: cardContent,
+    headingsView: h => h.empty,
+    columns: styles.columns,
+    column: styles.column,
+    dropTargetColumn: styles.dropTargetColumn,
+    columnHeader: styles.columnHeader,
+    tasks: styles.tasks,
+    noTasks: styles.noTasks,
+    task: styles.task,
+    carriedTask: styles.carriedTask,
+    ghostTask: styles.ghostTask,
+    dropPlaceholder: styles.dropPlaceholder,
+    vacatedPlace: styles.task,
+  },
+  List: {
+    taskContent: rowContent,
+    headingsView: rowHeadingsView,
+    columns: styles.listColumns,
+    column: styles.listColumn,
+    dropTargetColumn: styles.dropTargetListColumn,
+    columnHeader: styles.listColumnHeader,
+    tasks: styles.rows,
+    noTasks: styles.noRows,
+    task: styles.row,
+    carriedTask: styles.carriedRow,
+    ghostTask: styles.ghostRow,
+    dropPlaceholder: styles.rowDropPlaceholder,
+    vacatedPlace: styles.vacatedRow,
+  },
+}
+
+const layoutChoices: ReadonlyArray<
+  Readonly<{ layout: BoardLayout; label: string }>
+> = [
+  { layout: 'Columns', label: 'Board' },
+  { layout: 'List', label: 'List' },
+]
+
+/** Links to the Board in each layout, so the choice is in the URL. */
+const layoutSwitchView = (
+  board: Board,
+  shownLayout: BoardLayout,
+  h: HtmlBuilder<Message>,
+): Html =>
+  h.nav(
+    [h.Class(styles.layoutSwitch), h.AriaLabel('Board layout')],
+    Array.map(layoutChoices, ({ layout, label }) =>
+      h.keyed('a')(
+        layout,
+        [
+          h.Href(boardRouter({ boardId: board.id, layout })),
+          h.Class(styles.layoutLink),
+          ...(layout === shownLayout ? [h.AriaCurrent('true')] : []),
+        ],
+        [label],
+      ),
+    ),
+  )
+
+// DRAGGABLE TASK
+
 const toTaskDragMessage = (message: TaskDrag.Message): Message =>
   Message.GotTaskDragMessage({ message })
 
 const taskView = (
-  taskDrag: TaskDrag.Model,
-  users: ReadonlyArray<User>,
+  model: Model,
+  layout: BoardLayout,
   columnId: string,
   task: Task,
   index: number,
@@ -97,37 +213,48 @@ const taskView = (
       h.Class(className),
       ...TaskDrag.taskAttributes(
         {
-          model: taskDrag,
+          model: model.taskDrag,
           task,
           columnId,
           index,
           toParentMessage: toTaskDragMessage,
-          openMessage: Message.SelectedTask({ reference: task.reference }),
+          openMessage: Message.SelectedTask({
+            reference: task.reference,
+            layout,
+          }),
         },
         h,
       ),
     ],
-    taskContent(task, users, h),
+    layoutParts[layout].taskContent(task, loadedUsers(model), h),
   )
 
 const taskSlotView = (
-  taskDrag: TaskDrag.Model,
-  users: ReadonlyArray<User>,
+  model: Model,
+  layout: BoardLayout,
   columnId: string,
   slot: TaskDrag.TaskSlot,
   h: HtmlBuilder<Message>,
-): Html =>
-  TaskDrag.TaskSlot.match(slot, {
+): Html => {
+  const parts = layoutParts[layout]
+  return TaskDrag.TaskSlot.match(slot, {
     Resting: ({ task, index }) =>
-      taskView(taskDrag, users, columnId, task, index, styles.task, h),
+      taskView(model, layout, columnId, task, index, parts.task, h),
     Carried: ({ task, index }) =>
-      taskView(taskDrag, users, columnId, task, index, styles.carriedTask, h),
+      taskView(model, layout, columnId, task, index, parts.carriedTask, h),
     DropPlaceholder: () =>
       h.keyed('li')('drop-placeholder', [
-        h.Class(styles.dropPlaceholder),
+        h.Class(parts.dropPlaceholder),
         h.AriaHidden(true),
       ]),
+    Vacated: ({ task }) =>
+      h.keyed('li')(
+        'vacated-place',
+        [h.Class(parts.vacatedPlace), h.AriaHidden(true)],
+        parts.taskContent(task, loadedUsers(model), h),
+      ),
   })
+}
 
 // COLUMN
 
@@ -136,46 +263,48 @@ const taskCountLabel = (tasks: ReadonlyArray<Task>): string =>
 
 const columnView = (
   model: Model,
+  layout: BoardLayout,
   boardColumns: ReadonlyArray<BoardColumn>,
   boardColumn: BoardColumn,
   h: HtmlBuilder<Message>,
 ): Html => {
   const { taskDrag } = model
   const { column, tasks } = boardColumn
-  const users = loadedUsers(model)
-  const slots = TaskDrag.taskSlots(taskDrag, boardColumns, boardColumn)
+  const parts = layoutParts[layout]
+  const slots = TaskDrag.taskSlots(taskDrag, layout, boardColumns, boardColumn)
 
   return h.keyed('li')(
     column.id,
     [
       h.Class(
         TaskDrag.isDropTarget(taskDrag, column.id)
-          ? styles.dropTargetColumn
-          : styles.column,
+          ? parts.dropTargetColumn
+          : parts.column,
       ),
     ],
     [
       h.header(
-        [h.Class(styles.columnHeader)],
+        [h.Class(parts.columnHeader)],
         [
           h.h2([h.Class(styles.columnName)], [column.name]),
           h.span(
             [h.Class(styles.taskCount), h.AriaLabel(taskCountLabel(tasks))],
             [`${tasks.length}`],
           ),
+          Array.isReadonlyArrayEmpty(tasks) ? h.empty : parts.headingsView(h),
         ],
       ),
       h.ul(
         [
-          h.Class(styles.tasks),
+          h.Class(parts.tasks),
           ...TaskDrag.columnAttributes(column.id, column.name),
         ],
         Array.map(slots, slot =>
-          taskSlotView(taskDrag, users, column.id, slot, h),
+          taskSlotView(model, layout, column.id, slot, h),
         ),
       ),
       Array.isReadonlyArrayEmpty(slots)
-        ? h.p([h.Class(styles.noTasks)], ['No Tasks'])
+        ? h.p([h.Class(parts.noTasks)], ['No Tasks'])
         : h.empty,
     ],
   )
@@ -199,6 +328,7 @@ const noColumnsView = (board: Board, h: HtmlBuilder<Message>): Html =>
 
 const columnsView = (
   model: Model,
+  layout: BoardLayout,
   board: Board,
   boardColumns: ReadonlyArray<BoardColumn>,
   h: HtmlBuilder<Message>,
@@ -207,9 +337,9 @@ const columnsView = (
     onEmpty: () => noColumnsView(board, h),
     onNonEmpty: sortedBoardColumns =>
       h.ol(
-        [h.Class(styles.columns), h.AriaLabel('Columns')],
+        [h.Class(layoutParts[layout].columns), h.AriaLabel('Columns')],
         Array.map(sortedBoardColumns, boardColumn =>
-          columnView(model, boardColumns, boardColumn, h),
+          columnView(model, layout, boardColumns, boardColumn, h),
         ),
       ),
   })
@@ -280,6 +410,7 @@ const controlsTable = (
 
 const keyboardControlsView = (
   keyboardControls: Popover.Model,
+  layout: BoardLayout,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.submodel({
@@ -316,7 +447,7 @@ const keyboardControlsView = (
                       controlsTable('Board shortcuts', boardShortcuts, h),
                       controlsTable(
                         'Moving Tasks with the keyboard',
-                        TaskDrag.keyboardControls,
+                        TaskDrag.keyboardControls(layout),
                         h,
                       ),
                     ],
@@ -383,6 +514,7 @@ const failedMoveView = (
 
 const loadedView = (
   model: Model,
+  layout: BoardLayout,
   board: Board,
   boardColumns: ReadonlyArray<BoardColumn>,
   h: HtmlBuilder<Message>,
@@ -405,7 +537,8 @@ const loadedView = (
           h.div(
             [h.Class(styles.headerActions)],
             [
-              keyboardControlsView(model.keyboardControls, h),
+              layoutSwitchView(board, layout, h),
+              keyboardControlsView(model.keyboardControls, layout, h),
               h.a(
                 [
                   h.Href(boardConfigRouter({ boardId: board.id })),
@@ -422,14 +555,14 @@ const loadedView = (
         onNone: () => h.empty,
         onSome: failedMove => failedMoveView(failedMove, h),
       }),
-      columnsView(model, board, boardColumns, h),
+      columnsView(model, layout, board, boardColumns, h),
       TaskDrag.ghostView(
         model.taskDrag,
         boardColumns,
         task =>
           h.div(
-            [h.Class(styles.ghostTask)],
-            taskContent(task, loadedUsers(model), h),
+            [h.Class(layoutParts[layout].ghostTask)],
+            layoutParts[layout].taskContent(task, loadedUsers(model), h),
           ),
         h,
       ),
@@ -447,18 +580,22 @@ const boardFailedView = (error: ApiError, h: HtmlBuilder<Message>): Html =>
     h,
   )
 
-export const view = Submodel.defineView<Model, Message>((model, h) =>
-  h.section(
-    [],
-    [
-      h.a([h.Href(boardsRouter()), h.Class(styles.backLink)], ['← All Boards']),
-      AsyncData.matchDataSplitEmpty(model.boardDetail.data, {
-        onIdle: () => h.empty,
-        onLoading: () => loadingView(model.boardDetail, 'Loading Board…', h),
-        onFailure: error => boardFailedView(error, h),
-        onData: ({ board, boardColumns }) =>
-          loadedView(model, board, boardColumns, h),
-      }),
-    ],
-  ),
+export const view = Submodel.defineView<Model, Message, ViewInputs>(
+  (model, { layout }, h) =>
+    h.section(
+      [],
+      [
+        h.a(
+          [h.Href(boardsRouter()), h.Class(styles.backLink)],
+          ['← All Boards'],
+        ),
+        AsyncData.matchDataSplitEmpty(model.boardDetail.data, {
+          onIdle: () => h.empty,
+          onLoading: () => loadingView(model.boardDetail, 'Loading Board…', h),
+          onFailure: error => boardFailedView(error, h),
+          onData: ({ board, boardColumns }) =>
+            loadedView(model, layout, board, boardColumns, h),
+        }),
+      ],
+    ),
 )

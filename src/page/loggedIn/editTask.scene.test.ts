@@ -338,10 +338,14 @@ describe('editing a Task', () => {
       given(
         withTaskLoaded(
           changeRoute(
-            init(AppRoute.Board({ boardId: roadmap.id }), adaSession),
+            init(
+              AppRoute.Board({ boardId: roadmap.id, layout: 'Columns' }),
+              adaSession,
+            ),
             AppRoute.BoardTask({
               boardId: roadmap.id,
               taskIdOrReference: task.id,
+              layout: 'Columns',
             }),
           ).model,
         ),

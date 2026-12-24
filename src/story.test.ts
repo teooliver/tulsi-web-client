@@ -125,13 +125,25 @@ describe('restoring a Session', () => {
       restoredSession,
     )
     expect(restored.model._tag === 'LoggedIn' && restored.model.route).toEqual(
-      AppRoute.Board({ boardId: roadmap.id }),
+      AppRoute.Board({ boardId: roadmap.id, layout: 'Columns' }),
     )
     expect(commandNames(restored)).toEqual([
       FetchBoard.name,
       WaitBeforeBoardLoadingNotice.name,
       FetchUsers.name,
     ])
+  })
+
+  test('a restored Session keeps the layout of the Board', () => {
+    const restored = update(
+      Restoring({
+        route: AppRoute.Board({ boardId: roadmap.id, layout: 'List' }),
+      }),
+      restoredSession,
+    )
+    expect(restored.model._tag === 'LoggedIn' && restored.model.route).toEqual(
+      AppRoute.Board({ boardId: roadmap.id, layout: 'List' }),
+    )
   })
 
   test('a restored Session on a Task over its Board fetches both', () => {
