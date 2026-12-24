@@ -102,15 +102,15 @@
   min-width: 2rem;
 }
 
-.iconButton:hover:not(:disabled),
-.textButton:hover:not(:disabled) {
+.iconButton:hover:not([data-disabled]),
+.textButton:hover:not([data-disabled]) {
   color: var(--color-text);
   background: var(--color-background);
 }
 
-.iconButton:disabled,
-.textButton:disabled,
-.deleteButton:disabled {
+.iconButton[data-disabled],
+.textButton[data-disabled],
+.deleteButton[data-disabled] {
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -126,7 +126,7 @@
   cursor: pointer;
 }
 
-.deleteButton:hover:not(:disabled),
+.deleteButton:hover:not([data-disabled]),
 .deleteButton:focus-visible {
   border-color: var(--color-danger);
 }
@@ -184,7 +184,7 @@
   cursor: pointer;
 }
 
-.confirmDeleteButton:disabled {
+.confirmDeleteButton[data-disabled] {
   opacity: 0.5;
   cursor: not-allowed;
 }

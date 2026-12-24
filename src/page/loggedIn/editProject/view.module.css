@@ -18,7 +18,7 @@
   cursor: pointer;
 }
 
-.deleteButton:hover:not(:disabled),
+.deleteButton:hover:not([data-disabled]),
 .deleteButton:focus-visible {
   border-color: var(--color-danger);
 }
@@ -34,8 +34,8 @@
   cursor: pointer;
 }
 
-.deleteButton:disabled,
-.confirmDeleteButton:disabled {
+.deleteButton[data-disabled],
+.confirmDeleteButton[data-disabled] {
   opacity: 0.5;
   cursor: not-allowed;
 }
