@@ -18,6 +18,7 @@ import { DragAndDrop } from '@foldkit/ui'
 
 import { Task } from '../../../api/generated'
 import { type BoardColumn, findTaskPlacement } from '../../../domain/board'
+import { type BoardLayout } from '../../../domain/boardLayout'
 
 // MODEL
 
@@ -96,9 +97,9 @@ const moveToNeighbouringColumn = (
   )
 
 /**
- * Columns sit side by side, so Left and Right carry a Task to the neighbouring
- * Column instead of moving it within its Column. Every other Message goes to
- * DragAndDrop unchanged.
+ * Left and Right carry a Task to the neighbouring Column instead of moving it
+ * within its Column, whether the Columns sit side by side or above each other.
+ * Every other Message goes to DragAndDrop unchanged.
  */
 export const update = (model: Model, message: Message): UpdateReturn =>
   Match.value(message).pipe(
@@ -130,16 +131,35 @@ export type KeyboardControl = Readonly<{
   action: string
 }>
 
+type ColumnMoves = Readonly<{
+  previousOrNext: string
+  nextOrPrevious: string
+}>
+
+/** Where a Task goes when it moves between Columns, as each layout shows it. */
+const columnMoves: Readonly<Record<BoardLayout, ColumnMoves>> = {
+  Columns: {
+    previousOrNext: 'Move it to the previous or next Column',
+    nextOrPrevious: 'Move it to the next or previous Column',
+  },
+  List: {
+    previousOrNext: 'Move it to the Column above or below',
+    nextOrPrevious: 'Move it to the Column below or above',
+  },
+}
+
 /** The keys for moving a Task without a pointer, as shown to people. */
-export const keyboardControls: ReadonlyArray<KeyboardControl> = [
+export const keyboardControls = (
+  layout: BoardLayout,
+): ReadonlyArray<KeyboardControl> => [
   { keys: ['Enter'], action: 'Open a Task' },
   { keys: ['Space'], action: 'Pick up a Task' },
   { keys: ['Space', 'Enter'], action: 'Drop it' },
   { keys: ['↑', '↓'], action: 'Move it within its Column' },
-  { keys: ['←', '→'], action: 'Move it to the previous or next Column' },
+  { keys: ['←', '→'], action: columnMoves[layout].previousOrNext },
   {
     keys: ['Tab', 'Shift+Tab'],
-    action: 'Move it to the next or previous Column',
+    action: columnMoves[layout].nextOrPrevious,
   },
   { keys: ['Esc'], action: 'Cancel and put it back' },
 ]
@@ -148,12 +168,13 @@ export const keyboardControls: ReadonlyArray<KeyboardControl> = [
  * One entry of a Column's Task list while Tasks can be dragged.
  * `Resting` is a Task in its place. `Carried` is the Task being moved with the
  * keyboard, shown where it would land. `DropPlaceholder` marks where a pointer
- * drag would land.
+ * drag would land. `Vacated` holds the place a pointer drag took the Task from.
  */
 export const TaskSlot = defineTaggedUnion({
   Resting: { task: Task, index: Schema.Number },
   Carried: { task: Task, index: Schema.Number },
   DropPlaceholder: {},
+  Vacated: { task: Task },
 })
 export type TaskSlot = typeof TaskSlot.Type
 
@@ -175,9 +196,31 @@ const isTargetColumn = (model: Model, columnId: string): boolean =>
     target => target.containerId === columnId,
   )
 
+/**
+ * In a list, Columns are above each other, so closing the gap a dragged Task
+ * leaves would shift the Columns below it away from the pointer. The Task's
+ * place is held there instead. Side by side, the gap closes.
+ */
+const holdVacatedPlace = (
+  model: Model,
+  layout: BoardLayout,
+  boardColumn: BoardColumn,
+  draggedTaskId: string,
+): Option.Option<Readonly<{ task: Task; index: number }>> =>
+  layout === 'List' && model.dragState._tag === 'Dragging'
+    ? Option.map(
+        Array.findFirstWithIndex(
+          boardColumn.tasks,
+          task => task.id === draggedTaskId,
+        ),
+        ([task, index]) => ({ task, index }),
+      )
+    : Option.none()
+
 /** The Task list of one Column, with the dragged Task shown where it would land. */
 export const taskSlots = (
   model: Model,
+  layout: BoardLayout,
   boardColumns: ReadonlyArray<BoardColumn>,
   boardColumn: BoardColumn,
 ): ReadonlyArray<TaskSlot> => {
@@ -193,8 +236,21 @@ export const taskSlots = (
         Array.filter(boardColumn.tasks, task => task.id !== draggedTaskId),
       )
 
+      const withVacatedPlace = (
+        nextSlots: ReadonlyArray<TaskSlot>,
+        toIndex: (vacatedIndex: number) => number,
+      ): ReadonlyArray<TaskSlot> =>
+        Option.match(
+          holdVacatedPlace(model, layout, boardColumn, draggedTaskId),
+          {
+            onNone: () => nextSlots,
+            onSome: ({ task, index }) =>
+              insertSlot(nextSlots, toIndex(index), TaskSlot.Vacated({ task })),
+          },
+        )
+
       if (!isTargetColumn(model, boardColumn.column.id)) {
-        return slots
+        return withVacatedPlace(slots, vacatedIndex => vacatedIndex)
       }
 
       const targetIndex = Option.match(DragAndDrop.maybeDropTarget(model), {
@@ -212,7 +268,11 @@ export const taskSlots = (
         },
       )
 
-      return insertSlot(slots, targetIndex, landingSlot)
+      return withVacatedPlace(
+        insertSlot(slots, targetIndex, landingSlot),
+        vacatedIndex =>
+          targetIndex <= vacatedIndex ? vacatedIndex + 1 : vacatedIndex,
+      )
     },
   })
 }

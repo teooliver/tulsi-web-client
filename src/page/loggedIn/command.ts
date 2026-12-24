@@ -3,6 +3,7 @@ import { Command } from 'foldkit'
 import { pushUrl, replaceUrl } from 'foldkit/navigation'
 
 import { authorizedApi, catchApiError } from '../../api/client'
+import { BoardLayout } from '../../domain/boardLayout'
 import { ShownTasks } from '../../domain/shownTasks'
 import { boardRouter, boardsRouter, projectRouter } from '../../route'
 import { waitBeforeLoadingNotice } from '../../ui/remoteData'
@@ -47,10 +48,10 @@ export const WaitBeforeProjectsLoadingNotice = Command.define(
 )
 
 export const NavigateToBoard = Command.define('NavigateToBoard', {
-  args: { boardId: Schema.String },
+  args: { boardId: Schema.String, layout: BoardLayout },
   messages: [Message.CompletedNavigateToBoard],
-  execute: ({ boardId }) =>
-    pushUrl(boardRouter({ boardId })).pipe(
+  execute: ({ boardId, layout }) =>
+    pushUrl(boardRouter({ boardId, layout })).pipe(
       Effect.as(Message.CompletedNavigateToBoard()),
     ),
 })

@@ -3,6 +3,7 @@ import { AsyncData } from 'foldkit'
 import {
   Command,
   Mount,
+  Subscription,
   all,
   change,
   click,
@@ -19,11 +20,12 @@ import {
   submit,
   text,
   type,
+  withViewInputs,
 } from 'foldkit/scene'
 import { modifyFields } from 'foldkit/struct'
 import { describe, test } from 'vitest'
 
-import { Animation, Combobox, Dialog, Popover } from '@foldkit/ui'
+import { Animation, Combobox, Dialog, DragAndDrop, Popover } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
 import { Task, type User } from '../../../api/generated'
@@ -45,7 +47,7 @@ import {
   FetchBoard,
   WaitBeforeBoardLoadingNotice,
 } from '../boardDetail/command'
-import { FetchUsers, NavigateToBoardTask } from './command'
+import { FetchUsers, MoveTask, NavigateToBoardTask } from './command'
 import { Message } from './message'
 import { FailedMove, type Model, init } from './model'
 import * as NewTask from './newTask'
@@ -56,9 +58,12 @@ import {
 } from './newTask/command'
 import * as TaskDrag from './taskDrag'
 import { update as boardUpdate, load, showSavedTask } from './update'
-import { view } from './view'
+import { view as boardView } from './view'
 
 const update = (model: Model, message: Message) => boardUpdate(model, message)
+
+const viewIn = withViewInputs(boardView, { layout: 'Columns' })
+const view = viewIn()
 
 const withBoardDetail = (boardDetail: BoardDetail.Model): Model =>
   modifyFields(init(), { boardDetail: () => boardDetail })
@@ -178,7 +183,11 @@ describe('board page', () => {
       given(loadedRoadmap),
       click(role('option', { name: /Write the spec/ })),
       Command.expectExact(
-        NavigateToBoardTask({ boardId: roadmap.id, reference: 'LNCH-1' }),
+        NavigateToBoardTask({
+          boardId: roadmap.id,
+          reference: 'LNCH-1',
+          layout: 'Columns',
+        }),
       ),
       Command.resolve(
         NavigateToBoardTask,
@@ -444,6 +453,304 @@ describe('the Assignee on a card', () => {
       expect(role('option', { name: /Write the spec/ })).toExist(),
       expectAll(assignees).toHaveCount(0),
       expect(role('alert')).not.toExist(),
+    )
+  })
+})
+
+describe('a Board as a list', () => {
+  const list = { update, view: viewIn({ layout: 'List' }) }
+
+  const withUsers = (model: Model): Model =>
+    modifyFields(model, {
+      users: () =>
+        RemoteData.unkeyed<ReadonlyArray<User>>(
+          AsyncData.Success({ data: [ada, grace] }),
+        ),
+    })
+
+  const writeSpecRow = role('option', { name: /Write the spec/ })
+  const toDoRows = role('listbox', { name: 'To do' })
+  const inProgressRows = role('listbox', { name: 'In progress' })
+
+  const dragged = (message: TaskDrag.Message) =>
+    Subscription.emit(Message.GotTaskDragMessage({ message }))
+
+  const pointerOver = (columnId: string, index: number) =>
+    dragged(
+      TaskDrag.Message.MovedPointer({
+        screenX: 100,
+        screenY: 300,
+        clientX: 100,
+        clientY: 300,
+        maybeDropTarget: Option.some({ containerId: columnId, index }),
+      }),
+    )
+
+  const draggingWriteSpecOnRoadmap = modifyFields(loadedRoadmap, {
+    taskDrag: () => draggingWriteSpec,
+  })
+
+  const savedMove = Command.resolve(
+    MoveTask,
+    Message.SucceededMoveTask({ task: writeSpec }),
+  )
+
+  test('the switch links to both layouts and marks the shown one', () => {
+    const switchLink = (name: string) => role('link', { name })
+    scene(
+      { update, view },
+      given(loadedRoadmap),
+      inside(
+        role('navigation', { name: 'Board layout' }),
+        expect(switchLink('Board')).toHaveAttr('aria-current', 'true'),
+        expect(switchLink('List')).not.toHaveAttr('aria-current'),
+        expect(switchLink('List')).toHaveAttr(
+          'href',
+          `/boards/${roadmap.id}?view=list`,
+        ),
+      ),
+    )
+    scene(
+      list,
+      given(loadedRoadmap),
+      inside(
+        role('navigation', { name: 'Board layout' }),
+        expect(switchLink('List')).toHaveAttr('aria-current', 'true'),
+        expect(switchLink('Board')).not.toHaveAttr('aria-current'),
+        expect(switchLink('Board')).toHaveAttr('href', `/boards/${roadmap.id}`),
+      ),
+    )
+  })
+
+  test('shows every Column in Position order, with its Tasks as rows', () => {
+    scene(
+      list,
+      given(
+        withUsers(
+          withBoardDetail(
+            RemoteData.loaded(roadmap.id, {
+              board: roadmap,
+              boardColumns: [
+                inProgress,
+                {
+                  ...toDo,
+                  tasks: [{ ...assignedWriteSpec, estimate: 3 }, buildSidebar],
+                },
+              ],
+            }),
+          ),
+        ),
+      ),
+      expect(role('list', { name: 'Columns' })).toHaveText(
+        /^To do.*Write the spec.*Build the sidebar.*In progress.*No Tasks/,
+      ),
+      expect(label('2 Tasks')).toHaveText('2'),
+      expect(label('0 Tasks')).toHaveText('0'),
+      inside(
+        writeSpecRow,
+        expect(text('LNCH-1')).toExist(),
+        expect(role('img', { name: 'Assignee: Grace' })).toHaveText('Grace'),
+        expect(role('img', { name: 'Estimate: 3 points' })).toHaveText('3'),
+      ),
+      expect(role('option', { name: /Build the sidebar/ })).toHaveText(
+        'LNCH-2Build the sidebar',
+      ),
+    )
+  })
+
+  test('shows the Tasks without names when the Users cannot be loaded', () => {
+    scene(
+      list,
+      given(
+        update(
+          load(
+            withBoardDetail(
+              RemoteData.loaded(roadmap.id, {
+                board: roadmap,
+                boardColumns: [{ ...toDo, tasks: [assignedWriteSpec] }],
+              }),
+            ),
+            roadmap.id,
+          ).model,
+          Message.FailedFetchUsers({ error: ApiError.ServerError() }),
+        ).model,
+      ),
+      expect(writeSpecRow).toExist(),
+      expect(role('img', { name: /Assignee/ })).not.toExist(),
+      expect(role('alert')).not.toExist(),
+    )
+  })
+
+  test('names the parts of the rows in each Column that has Tasks', () => {
+    const headings = all.text(/^(Assignee|Estimate)$/)
+    scene(list, given(loadedRoadmap), expectAll(headings).toHaveCount(2))
+    scene(
+      list,
+      given(
+        withBoardDetail(
+          RemoteData.loaded(roadmap.id, {
+            board: roadmap,
+            boardColumns: [toDo, { ...inProgress, tasks: [assignedWriteSpec] }],
+          }),
+        ),
+      ),
+      expectAll(headings).toHaveCount(4),
+    )
+    scene(
+      { update, view },
+      given(loadedRoadmap),
+      expectAll(headings).toHaveCount(0),
+    )
+  })
+
+  test('opens a Task over the list', () => {
+    scene(
+      list,
+      given(loadedRoadmap),
+      click(writeSpecRow),
+      Command.expectExact(
+        NavigateToBoardTask({
+          boardId: roadmap.id,
+          reference: 'LNCH-1',
+          layout: 'List',
+        }),
+      ),
+      Command.resolve(
+        NavigateToBoardTask,
+        Message.CompletedNavigateToBoardTask(),
+      ),
+    )
+  })
+
+  test('describes the keys as moving between Columns above and below', () => {
+    scene(
+      list,
+      given(loadedRoadmap),
+      click(role('button', { name: 'Keyboard controls' })),
+      Mount.resolve(
+        Popover.AnchorPopover,
+        Popover.Message.CompletedAnchorPopover(),
+      ),
+      Mount.resolve(
+        Popover.PortalPopoverBackdrop,
+        Popover.Message.CompletedPortalPopoverBackdrop(),
+      ),
+      expect(role('row', { name: /← or →/ })).toContainText(
+        'Move it to the Column above or below',
+      ),
+      expect(role('row', { name: /Tab or Shift\+Tab/ })).toContainText(
+        'Move it to the Column below or above',
+      ),
+    )
+  })
+
+  test('points to Config when the Board has no Columns', () => {
+    scene(
+      list,
+      given(
+        withBoardDetail(
+          RemoteData.loaded(roadmap.id, { board: roadmap, boardColumns: [] }),
+        ),
+      ),
+      expect(text(/This Board has no Columns yet\./)).toExist(),
+      expect(role('link', { name: 'Add Columns in Config' })).toExist(),
+    )
+  })
+
+  test('a Task dropped lower in its Column changes its Position', () => {
+    scene(
+      list,
+      given(draggingWriteSpecOnRoadmap),
+      pointerOver(toDo.column.id, 1),
+      dragged(TaskDrag.Message.ReleasedPointer()),
+      Command.expectExact(
+        MoveTask({
+          taskId: writeSpec.id,
+          fromColumnId: toDo.column.id,
+          fromIndex: 0,
+          toColumnId: toDo.column.id,
+          maybeBeforeTaskId: Option.none(),
+        }),
+      ),
+      savedMove,
+      expect(toDoRows).toHaveText(/Build the sidebar.*Write the spec/),
+    )
+  })
+
+  test('a Task dropped on a Column with no Tasks moves there', () => {
+    scene(
+      list,
+      given(draggingWriteSpecOnRoadmap),
+      expect(text('No Tasks')).toExist(),
+      pointerOver(inProgress.column.id, 0),
+      expect(text('No Tasks')).not.toExist(),
+      dragged(TaskDrag.Message.ReleasedPointer()),
+      Command.expectExact(
+        MoveTask({
+          taskId: writeSpec.id,
+          fromColumnId: toDo.column.id,
+          fromIndex: 0,
+          toColumnId: inProgress.column.id,
+          maybeBeforeTaskId: Option.none(),
+        }),
+      ),
+      savedMove,
+      inside(inProgressRows, expect(writeSpecRow).toExist()),
+      expectAll(all.label('1 Task')).toHaveCount(2),
+    )
+  })
+
+  test('the keyboard carries a Task to the Column below', () => {
+    scene(
+      list,
+      given(loadedRoadmap),
+      keydown(writeSpecRow, ' '),
+      dragged(TaskDrag.Message.PressedArrowKey({ direction: 'Right' })),
+      Command.resolve(
+        DragAndDrop.ResolveKeyboardMove,
+        TaskDrag.Message.CompletedResolveKeyboardMove({
+          targetContainerId: inProgress.column.id,
+          targetIndex: 0,
+        }),
+      ),
+      Command.resolve(
+        DragAndDrop.FocusItem,
+        TaskDrag.Message.CompletedFocusItem(),
+      ),
+      inside(inProgressRows, expect(writeSpecRow).toExist()),
+      dragged(TaskDrag.Message.ConfirmedKeyboardDrop()),
+      Command.resolve(
+        DragAndDrop.FocusItem,
+        TaskDrag.Message.CompletedFocusItem(),
+      ),
+      savedMove,
+      inside(inProgressRows, expect(writeSpecRow).toExist()),
+    )
+  })
+
+  test('a Move that cannot be saved puts the Task back and says so', () => {
+    scene(
+      list,
+      given(draggingWriteSpecOnRoadmap),
+      pointerOver(inProgress.column.id, 0),
+      dragged(TaskDrag.Message.ReleasedPointer()),
+      Command.resolve(
+        MoveTask,
+        Message.FailedMoveTask({
+          taskId: writeSpec.id,
+          fromColumnId: toDo.column.id,
+          fromIndex: 0,
+          error: ApiError.ServerError(),
+        }),
+      ),
+      Command.resolve(
+        DragAndDrop.FocusItem,
+        TaskDrag.Message.CompletedFocusItem(),
+      ),
+      expect(role('alert')).toContainText(
+        '"Write the spec" could not be moved, so it is back in To do.',
+      ),
+      expect(toDoRows).toHaveText(/Write the spec.*Build the sidebar/),
     )
   })
 })

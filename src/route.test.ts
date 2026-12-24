@@ -3,7 +3,13 @@ import { fromString } from 'foldkit/url'
 import { describe, expect, test } from 'vitest'
 
 import { ALL_TASKS } from './domain/shownTasks'
-import { AppRoute, projectRouter, urlToAppRoute } from './route'
+import {
+  AppRoute,
+  boardRouter,
+  boardTaskRouter,
+  projectRouter,
+  urlToAppRoute,
+} from './route'
 import { roadmap, toDo } from './testing/fixture'
 
 const routeOf = (raw: string): AppRoute =>
@@ -16,7 +22,9 @@ const routeOf = (raw: string): AppRoute =>
 
 describe('board routes', () => {
   test('a Board', () => {
-    expect(routeOf('/boards/b1')).toEqual(AppRoute.Board({ boardId: 'b1' }))
+    expect(routeOf('/boards/b1')).toEqual(
+      AppRoute.Board({ boardId: 'b1', layout: 'Columns' }),
+    )
   })
 
   test('a Board config', () => {
@@ -27,8 +35,61 @@ describe('board routes', () => {
 
   test('a Task over its Board', () => {
     expect(routeOf('/boards/b1/tasks/t1')).toEqual(
-      AppRoute.BoardTask({ boardId: 'b1', taskIdOrReference: 't1' }),
+      AppRoute.BoardTask({
+        boardId: 'b1',
+        taskIdOrReference: 't1',
+        layout: 'Columns',
+      }),
     )
+  })
+
+  test('a Board as a list, on its own and under a Task', () => {
+    expect(routeOf('/boards/b1?view=list')).toEqual(
+      AppRoute.Board({ boardId: 'b1', layout: 'List' }),
+    )
+    expect(routeOf('/boards/b1/tasks/t1?view=list')).toEqual(
+      AppRoute.BoardTask({
+        boardId: 'b1',
+        taskIdOrReference: 't1',
+        layout: 'List',
+      }),
+    )
+  })
+
+  test('a missing or invalid layout shows the Columns side by side', () => {
+    for (const search of ['?view=', '?view=table', '?view', '?other=list']) {
+      expect(routeOf(`/boards/b1${search}`)).toEqual(
+        AppRoute.Board({ boardId: 'b1', layout: 'Columns' }),
+      )
+      expect(routeOf(`/boards/b1/tasks/t1${search}`)).toEqual(
+        AppRoute.BoardTask({
+          boardId: 'b1',
+          taskIdOrReference: 't1',
+          layout: 'Columns',
+        }),
+      )
+    }
+  })
+
+  test('a link names the layout only when it is a list', () => {
+    expect(boardRouter({ boardId: 'b1', layout: 'Columns' })).toBe('/boards/b1')
+    expect(boardRouter({ boardId: 'b1', layout: 'List' })).toBe(
+      '/boards/b1?view=list',
+    )
+    expect(
+      boardTaskRouter({
+        boardId: 'b1',
+        taskIdOrReference: 'WEB-42',
+        layout: 'Columns',
+      }),
+    ).toBe('/boards/b1/tasks/WEB-42')
+    expect(
+      boardTaskRouter({
+        boardId: 'b1',
+        taskIdOrReference: 'WEB-42',
+        layout: 'List',
+      }),
+    ).toBe('/boards/b1/tasks/WEB-42?view=list')
   })
 })
 

@@ -332,7 +332,10 @@ describe('new Board', () => {
 describe('board config', () => {
   test('moving to a Board config loads it', () => {
     const changeRoute_ = changeRoute(
-      init(AppRoute.Board({ boardId: roadmap.id }), adaSession),
+      init(
+        AppRoute.Board({ boardId: roadmap.id, layout: 'Columns' }),
+        adaSession,
+      ),
       AppRoute.BoardConfig({ boardId: roadmap.id }),
     )
     expect(changeRoute_.model.boardConfigPage.boardDetail).toEqual(
@@ -347,7 +350,7 @@ describe('board config', () => {
   test('going back to the Board from its config fetches the Board again', () => {
     const changeRoute_ = changeRoute(
       init(AppRoute.BoardConfig({ boardId: roadmap.id }), adaSession),
-      AppRoute.Board({ boardId: roadmap.id }),
+      AppRoute.Board({ boardId: roadmap.id, layout: 'Columns' }),
     )
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoard.name,
@@ -361,7 +364,7 @@ describe('board', () => {
   test('moving to a Board loads it', () => {
     const changeRoute_ = changeRoute(
       init(AppRoute.Boards(), adaSession),
-      AppRoute.Board({ boardId: roadmap.id }),
+      AppRoute.Board({ boardId: roadmap.id, layout: 'Columns' }),
     )
     expect(changeRoute_.model.boardPage.boardDetail).toEqual(
       RemoteData.loading(roadmap.id),
@@ -383,7 +386,7 @@ describe('board', () => {
     })
     const changeRoute_ = changeRoute(
       shownRoadmap,
-      AppRoute.Board({ boardId: roadmap.id }),
+      AppRoute.Board({ boardId: roadmap.id, layout: 'Columns' }),
     )
     expect(changeRoute_.model.boardPage.boardDetail.data).toEqual(
       AsyncData.Refreshing({ data: { board: roadmap, boardColumns: [] } }),
@@ -400,7 +403,7 @@ describe('board', () => {
     })
     const changeRoute_ = changeRoute(
       shownRoadmap,
-      AppRoute.Board({ boardId: 'another-board' }),
+      AppRoute.Board({ boardId: 'another-board', layout: 'Columns' }),
     )
     expect(changeRoute_.model.boardPage.boardDetail).toEqual(
       RemoteData.loading('another-board'),
@@ -409,10 +412,11 @@ describe('board', () => {
 })
 
 describe('task', () => {
-  const onRoadmap = AppRoute.Board({ boardId: roadmap.id })
+  const onRoadmap = AppRoute.Board({ boardId: roadmap.id, layout: 'Columns' })
   const onWriteSpec = AppRoute.BoardTask({
     boardId: roadmap.id,
     taskIdOrReference: writeSpec.id,
+    layout: 'Columns',
   })
 
   const commandNames = (result: {
@@ -450,6 +454,54 @@ describe('task', () => {
       WaitBeforeTaskLoadingNotice.name,
       Dialog.ShowDialog.name,
     ])
+  })
+
+  test('switching the layout fetches nothing, also behind a Task', () => {
+    const asList = changeRoute(
+      init(onRoadmap, adaSession),
+      AppRoute.Board({ boardId: roadmap.id, layout: 'List' }),
+    )
+    expect(commandNames(asList)).toEqual([])
+
+    const opened = changeRoute(init(onRoadmap, adaSession), onWriteSpec)
+    const openedAsList = changeRoute(
+      opened.model,
+      AppRoute.BoardTask({
+        boardId: roadmap.id,
+        taskIdOrReference: writeSpec.id,
+        layout: 'List',
+      }),
+    )
+    expect(openedAsList.model.taskDialog.isOpen).toBe(true)
+    expect(commandNames(openedAsList)).not.toContain(FetchBoard.name)
+    expect(commandNames(openedAsList)).not.toContain(FetchTask.name)
+  })
+
+  test('closing a Task opened from the list goes back to the list', () => {
+    const onList = AppRoute.Board({ boardId: roadmap.id, layout: 'List' })
+    const onWriteSpecOverList = AppRoute.BoardTask({
+      boardId: roadmap.id,
+      taskIdOrReference: writeSpec.id,
+      layout: 'List',
+    })
+    story(
+      update,
+      given(changeRoute(init(onList, adaSession), onWriteSpecOverList).model),
+      message(
+        Message.GotTaskDialogMessage({
+          message: Dialog.Message.RequestedClose(),
+        }),
+      ),
+      Command.expectExact(
+        Dialog.CloseDialog,
+        NavigateToBoard({ boardId: roadmap.id, layout: 'List' }),
+      ),
+      Command.resolve(
+        Dialog.CloseDialog,
+        Dialog.Message.CompletedCloseDialog(),
+      ),
+      Command.resolve(NavigateToBoard, Message.CompletedNavigateToBoard()),
+    )
   })
 
   test('opening the Task on its own page keeps the fetched Task', () => {
@@ -503,7 +555,11 @@ describe('a saved Task', () => {
 
   const onRoadmapWithWriteSpec = modifyFields(
     init(
-      AppRoute.BoardTask({ boardId: roadmap.id, taskIdOrReference: inToDo.id }),
+      AppRoute.BoardTask({
+        boardId: roadmap.id,
+        taskIdOrReference: inToDo.id,
+        layout: 'Columns',
+      }),
       adaSession,
     ),
     {
@@ -663,7 +719,30 @@ describe('a deleted Task', () => {
           ),
         ).toEqual(Option.some([0]))
       }),
-      Command.expectExact(NavigateToBoard({ boardId: roadmap.id })),
+      Command.expectExact(
+        NavigateToBoard({ boardId: roadmap.id, layout: 'Columns' }),
+      ),
+      Command.resolve(NavigateToBoard, Message.CompletedNavigateToBoard()),
+    )
+  })
+
+  test('goes back to the list when it was open over the list', () => {
+    story(
+      update,
+      given(
+        modifyFields(onWriteSpecPage, {
+          route: () =>
+            AppRoute.BoardTask({
+              boardId: roadmap.id,
+              taskIdOrReference: inToDo.id,
+              layout: 'List',
+            }),
+        }),
+      ),
+      message(deleted(Option.some(roadmap.id))),
+      Command.expectExact(
+        NavigateToBoard({ boardId: roadmap.id, layout: 'List' }),
+      ),
       Command.resolve(NavigateToBoard, Message.CompletedNavigateToBoard()),
     )
   })

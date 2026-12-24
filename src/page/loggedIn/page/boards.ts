@@ -3,6 +3,7 @@ import { AsyncData } from 'foldkit'
 import { Html, HtmlBuilder } from 'foldkit/html'
 
 import { type Board } from '../../../api/generated'
+import { DEFAULT_BOARD_LAYOUT } from '../../../domain/boardLayout'
 import { boardRouter } from '../../../route'
 import { failedView, loadingView, statusView } from '../../../ui/notice'
 import { Message } from '../message'
@@ -18,7 +19,12 @@ const boardView = (board: Board, h: HtmlBuilder<Message>): Html =>
     [],
     [
       h.a(
-        [h.Href(boardRouter({ boardId: board.id })), h.Class(styles.boardLink)],
+        [
+          h.Href(
+            boardRouter({ boardId: board.id, layout: DEFAULT_BOARD_LAYOUT }),
+          ),
+          h.Class(styles.boardLink),
+        ],
         [
           h.h2([h.Class(styles.boardName)], [board.name]),
           String.isNonEmpty(board.description)
