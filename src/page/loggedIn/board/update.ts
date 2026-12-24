@@ -1,4 +1,4 @@
-import { Array, Option, pipe } from 'effect'
+import { Array, Option, Result, pipe } from 'effect'
 import { Command, Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
@@ -18,8 +18,9 @@ import {
   taskBelow,
 } from '../../../domain/board'
 import { overlayFolds } from '../../../ui/overlay'
+import * as RemoteData from '../../../ui/remoteData'
 import * as BoardDetail from '../boardDetail'
-import { MoveTask, NavigateToBoardTask } from './command'
+import { FetchUsers, MoveTask, NavigateToBoardTask } from './command'
 import { Message } from './message'
 import { FailedMove, Model } from './model'
 import * as NewTask from './newTask'
@@ -31,8 +32,13 @@ type DroppedTask = typeof TaskDrag.OutMessage.DroppedTask.Type
 
 // LOAD
 
-/** Starts showing a Board: fetches it with its Columns and their Tasks. */
-export const load = (model: Model, boardId: string): LoadReturn =>
+/** Fetches the Users. Those already loaded stay meanwhile. */
+const loadUsers = (model: Model): LoadReturn => ({
+  model: modifyFields(model, { users: RemoteData.reload }),
+  commands: [FetchUsers()],
+})
+
+const loadBoardDetail = (model: Model, boardId: string): LoadReturn =>
   Update.foldChildInit(BoardDetail.load(model.boardDetail, boardId), {
     toParentModel: boardDetail =>
       modifyFields(model, {
@@ -42,6 +48,16 @@ export const load = (model: Model, boardId: string): LoadReturn =>
       }),
     toParentMessage: message => Message.GotBoardDetailMessage({ message }),
   })
+
+/**
+ * Starts showing a Board: fetches it with its Columns and their Tasks, and the
+ * Users, to name the Tasks' Assignees.
+ */
+export const load = (model: Model, boardId: string): LoadReturn =>
+  Update.combine(model, [
+    stepModel => loadBoardDetail(stepModel, boardId),
+    loadUsers,
+  ])
 
 // MOVE
 
@@ -266,7 +282,8 @@ export const update = (model: Model, message: Message) =>
 
     CompletedNavigateToBoardTask: () => ({ model }),
 
-    ClickedRetryFetchBoard: () => retryBoardDetail(model),
+    ClickedRetryFetchBoard: () =>
+      Update.combine(model, [retryBoardDetail, loadUsers]),
 
     GotBoardDetailMessage: ({ message }) => foldBoardDetail(model, message),
 
@@ -276,6 +293,20 @@ export const update = (model: Model, message: Message) =>
       foldKeyboardControls.fold(model, message),
 
     GotNewTaskMessage: ({ message }) => foldNewTask(model, message),
+
+    SucceededFetchUsers: ({ users }) => ({
+      model: modifyFields(model, {
+        users: remoteUsers =>
+          RemoteData.settle(remoteUsers, Result.succeed(users)),
+      }),
+    }),
+
+    FailedFetchUsers: ({ error }) => ({
+      model: modifyFields(model, {
+        users: remoteUsers =>
+          RemoteData.settle(remoteUsers, Result.fail(error)),
+      }),
+    }),
 
     PressedKeyboardControlsShortcut: () =>
       model.keyboardControls.isOpen

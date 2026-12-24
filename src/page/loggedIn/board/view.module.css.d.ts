@@ -1,4 +1,5 @@
 declare const styles: {
+  readonly "assignee": string;
   readonly "backLink": string;
   readonly "carriedTask": string;
   readonly "column": string;

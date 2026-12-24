@@ -4,7 +4,7 @@ import { defineMessageUnion } from 'foldkit/message'
 import { Popover } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
-import { Task } from '../../../api/generated'
+import { Task, User } from '../../../api/generated'
 import * as BoardDetail from '../boardDetail'
 import * as NewTask from './newTask'
 import * as TaskDrag from './taskDrag'
@@ -20,6 +20,8 @@ export const Message = defineMessageUnion({
   GotTaskDragMessage: { message: TaskDrag.Message },
   GotKeyboardControlsMessage: { message: Popover.Message },
   GotNewTaskMessage: { message: NewTask.Message },
+  SucceededFetchUsers: { users: Schema.Array(User) },
+  FailedFetchUsers: { error: ApiError },
   PressedKeyboardControlsShortcut: {},
   PressedNewTaskShortcut: {},
   SucceededMoveTask: { task: Task },

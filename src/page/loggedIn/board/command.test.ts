@@ -4,12 +4,14 @@ import { describe, expect, test } from 'vitest'
 import { ApiError } from '../../../api/client'
 import { type FakeRoute, fakeApi } from '../../../testing/fakeApi'
 import {
+  ada,
   buildSidebar,
+  grace,
   inProgress,
   toDo,
   writeSpec,
 } from '../../../testing/fixture'
-import { MoveTask } from './command'
+import { FetchUsers, MoveTask } from './command'
 import { Message } from './message'
 
 const moveWriteSpecAgainst = (
@@ -65,6 +67,25 @@ describe('MoveTask', () => {
         fromIndex: 0,
         error: ApiError.ServerError(),
       }),
+    )
+  })
+})
+
+describe('FetchUsers', () => {
+  const fetchUsersAgainst = (route: FakeRoute) =>
+    Effect.runPromise(
+      FetchUsers().effect.pipe(Effect.provide(fakeApi({ '/users': route }))),
+    )
+
+  test('fetches every User', async () => {
+    expect(
+      await fetchUsersAgainst({ status: 200, body: [ada, grace] }),
+    ).toEqual(Message.SucceededFetchUsers({ users: [ada, grace] }))
+  })
+
+  test('reports a failed fetch', async () => {
+    expect(await fetchUsersAgainst({ status: 500, body: null })).toEqual(
+      Message.FailedFetchUsers({ error: ApiError.ServerError() }),
     )
   })
 })

@@ -2,7 +2,7 @@ import { Effect, Option, Schema } from 'effect'
 import { Command } from 'foldkit'
 import { pushUrl } from 'foldkit/navigation'
 
-import { authorizedApi, toApiError } from '../../../api/client'
+import { authorizedApi, catchApiError, toApiError } from '../../../api/client'
 import { boardTaskRouter } from '../../../route'
 import { Message } from './message'
 
@@ -48,6 +48,16 @@ export const MoveTask = Command.define('MoveTask', {
         ),
       ),
     ),
+})
+
+/** Fetches every User, to name the Assignees of the Board's Tasks. */
+export const FetchUsers = Command.define('FetchUsers', {
+  messages: [Message.SucceededFetchUsers, Message.FailedFetchUsers],
+  execute: Effect.gen(function* () {
+    const api = yield* authorizedApi
+    const users = yield* api.listUsers(undefined)
+    return Message.SucceededFetchUsers({ users })
+  }).pipe(catchApiError(error => Message.FailedFetchUsers({ error }))),
 })
 
 /** Opens a Task over its Board, with its Task Reference in the URL. */

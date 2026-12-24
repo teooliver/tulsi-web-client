@@ -8,7 +8,9 @@ import { Animation, Dialog, Popover } from '@foldkit/ui'
 import { ApiError } from '../../../api/client'
 import { type Task } from '../../../api/generated'
 import {
+  ada,
   buildSidebar,
+  grace,
   inProgress,
   roadmap,
   toDo,
@@ -17,14 +19,14 @@ import {
 import * as RemoteData from '../../../ui/remoteData'
 import * as BoardDetail from '../boardDetail'
 import { FetchBoard } from '../boardDetail/command'
-import { MoveTask } from './command'
+import { FetchUsers, MoveTask } from './command'
 import { Message } from './message'
 import { FailedMove, type Model, init } from './model'
 import * as NewTask from './newTask'
 import { FetchProjects, FocusNewTaskButton } from './newTask/command'
 import { shortcutSubscriptions } from './subscription'
 import * as TaskDrag from './taskDrag'
-import { update as boardUpdate } from './update'
+import { update as boardUpdate, load } from './update'
 
 const update = (model: Model, message: Message) => boardUpdate(model, message)
 
@@ -85,6 +87,33 @@ const titlesIn = (model: Model): ReadonlyArray<ReadonlyArray<string>> =>
         Array.map(tasks, ({ title }) => title),
       ),
   })
+
+describe('loading the Users', () => {
+  const loadingRoadmap = load(init(), roadmap.id).model
+
+  test('fetches them once, however many Tasks the Board has', () => {
+    const names = load(init(), roadmap.id).commands?.map(({ name }) => name)
+    expect(names?.filter(name => name === FetchUsers.name)).toHaveLength(1)
+  })
+
+  test('keeps the Users already loaded when a refresh fails', () => {
+    story(
+      update,
+      given(loadingRoadmap),
+      message(Message.SucceededFetchUsers({ users: [ada, grace] })),
+      model(model => {
+        const refreshing = load(model, roadmap.id).model
+        const failed = update(
+          refreshing,
+          Message.FailedFetchUsers({ error: ApiError.NetworkError() }),
+        ).model
+        expect(RemoteData.getData(failed.users)).toEqual(
+          Option.some([ada, grace]),
+        )
+      }),
+    )
+  })
+})
 
 describe('moving a Task', () => {
   test('dropping a Task on another Column moves it and records the Move', () => {
@@ -232,7 +261,11 @@ describe('moving a Task', () => {
           error: ApiError.Conflict(),
         }),
       ),
-      Command.expectExact(FetchBoard({ boardId: roadmap.id })),
+      Command.expectExact(FetchBoard({ boardId: roadmap.id }), FetchUsers()),
+      Command.resolve(
+        FetchUsers,
+        Message.SucceededFetchUsers({ users: [ada, grace] }),
+      ),
       model(model => {
         expect(RemoteData.isLoadingFor(model.boardDetail, roadmap.id)).toBe(
           true,

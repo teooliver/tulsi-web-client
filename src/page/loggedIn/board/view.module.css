@@ -181,6 +181,18 @@
   line-clamp: 2;
 }
 
+/* The zero width keeps a long name from widening its Column. */
+.assignee {
+  width: 0;
+  min-width: 100%;
+  margin-top: var(--space-2);
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .noTasks {
   margin: 0;
   font-size: var(--text-sm);
