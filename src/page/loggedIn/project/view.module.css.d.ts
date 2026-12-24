@@ -9,6 +9,8 @@ declare const styles: {
   readonly "project": string;
   readonly "reference": string;
   readonly "search": string;
+  readonly "searchFields": string;
+  readonly "searchForm": string;
   readonly "sectionTitle": string;
   readonly "table": string;
   readonly "tableWrapper": string;

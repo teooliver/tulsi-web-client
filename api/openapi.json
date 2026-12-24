@@ -985,11 +985,31 @@
               "type": "string"
             },
             "example": "WEB-42"
+          },
+          {
+            "name": "board_id",
+            "in": "query",
+            "description": "Only Tasks in any Column of this Board. Combines with the other\nparameters: a Task must match all that are given.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "column_id",
+            "in": "query",
+            "description": "Only Tasks in this Column. With `board_id` too, a Column that isn't on\nthat Board matches no Tasks.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "One page of the Project's Tasks, or of those matching `q`, and how many there are in all, newest first and without Deleted Tasks, each with its Column's name and its Board's id and name (`null` when it is in no Column)",
+            "description": "One page of the Project's Tasks, or of those matching `q`, `board_id` and `column_id`, and how many there are in all, newest first and without Deleted Tasks, each with its Column's name and its Board's id and name (`null` when it is in no Column)",
             "content": {
               "application/json": {
                 "schema": {
@@ -999,7 +1019,7 @@
             }
           },
           "400": {
-            "description": "`limit` is below 1, `offset` is negative, or either is not a number"
+            "description": "`limit` is below 1, `offset` is negative, either is not a number, or `board_id` or `column_id` is not a UUID"
           },
           "404": {
             "description": "Project not found"
@@ -2118,7 +2138,7 @@
           "total": {
             "type": "integer",
             "format": "int64",
-            "description": "How many Tasks there are across all pages, without Deleted Tasks: all of\nthe Project's, or only the matching ones when searching with `q`.",
+            "description": "How many Tasks there are across all pages, without Deleted Tasks: all of\nthe Project's, or only those matching `q`, `board_id` and `column_id`.",
             "example": 120
           }
         }

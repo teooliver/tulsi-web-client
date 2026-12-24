@@ -6,7 +6,9 @@ export {
 export {
   NO_COLUMN,
   columnFieldView,
+  columnOptionViews,
   groupedColumnFieldView,
+  groupedColumnOptionViews,
 } from './columnField'
 export {
   ProjectChoices,

@@ -92,6 +92,17 @@ export const done: BoardColumn = {
   tasks: [],
 }
 
+/** A second Board, whose only Column is also named "Done". */
+export const bugs: Board = {
+  ...roadmap,
+  id: '0b8e2f4a-6c1d-4e3b-9a7f-2d5c8e1f4a61',
+  name: 'Bugs',
+}
+export const bugsDone: Column = {
+  ...roadmapColumn('5d2a7c10-1b3e-4f6a-8c9d-0e1f2a3b4c04', 'Done', 0),
+  board_id: bugs.id,
+}
+
 export const launch: Project = {
   id: '3a7b9c1d-2e4f-4a6b-8c0d-1e2f3a4b5c60',
   name: 'Launch',

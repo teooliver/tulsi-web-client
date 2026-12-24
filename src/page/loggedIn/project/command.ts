@@ -8,28 +8,30 @@ import {
   failWithApiError,
 } from '../../../api/client'
 import { isId } from '../../../domain/id'
-import { PAGE_SIZE, PageNumber, pageOffset } from '../../../domain/paging'
+import { PAGE_SIZE, pageOffset } from '../../../domain/paging'
+import { ANY, ShownTasks } from '../../../domain/shownTasks'
 import { waitBeforeLoadingNotice } from '../../../ui/remoteData'
+import { fetchBoardsWithColumns } from '../taskForm'
 import { Message } from './message'
 import { ProjectDetails } from './model'
 
 /**
- * Fetches a Project with one page of its Tasks, or of those matching `search`
- * when it isn't empty. A link whose id is not shaped like one names no Project,
- * so it is not found without asking the API.
+ * Fetches a Project with the page of its Tasks that `shownTasks` names. A link
+ * whose id is not shaped like one names no Project, so it is not found without
+ * asking the API.
  */
 export const FetchProject = Command.define('FetchProject', {
   args: {
     projectId: Schema.String,
-    search: Schema.String,
-    page: PageNumber,
+    shownTasks: ShownTasks,
   },
   messages: [Message.SucceededFetchProject, Message.FailedFetchProject],
-  execute: ({ projectId, search, page }) =>
+  execute: ({ projectId, shownTasks }) =>
     Effect.gen(function* () {
       if (!isId(projectId)) {
         return yield* Effect.fail(ApiError.NotFound())
       }
+      const { search, boardId, columnId, page } = shownTasks
       const api = yield* authorizedApi
       const [project, { tasks, total }] = yield* Effect.all(
         [
@@ -42,6 +44,8 @@ export const FetchProject = Command.define('FetchProject', {
                 limit: PAGE_SIZE,
                 offset: pageOffset(page),
                 ...(search === '' ? {} : { q: search }),
+                ...(boardId === ANY ? {} : { board_id: boardId }),
+                ...(columnId === ANY ? {} : { column_id: columnId }),
               },
             })
             .pipe(Effect.catch(failWithApiError)),
@@ -52,17 +56,26 @@ export const FetchProject = Command.define('FetchProject', {
         projectId,
         projectDetails: ProjectDetails.make({
           project,
-          search,
-          page,
+          shownTasks,
           tasks,
           totalTasks: total,
         }),
       })
     }).pipe(
       catchApiError(error =>
-        Message.FailedFetchProject({ projectId, search, page, error }),
+        Message.FailedFetchProject({ projectId, shownTasks, error }),
       ),
     ),
+})
+
+/** Fetches the Boards to pick from, with their Columns. */
+export const FetchBoards = Command.define('FetchBoards', {
+  messages: [Message.SucceededFetchBoards, Message.FailedFetchBoards],
+  execute: Effect.gen(function* () {
+    const api = yield* authorizedApi
+    const boardsWithColumns = yield* fetchBoardsWithColumns(api)
+    return Message.SucceededFetchBoards({ boardsWithColumns })
+  }).pipe(catchApiError(error => Message.FailedFetchBoards({ error }))),
 })
 
 export const WaitBeforeProjectLoadingNotice = Command.define(

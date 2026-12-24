@@ -46,7 +46,8 @@
   outline-offset: 1px;
 }
 
-.input:read-only {
+/* Every select counts as read-only, though it can be changed. */
+.input:read-only:not(select) {
   color: var(--color-text-muted);
   background: var(--color-surface);
 }

@@ -1,20 +1,23 @@
 import { Schema } from 'effect'
 
 import { Project, ProjectTask } from '../../../api/generated'
-import { FIRST_PAGE, PageNumber } from '../../../domain/paging'
+import {
+  ALL_TASKS,
+  ShownTasks,
+  isSameShownTasks,
+} from '../../../domain/shownTasks'
 import { Remote, idle } from '../../../ui/remoteData'
+import { BoardWithColumns } from '../taskForm'
 
 // MODEL
 
 /**
- * A Project with one page of its Tasks, newest first, without Deleted Tasks.
- * When `search` isn't empty, only the Tasks matching it. `totalTasks` counts
- * the Tasks on every page.
+ * A Project with the page of its Tasks that `shownTasks` names, newest first,
+ * without Deleted Tasks. `totalTasks` counts the matching Tasks on every page.
  */
 export const ProjectDetails = Schema.Struct({
   project: Project,
-  search: Schema.String,
-  page: PageNumber,
+  shownTasks: ShownTasks,
   tasks: Schema.Array(ProjectTask),
   totalTasks: Schema.Int,
 })
@@ -24,17 +27,19 @@ export type ProjectDetails = typeof ProjectDetails.Type
 export const ProjectDetail = Remote(ProjectDetails)
 export type ProjectDetail = Remote<ProjectDetails>
 
+/** The Boards to pick from, with their Columns. */
+export const BoardChoices = Remote(Schema.Array(BoardWithColumns))
+
 /**
- * `search` and `page` are what the page should show. The loaded Tasks stay
- * shown until those arrive, so `projectDetail` can differ from them.
- * `searchText` is what the search box holds, which becomes `search` when the
- * User submits it.
+ * `shownTasks` is what the page should show. The loaded Tasks stay shown until
+ * those arrive, so `projectDetail` can differ from it. `searchText` is what the
+ * search box holds, which becomes the search when the User submits it.
  */
 export const Model = Schema.Struct({
-  search: Schema.String,
-  page: PageNumber,
+  shownTasks: ShownTasks,
   searchText: Schema.String,
   projectDetail: ProjectDetail,
+  boardChoices: BoardChoices,
 })
 export type Model = typeof Model.Type
 
@@ -42,12 +47,12 @@ export type Model = typeof Model.Type
 
 export const init = (): Model =>
   Model.make({
-    search: '',
-    page: FIRST_PAGE,
+    shownTasks: ALL_TASKS,
     searchText: '',
     projectDetail: idle(),
+    boardChoices: idle(),
   })
 
 /** Whether the shown Tasks are the ones the page should show. */
 export const isUpToDate = (model: Model, shown: ProjectDetails): boolean =>
-  shown.search === model.search && shown.page === model.page
+  isSameShownTasks(shown.shownTasks, model.shownTasks)

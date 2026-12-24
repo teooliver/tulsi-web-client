@@ -5,9 +5,21 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 import { type ApiError } from '../../../api/client'
 import { type Project, type ProjectTask } from '../../../api/generated'
 import { FIRST_PAGE, pageCount } from '../../../domain/paging'
+import { ANY, isNarrowed } from '../../../domain/shownTasks'
 import { boardRouter, projectRouter, taskRouter } from '../../../route'
-import { textFieldView } from '../../../ui/form'
-import { loadFailedView, loadingView, statusView } from '../../../ui/notice'
+import { optionView, selectFieldView, textFieldView } from '../../../ui/form'
+import {
+  failedView,
+  loadFailedView,
+  loadingView,
+  statusView,
+} from '../../../ui/notice'
+import * as RemoteData from '../../../ui/remoteData'
+import {
+  type BoardWithColumns,
+  columnOptionViews,
+  groupedColumnOptionViews,
+} from '../taskForm'
 import { Message } from './message'
 import { type Model, type ProjectDetails, isUpToDate } from './model'
 import styles from './view.module.css'
@@ -121,12 +133,13 @@ const pageLinkView = (
  * Previous goes to the last page.
  */
 const pagerView = (
-  { project, search, page, totalTasks }: ProjectDetails,
+  { project, shownTasks, totalTasks }: ProjectDetails,
   h: HtmlBuilder<Message>,
 ): Html => {
+  const { page } = shownTasks
   const lastPage = pageCount(totalTasks)
   const linkTo = (target: number): string =>
-    projectRouter({ projectId: project.id, search, page: target })
+    projectRouter({ projectId: project.id, ...shownTasks, page: target })
   return lastPage === FIRST_PAGE && page === FIRST_PAGE
     ? h.empty
     : h.nav(
@@ -149,46 +162,179 @@ const pagerView = (
       )
 }
 
+/** Searches when the User presses Enter, not while they type. */
+const searchFormView = (searchText: string, h: HtmlBuilder<Message>): Html =>
+  h.form(
+    [h.Class(styles.searchForm), h.OnSubmit(Message.SubmittedSearch())],
+    [
+      textFieldView(
+        {
+          id: 'project-task-search',
+          label: 'Search Tasks',
+          type: 'search',
+          autocomplete: 'off',
+          value: searchText,
+          onInput: value => Message.UpdatedSearch({ value }),
+        },
+        h,
+      ),
+    ],
+  )
+
 /**
- * Searches when the User presses Enter, not while they type. Hidden while there
- * is nothing to search: a Project without Tasks.
+ * The option for a picked Board or Column that isn't among the choices, so the
+ * select never says "All" while Tasks are left out. The choices may still be
+ * loading or have failed to, or the link may name one that is gone.
  */
-const searchView = (
-  { searchText }: Model,
-  { search, totalTasks }: ProjectDetails,
+const missingChoiceView = (
+  { id, name }: Readonly<{ id: string; name: 'Board' | 'Column' }>,
+  isAmongChoices: boolean,
+  haveChoicesLoaded: boolean,
   h: HtmlBuilder<Message>,
 ): Html =>
-  totalTasks === 0 && search === '' && searchText === ''
+  id === ANY || isAmongChoices
+    ? h.empty
+    : optionView(
+        {
+          value: id,
+          text: haveChoicesLoaded ? `Unknown ${name}` : `Picked ${name}`,
+        },
+        id,
+        h,
+      )
+
+const boardSelectView = (
+  boardId: string,
+  maybeBoards: Option.Option<ReadonlyArray<BoardWithColumns>>,
+  h: HtmlBuilder<Message>,
+): Html => {
+  const boards = Option.getOrElse(maybeBoards, () => [])
+  return selectFieldView(
+    {
+      id: 'project-task-board',
+      label: 'Board',
+      value: boardId,
+      onChange: value => Message.SelectedBoard({ boardId: value }),
+    },
+    [
+      optionView({ value: ANY, text: 'All Boards' }, boardId, h),
+      missingChoiceView(
+        { id: boardId, name: 'Board' },
+        Array.some(boards, ({ board }) => board.id === boardId),
+        Option.isSome(maybeBoards),
+        h,
+      ),
+      ...Array.map(boards, ({ board }) =>
+        optionView({ value: board.id, text: board.name }, boardId, h),
+      ),
+    ],
+    h,
+  )
+}
+
+/** The picked Board's Columns, or every Board's, grouped by Board. */
+const columnSelectView = (
+  { boardId, columnId }: Readonly<{ boardId: string; columnId: string }>,
+  maybeBoards: Option.Option<ReadonlyArray<BoardWithColumns>>,
+  h: HtmlBuilder<Message>,
+): Html => {
+  const boards = Array.filter(
+    Option.getOrElse(maybeBoards, () => []),
+    ({ board }) => boardId === ANY || board.id === boardId,
+  )
+  return selectFieldView(
+    {
+      id: 'project-task-column',
+      label: 'Column',
+      value: columnId,
+      onChange: value => Message.SelectedColumn({ columnId: value }),
+    },
+    [
+      optionView({ value: ANY, text: 'All Columns' }, columnId, h),
+      missingChoiceView(
+        { id: columnId, name: 'Column' },
+        Array.some(boards, ({ columns }) =>
+          Array.some(columns, ({ id }) => id === columnId),
+        ),
+        Option.isSome(maybeBoards),
+        h,
+      ),
+      ...(boardId === ANY
+        ? groupedColumnOptionViews(boards, columnId, h)
+        : Array.flatMap(boards, ({ columns }) =>
+            columnOptionViews(columns, columnId, h),
+          )),
+    ],
+    h,
+  )
+}
+
+const boardsFailedView = (
+  { boardChoices }: Model,
+  h: HtmlBuilder<Message>,
+): Html =>
+  AsyncData.isFailure(boardChoices.data)
+    ? failedView(
+        {
+          text: 'The Boards and Columns to pick from could not be loaded.',
+          onRetry: Message.ClickedRetryFetchBoards(),
+        },
+        h,
+      )
+    : h.empty
+
+/**
+ * Narrows the Tasks by search, Board and Column. Hidden while there is nothing
+ * to narrow: a Project without Tasks.
+ */
+const searchView = (
+  model: Model,
+  projectDetails: ProjectDetails,
+  h: HtmlBuilder<Message>,
+): Html => {
+  const { shownTasks, searchText } = model
+  const maybeBoards = RemoteData.getData(model.boardChoices)
+  const hasNoTasks =
+    projectDetails.totalTasks === 0 && !isNarrowed(projectDetails.shownTasks)
+  return hasNoTasks && !isNarrowed(shownTasks) && searchText === ''
     ? h.empty
     : h.search(
         [h.Class(styles.search)],
         [
-          h.form(
-            [h.OnSubmit(Message.SubmittedSearch())],
+          h.div(
+            [h.Class(styles.searchFields)],
             [
-              textFieldView(
-                {
-                  id: 'project-task-search',
-                  label: 'Search Tasks',
-                  type: 'search',
-                  autocomplete: 'off',
-                  value: searchText,
-                  onInput: value => Message.UpdatedSearch({ value }),
-                },
-                h,
-              ),
+              searchFormView(searchText, h),
+              boardSelectView(shownTasks.boardId, maybeBoards, h),
+              columnSelectView(shownTasks, maybeBoards, h),
             ],
           ),
+          boardsFailedView(model, h),
         ],
       )
+}
 
-const noTasksText = ({ search, totalTasks }: ProjectDetails): string => {
+const noTasksText = ({ shownTasks, totalTasks }: ProjectDetails): string => {
   if (totalTasks > 0) {
     return 'There are no Tasks on this page.'
   }
+  if (!isNarrowed(shownTasks)) {
+    return 'This Project has no Tasks yet.'
+  }
+  const { search, boardId, columnId } = shownTasks
+  const maybePlace =
+    columnId !== ANY
+      ? Option.some('in this Column')
+      : boardId !== ANY
+        ? Option.some('on this Board')
+        : Option.none()
+  const place = Option.match(maybePlace, {
+    onNone: () => '',
+    onSome: text => ` ${text}`,
+  })
   return search === ''
-    ? 'This Project has no Tasks yet.'
-    : `No Tasks match '${search}'.`
+    ? `This Project has no Tasks${place}.`
+    : `No Tasks${place} match '${search}'.`
 }
 
 const tasksView = (
