@@ -7,6 +7,7 @@ import { Button, Popover } from '@foldkit/ui'
 import { type ApiError } from '../../../api/client'
 import { type Board, type Task } from '../../../api/generated'
 import { type BoardColumn, byPosition } from '../../../domain/board'
+import { estimateText } from '../../../domain/estimate'
 import { boardConfigRouter, boardsRouter } from '../../../route'
 import { loadFailedView, loadingView } from '../../../ui/notice'
 import { Message } from './message'
@@ -17,11 +18,33 @@ import styles from './view.module.css'
 
 // TASK
 
+/** The estimate as a small badge, or nothing for a Task without one. */
+const estimateBadgeView = (task: Task, h: HtmlBuilder<Message>): Html =>
+  Option.match(Option.fromNullishOr(task.estimate), {
+    onNone: () => h.empty,
+    onSome: estimate =>
+      h.span(
+        [
+          h.Class(styles.estimate),
+          h.Role('img'),
+          h.AriaLabel(`Estimate: ${estimateText(estimate)}`),
+          h.Title(`Estimate: ${estimateText(estimate)}`),
+        ],
+        [`${estimate}`],
+      ),
+  })
+
 const taskContent = (
   task: Task,
   h: HtmlBuilder<Message>,
 ): ReadonlyArray<Html> => [
-  h.span([h.Class(styles.taskReference)], [task.reference]),
+  h.div(
+    [h.Class(styles.taskHeader)],
+    [
+      h.span([h.Class(styles.taskReference)], [task.reference]),
+      estimateBadgeView(task, h),
+    ],
+  ),
   h.h3([h.Class(styles.taskTitle)], [task.title]),
   String.isNonEmpty(task.description)
     ? h.p([h.Class(styles.taskDescription)], [task.description])

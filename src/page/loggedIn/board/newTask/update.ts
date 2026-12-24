@@ -5,6 +5,7 @@ import { modifyFields } from 'foldkit/struct'
 import { Dialog } from '@foldkit/ui'
 
 import { type Api } from '../../../../api/client'
+import { parseEstimate } from '../../../../domain/estimate'
 import { overlayFolds } from '../../../../ui/overlay'
 import {
   Submission,
@@ -131,6 +132,11 @@ export const update = (model: Model, message: Message) =>
         modifyFields(form, { columnId: () => columnId }),
       ),
 
+    UpdatedEstimate: ({ value }) =>
+      modifyOpenForm(model, form =>
+        modifyFields(form, { estimate: () => value }),
+      ),
+
     GotProjectPickerMessage: ({ message: pickerMessage }) =>
       foldProjectField(model, pickerMessage),
 
@@ -167,6 +173,7 @@ export const update = (model: Model, message: Message) =>
               title: String.trim(form.title),
               description: String.isNonEmpty(description) ? description : null,
               projectId: form.project.maybeProjectId.value,
+              estimate: Option.getOrNull(parseEstimate(form.estimate)),
             }),
           ],
         }

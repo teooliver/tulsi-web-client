@@ -27,11 +27,13 @@ import { Animation, Combobox, Dialog, Popover } from '@foldkit/ui'
 import { ApiError } from '../../../api/client'
 import { Task } from '../../../api/generated'
 import {
+  buildSidebar,
   done,
   inProgress,
   launch,
   roadmap,
   toDo,
+  writeSpec,
 } from '../../../testing/fixture'
 import * as RemoteData from '../../../ui/remoteData'
 import * as BoardDetail from '../boardDetail'
@@ -102,6 +104,24 @@ describe('board page', () => {
       expect(role('list', { name: 'Columns' })).toHaveText(
         /^To do.*In progress.*Done/,
       ),
+    )
+  })
+
+  test('shows an estimate as a badge, and nothing without one', () => {
+    scene(
+      { update, view },
+      given(
+        withBoardDetail(
+          RemoteData.loaded(roadmap.id, {
+            board: roadmap,
+            boardColumns: [
+              { ...toDo, tasks: [{ ...writeSpec, estimate: 1 }, buildSidebar] },
+            ],
+          }),
+        ),
+      ),
+      expect(role('img', { name: 'Estimate: 1 point' })).toHaveText('1'),
+      expectAll(all.role('img', { name: /Estimate/ })).toHaveCount(1),
     )
   })
 
@@ -382,6 +402,7 @@ describe('new Task drawer', () => {
       title: 'Ship it',
       description: 'Release to everyone',
       column_id: inProgress.column.id,
+      estimate: 0.5,
       created_at: '2026-12-07T10:00:00Z',
       updated_at: '2026-12-07T10:00:00Z',
     })
@@ -398,6 +419,11 @@ describe('new Task drawer', () => {
         expect(label('Column')).toHaveValue(toDo.column.id),
         type(label('Title'), 'Ship it'),
         type(label('Description (optional)'), 'Release to everyone'),
+        expect(label('Estimate (optional)')).toHaveValue(''),
+        type(label('Estimate (optional)'), '-1'),
+        expect(label('Estimate (optional)')).toHaveAttr('aria-invalid', 'true'),
+        type(label('Estimate (optional)'), '0.5'),
+        expect(label('Estimate (optional)')).not.toHaveAttr('aria-invalid'),
         type(label('Project'), 'lau'),
       ),
       openedProjectPicker,
@@ -419,6 +445,7 @@ describe('new Task drawer', () => {
           title: 'Ship it',
           description: 'Release to everyone',
           projectId: launch.id,
+          estimate: 0.5,
         }),
       ),
       Command.resolve(
@@ -434,6 +461,7 @@ describe('new Task drawer', () => {
       inside(
         role('listbox', { name: 'In progress' }),
         expect(role('option', { name: /Ship it/ })).toExist(),
+        expect(role('img', { name: 'Estimate: 0.5 points' })).toExist(),
       ),
       expect(label('1 Task')).toExist(),
     )

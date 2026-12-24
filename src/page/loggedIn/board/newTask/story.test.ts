@@ -234,6 +234,7 @@ describe('sending the form', () => {
           title: 'Write the spec',
           description: 'Agree on scope',
           projectId: launch.id,
+          estimate: null,
         }),
       ),
       Command.resolve(
@@ -269,6 +270,7 @@ describe('sending the form', () => {
           title: 'Write the spec',
           description: null,
           projectId: launch.id,
+          estimate: null,
         }),
       ),
       Command.resolve(
@@ -279,6 +281,52 @@ describe('sending the form', () => {
         }),
       ),
       closedDrawer(2),
+    )
+  })
+
+  test('the typed estimate is sent, and can be taken back', () => {
+    const picked = Message.UpdatedEstimate({ value: '0.5' })
+    const cleared = Message.UpdatedEstimate({ value: '' })
+    const filledIn = openOn(withLaunch(formIn(toDo.column.id, 'Ship it')))
+    const estimateIn = (newTask: Model) =>
+      Option.map(formOf(newTask), ({ estimate }) => estimate)
+
+    const { model: withEstimate } = update(filledIn, picked)
+    expect(estimateIn(withEstimate)).toEqual(Option.some('0.5'))
+    expect(estimateIn(update(withEstimate, cleared).model)).toEqual(
+      Option.some(''),
+    )
+    story(
+      update,
+      given(withEstimate),
+      message(Message.SubmittedForm()),
+      Command.expectExact(
+        CreateTask({
+          columnId: toDo.column.id,
+          title: 'Ship it',
+          description: null,
+          projectId: launch.id,
+          estimate: 0.5,
+        }),
+      ),
+      Command.resolve(
+        CreateTask,
+        Message.SucceededCreateTask({
+          columnId: toDo.column.id,
+          task: writeSpec,
+        }),
+      ),
+      closedDrawer(2),
+    )
+  })
+
+  test('a Task with an invalid estimate is not sent', () => {
+    story(
+      update,
+      given(openOn(withLaunch(formIn(toDo.column.id, 'Ship it')))),
+      message(Message.UpdatedEstimate({ value: '-1' })),
+      message(Message.SubmittedForm()),
+      Command.expectNone(),
     )
   })
 
@@ -379,6 +427,7 @@ describe('picking a Project', () => {
           title: 'Write the spec',
           description: null,
           projectId: launch.id,
+          estimate: null,
         }),
       ),
       Command.resolve(

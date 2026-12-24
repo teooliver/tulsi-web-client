@@ -1077,6 +1077,9 @@
               }
             }
           },
+          "400": {
+            "description": "Malformed JSON, or an estimate that isn't a number, 0 or more"
+          },
           "500": {
             "description": "Internal server error"
           }
@@ -1153,6 +1156,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Malformed JSON, or an estimate that isn't a number, 0 or more"
           },
           "404": {
             "description": "Saved View not found"
@@ -1279,6 +1285,9 @@
               }
             }
           },
+          "400": {
+            "description": "Malformed JSON, or an estimate that isn't a number, 0 or more"
+          },
           "422": {
             "description": "Missing `project_id`, or no such Project"
           },
@@ -1393,6 +1402,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Malformed JSON, or an estimate that isn't a number, 0 or more"
           },
           "404": {
             "description": "Task not found"
@@ -1998,6 +2010,17 @@
           "description": {
             "type": ["string", "null"]
           },
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Estimate",
+                "description": "Left out or `null` for no estimate."
+              }
+            ]
+          },
           "project_id": {
             "type": "string",
             "format": "uuid",
@@ -2007,6 +2030,11 @@
             "type": "string"
           }
         }
+      },
+      "Estimate": {
+        "type": "number",
+        "description": "A Task's relative size in story points.",
+        "minimum": 0
       },
       "Label": {
         "type": "object",
@@ -2190,6 +2218,20 @@
             "type": ["string", "null"],
             "format": "date-time"
           },
+          "estimate": {
+            "type": ["array", "null"],
+            "items": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/Estimate"
+                }
+              ]
+            },
+            "description": "Tasks with any of these estimates. `null` in the list matches Tasks\nwith no estimate, so `[1, 2, null]` is \"small, or not estimated yet\"."
+          },
           "label_id": {
             "type": ["array", "null"],
             "items": {
@@ -2276,6 +2318,17 @@
           "description": {
             "type": "string"
           },
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Estimate",
+                "description": "How big the Task is, in story points; `null` when it has no estimate."
+              }
+            ]
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -2313,7 +2366,8 @@
           "DescriptionChanged",
           "ColumnChanged",
           "AssignmentChanged",
-          "ProjectChanged"
+          "ProjectChanged",
+          "EstimateChanged"
         ]
       },
       "TaskHistory": {
@@ -2427,6 +2481,17 @@
           },
           "description": {
             "type": "string"
+          },
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Estimate",
+                "description": "An estimate sets it, `null` clears it, left out keeps it."
+              }
+            ]
           },
           "project_id": {
             "type": "string",

@@ -46,6 +46,7 @@ import {
   canSave,
   currentValues,
   formFor,
+  hasUnsavedChanges,
   init,
   isOpen,
 } from './model'
@@ -153,6 +154,7 @@ describe('opening the drawer', () => {
           maybeProjectId: Option.some(launch.id),
           maybeAssigneeId: Option.some(grace.id),
           maybeColumnId: Option.some(toDo.column.id),
+          maybeEstimate: Option.none(),
           labelIds: [blocked.id],
         })
       }),
@@ -331,6 +333,55 @@ describe('what a save sends', () => {
       ),
       closedDrawer(2),
     )
+  })
+
+  test.each([
+    ['sets', null, 3],
+    ['changes', 3, 1.5],
+    ['clears', 3, null],
+  ] as const)('%s the estimate', (_case, before, after) => {
+    story(
+      update,
+      given(openOn(formFor({ ...task, estimate: before }, [blocked.id]))),
+      message(
+        Message.UpdatedEstimate({ value: after === null ? '' : `${after}` }),
+      ),
+      message(Message.SubmittedForm()),
+      Command.expectExact(
+        SaveTask({
+          taskId: task.id,
+          taskChanges: { estimate: after },
+          attachLabelIds: [],
+          detachLabelIds: [],
+        }),
+      ),
+      Command.resolve(
+        SaveTask,
+        Message.SucceededSaveTask({
+          taskId: task.id,
+          maybeTask: Option.none(),
+        }),
+      ),
+      closedDrawer(2),
+    )
+  })
+
+  test('typing the same estimate again changes nothing', () => {
+    const form = formFor({ ...task, estimate: 3 }, [blocked.id])
+    const { model: editTask } = update(
+      openOn(form),
+      Message.UpdatedEstimate({ value: '3.0' }),
+    )
+    expect(canSave(formOf(editTask))).toBe(false)
+  })
+
+  test('an invalid estimate cannot be saved, but closing asks about it', () => {
+    const { model: editTask } = update(
+      openOn(formFor(task, [blocked.id])),
+      Message.UpdatedEstimate({ value: '-1' }),
+    )
+    expect(canSave(formOf(editTask))).toBe(false)
+    expect(hasUnsavedChanges(formOf(editTask))).toBe(true)
   })
 
   test('the Labels to attach and detach', () => {

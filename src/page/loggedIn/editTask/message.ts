@@ -20,6 +20,7 @@ export const Message = defineMessageUnion({
   GotProjectPickerMessage: { message: Combobox.Message },
   SelectedAssignee: { maybeUserId: Schema.Option(Schema.String) },
   SelectedColumn: { columnId: Schema.String },
+  UpdatedEstimate: { value: Schema.String },
   ToggledLabel: { labelId: Schema.String, isChecked: Schema.Boolean },
   ClickedRetryFetchProjects: {},
   ClickedRetryFetchChoices: {},

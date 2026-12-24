@@ -15,6 +15,7 @@ export const Message = defineMessageUnion({
   UpdatedTitle: { value: Schema.String },
   UpdatedDescription: { value: Schema.String },
   SelectedColumn: { columnId: Schema.String },
+  UpdatedEstimate: { value: Schema.String },
   GotProjectPickerMessage: { message: Combobox.Message },
   ClickedRetryFetchProjects: {},
   SubmittedForm: {},

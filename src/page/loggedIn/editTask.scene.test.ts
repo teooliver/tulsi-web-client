@@ -167,6 +167,7 @@ const savedTask: Task = {
   title: 'Write the full spec',
   assigned_to: null,
   column_id: done.column.id,
+  estimate: 1.5,
 }
 
 const failedAttachUrgent = FailedLabelChange.make({
@@ -210,6 +211,9 @@ describe('editing a Task', () => {
         type(label('Title'), 'Write the full spec'),
         change(label('Assignee'), ''),
         change(label('Column'), done.column.id),
+        expect(label('Estimate (optional)')).toHaveValue(''),
+        type(label('Estimate (optional)'), '1.5'),
+        expect(label('Estimate (optional)')).toHaveValue('1.5'),
         click(role('checkbox', { name: 'Urgent' })),
         expect(role('button', { name: 'Save' })).toBeEnabled(),
       ),
@@ -221,6 +225,7 @@ describe('editing a Task', () => {
             title: 'Write the full spec',
             assigned_to: null,
             column_id: done.column.id,
+            estimate: 1.5,
           },
           attachLabelIds: [urgent.id],
           detachLabelIds: [],
@@ -266,6 +271,7 @@ describe('editing a Task', () => {
         ),
       ),
       expect(role('heading', { name: 'Write the full spec' })).toExist(),
+      expect(text('1.5 points')).toExist(),
       submit(role('form')),
       Command.expectExact(
         SaveTask({

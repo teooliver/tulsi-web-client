@@ -28,6 +28,8 @@ type TextFieldConfig<Message> = Readonly<{
   label: string
   type: 'text' | 'email' | 'password' | 'search'
   autocomplete: string
+  /** The on-screen keyboard to show, when the type alone doesn't say. */
+  inputMode?: 'decimal'
   value: string
   onInput: (value: string) => Message
   onEscape?: Message
@@ -79,6 +81,9 @@ export const textFieldView = <Message>(
               ...attributes.input,
               h.Autocomplete(config.autocomplete),
               h.Class(styles.input),
+              ...(config.inputMode === undefined
+                ? []
+                : [h.Attribute('inputmode', config.inputMode)]),
               ...escapeAttributes(config.onEscape, h),
             ]),
             descriptionView(

@@ -146,6 +146,18 @@ export const describeHistoryEvent = (
         unknown: `${actor} changed the Project`,
       }),
     ),
+    Match.when('EstimateChanged', () =>
+      describeChange(
+        changeOf(event, estimate => estimate),
+        {
+          set: after => `${actor} set the estimate to ${after}`,
+          replaced: (before, after) =>
+            `${actor} changed the estimate from ${before} to ${after}`,
+          cleared: () => `${actor} cleared the estimate`,
+          unknown: `${actor} changed the estimate`,
+        },
+      ),
+    ),
     Match.exhaustive,
   )
 }

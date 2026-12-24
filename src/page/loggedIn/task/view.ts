@@ -15,6 +15,7 @@ import {
   type Label,
   type Task,
 } from '../../../api/generated'
+import { estimateText } from '../../../domain/estimate'
 import {
   type HistoryNames,
   describeHistoryEvent,
@@ -210,6 +211,12 @@ const namedOrNone = <A extends Readonly<{ name: string }>>(
   Option.match(maybeNamed, {
     onNone: () => h.span([h.Class(styles.none)], [noneText]),
     onSome: ({ name }) => h.span([], [name]),
+  })
+
+const estimateView = (task: Task, h: HtmlBuilder<Message>): Html =>
+  Option.match(Option.fromNullishOr(task.estimate), {
+    onNone: () => h.span([h.Class(styles.none)], ['No estimate']),
+    onSome: estimate => h.span([], [estimateText(estimate)]),
   })
 
 const fieldView = (
@@ -438,6 +445,7 @@ const loadedView = (
   const glanceFields = [
     fieldView('Assignee', namedOrNone(maybeAssignee, 'No one', h), h),
     fieldView('Project', namedOrNone(maybeProject, 'No Project', h), h),
+    fieldView('Estimate', estimateView(task, h), h),
     fieldView('Labels', labelsView(labels, h), h),
   ]
 

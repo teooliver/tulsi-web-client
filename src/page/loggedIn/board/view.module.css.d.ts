@@ -12,6 +12,7 @@ declare const styles: {
   readonly "dismiss": string;
   readonly "dropPlaceholder": string;
   readonly "dropTargetColumn": string;
+  readonly "estimate": string;
   readonly "failedMove": string;
   readonly "failedMoveText": string;
   readonly "ghostTask": string;
@@ -31,6 +32,7 @@ declare const styles: {
   readonly "task": string;
   readonly "taskCount": string;
   readonly "taskDescription": string;
+  readonly "taskHeader": string;
   readonly "taskReference": string;
   readonly "taskTitle": string;
   readonly "tasks": string;
