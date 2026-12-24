@@ -17,11 +17,16 @@ import {
   isSubmitting,
   submissionErrorView,
 } from '../../../../ui/submission'
-import { columnFieldView, projectFieldView } from '../../taskForm'
+import {
+  columnFieldView,
+  estimateFieldView,
+  projectFieldView,
+} from '../../taskForm'
 import { Message } from './message'
 import {
   COLUMN_SELECT_ID,
   DESCRIPTION_INPUT_ID,
+  ESTIMATE_INPUT_ID,
   type Form,
   Model,
   NEW_TASK_BUTTON_ID,
@@ -144,6 +149,14 @@ const formView = (
           value: form.columnId,
           onChange: columnId => Message.SelectedColumn({ columnId }),
           columns,
+        },
+        h,
+      ),
+      estimateFieldView(
+        {
+          id: ESTIMATE_INPUT_ID,
+          value: form.estimate,
+          onInput: value => Message.UpdatedEstimate({ value }),
         },
         h,
       ),

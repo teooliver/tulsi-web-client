@@ -19,6 +19,7 @@ import {
 } from '../../../ui/submission'
 import {
   NO_COLUMN,
+  estimateFieldView,
   groupedColumnFieldView,
   projectFieldView,
 } from '../taskForm'
@@ -30,6 +31,7 @@ import {
   type Choices,
   DESCRIPTION_INPUT_ID,
   EDIT_TASK_BUTTON_ID,
+  ESTIMATE_INPUT_ID,
   type FailedLabelChange,
   type Form,
   KEEP_EDITING_BUTTON_ID,
@@ -412,6 +414,14 @@ const formView = (form: Form, h: HtmlBuilder<Message>): Html =>
             Message.GotProjectPickerMessage({ message }),
           onRetry: Message.ClickedRetryFetchProjects(),
           description: `Changing the Project keeps the Task Reference ${form.reference}.`,
+        },
+        h,
+      ),
+      estimateFieldView(
+        {
+          id: ESTIMATE_INPUT_ID,
+          value: form.estimate,
+          onInput: value => Message.UpdatedEstimate({ value }),
         },
         h,
       ),

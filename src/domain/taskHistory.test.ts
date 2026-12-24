@@ -87,6 +87,21 @@ describe('describeHistoryEvent', () => {
       { eventType: 'ProjectChanged', oldValue: launch.id },
       'Ada removed this Task from Launch',
     ],
+    [
+      'setting the estimate',
+      { eventType: 'EstimateChanged', newValue: '3' },
+      'Ada set the estimate to 3',
+    ],
+    [
+      'changing the estimate',
+      { eventType: 'EstimateChanged', oldValue: '3', newValue: '5' },
+      'Ada changed the estimate from 3 to 5',
+    ],
+    [
+      'clearing the estimate',
+      { eventType: 'EstimateChanged', oldValue: '5' },
+      'Ada cleared the estimate',
+    ],
   ] as const)('describes %s', (_case, fields, sentence) => {
     expect(describeWith({ id: 'event', ...fields })).toBe(sentence)
   })

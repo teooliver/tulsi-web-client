@@ -1,10 +1,17 @@
-import { Array, Equivalence, Option, Schema, String } from 'effect'
+import { Array, Equivalence, Number, Option, Schema, String } from 'effect'
 import { defineTaggedUnion } from 'foldkit/schema'
 
 import { Dialog } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
-import { Label, type Task, type UpdateTask, User } from '../../../api/generated'
+import {
+  Estimate,
+  Label,
+  type Task,
+  type UpdateTask,
+  User,
+} from '../../../api/generated'
+import { isValidEstimateText, parseEstimate } from '../../../domain/estimate'
 import { ApiData } from '../../../ui/remoteData'
 import { BoardWithColumns, ProjectField, initProjectField } from '../taskForm'
 
@@ -17,13 +24,14 @@ export const DESCRIPTION_INPUT_ID = 'edit-task-description'
 export const PROJECT_PICKER_ID = 'edit-task-project'
 export const ASSIGNEE_SELECT_ID = 'edit-task-assignee'
 export const COLUMN_SELECT_ID = 'edit-task-column'
+export const ESTIMATE_INPUT_ID = 'edit-task-estimate'
 export const LABEL_CHECKBOX_ID_PREFIX = 'edit-task-label-'
 export const KEEP_EDITING_BUTTON_ID = 'edit-task-keep-editing'
 export const CANCEL_BUTTON_ID = 'edit-task-cancel'
 
 /**
- * The values the Edit form changes. A Task can have no Project, Assignee or
- * Column. `labelIds` is a set: its order does not matter.
+ * The values the Edit form changes. A Task can have no Project, Assignee,
+ * Column or estimate. `labelIds` is a set: its order does not matter.
  */
 export const TaskValues = Schema.Struct({
   title: Schema.String,
@@ -31,6 +39,7 @@ export const TaskValues = Schema.Struct({
   maybeProjectId: Schema.Option(Schema.String),
   maybeAssigneeId: Schema.Option(Schema.String),
   maybeColumnId: Schema.Option(Schema.String),
+  maybeEstimate: Schema.Option(Estimate),
   labelIds: Schema.Array(Schema.String),
 })
 export type TaskValues = typeof TaskValues.Type
@@ -45,6 +54,7 @@ export const taskValuesOf = (
     maybeProjectId: Option.fromNullishOr(task.project_id),
     maybeAssigneeId: Option.fromNullishOr(task.assigned_to),
     maybeColumnId: Option.fromNullishOr(task.column_id),
+    maybeEstimate: Option.fromNullishOr(task.estimate),
     labelIds,
   })
 
@@ -73,7 +83,7 @@ export type FailedLabelChange = typeof FailedLabelChange.Type
 
 /**
  * Where saving is. `Saving` holds the values being sent. `PartlySaved`: the
- * title, description, Project, Assignee and Column saved, and so did some
+ * title, description, Project, Assignee, Column and estimate saved, and so did some
  * Label changes, but not these.
  */
 export const Saving = defineTaggedUnion({
@@ -107,6 +117,7 @@ export const Form = Schema.Struct({
   project: ProjectField,
   maybeAssigneeId: Schema.Option(Schema.String),
   maybeColumnId: Schema.Option(Schema.String),
+  estimate: Schema.String,
   labelIds: Schema.Array(Schema.String),
   choices: ChoicesData.schema,
   saving: Saving,
@@ -149,6 +160,10 @@ export const formFor = (task: Task, labelIds: ReadonlyArray<string>): Form => {
     project: initProjectField(PROJECT_PICKER_ID, saved.maybeProjectId),
     maybeAssigneeId: saved.maybeAssigneeId,
     maybeColumnId: saved.maybeColumnId,
+    estimate: Option.match(saved.maybeEstimate, {
+      onNone: () => '',
+      onSome: estimate => `${estimate}`,
+    }),
     labelIds: saved.labelIds,
     choices: ChoicesData.Loading(),
     saving: Saving.Idle(),
@@ -170,6 +185,7 @@ export const currentValues = (form: Form): TaskValues =>
     maybeProjectId: form.project.maybeProjectId,
     maybeAssigneeId: form.maybeAssigneeId,
     maybeColumnId: form.maybeColumnId,
+    maybeEstimate: parseEstimate(form.estimate),
     labelIds: form.labelIds,
   })
 
@@ -201,8 +217,8 @@ const changedSomeTo = (
 /**
  * The changes from `before` to `after`. The title and description are
  * compared and sent without surrounding whitespace. A Project or Column can
- * only be changed to another one, not taken away. The Assignee can be taken
- * away, which sends `null`.
+ * only be changed to another one, not taken away. The Assignee and the
+ * estimate can be taken away, which sends `null`.
  */
 export const changesBetween = (
   before: TaskValues,
@@ -228,6 +244,11 @@ export const changesBetween = (
     before.maybeAssigneeId,
     after.maybeAssigneeId,
   )
+  const maybeEstimate = changedTo(
+    Option.makeEquivalence(Number.Equivalence),
+    before.maybeEstimate,
+    after.maybeEstimate,
+  )
   return {
     taskChanges: {
       ...Option.match(maybeTitle, {
@@ -252,6 +273,10 @@ export const changesBetween = (
         onNone: () => ({}),
         onSome: columnId => ({ column_id: columnId }),
       }),
+      ...Option.match(maybeEstimate, {
+        onNone: () => ({}),
+        onSome: estimate => ({ estimate: Option.getOrNull(estimate) }),
+      }),
     },
     attachLabelIds: Array.difference(after.labelIds, before.labelIds),
     detachLabelIds: Array.difference(before.labelIds, after.labelIds),
@@ -266,15 +291,17 @@ export const hasChanges = (changes: Changes): boolean =>
   Array.isReadonlyArrayNonEmpty(changes.attachLabelIds) ||
   Array.isReadonlyArrayNonEmpty(changes.detachLabelIds)
 
+/** An invalid estimate can't be saved, but the User did type it. */
 export const hasUnsavedChanges = (form: Form): boolean =>
-  hasChanges(changesOf(form))
+  !isValidEstimateText(form.estimate) || hasChanges(changesOf(form))
 
 /**
- * Save is enabled when something changed, the title isn't empty and the form
- * isn't already saving.
+ * Save is enabled when something changed, the title isn't empty, the
+ * estimate is valid or blank and the form isn't already saving.
  */
 export const canSave = (form: Form): boolean =>
   form.mode._tag === 'Editing' &&
   !isSaving(form) &&
   String.isNonEmpty(String.trim(form.title)) &&
+  isValidEstimateText(form.estimate) &&
   hasUnsavedChanges(form)

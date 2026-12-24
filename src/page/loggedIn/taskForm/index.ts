@@ -10,6 +10,7 @@ export {
   groupedColumnFieldView,
   groupedColumnOptionViews,
 } from './columnField'
+export { estimateFieldView } from './estimateField'
 export {
   ProjectChoices,
   ProjectField,

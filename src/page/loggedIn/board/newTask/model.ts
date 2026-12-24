@@ -2,6 +2,7 @@ import { Option, Schema } from 'effect'
 
 import { Dialog } from '@foldkit/ui'
 
+import { isValidEstimateText } from '../../../../domain/estimate'
 import { Submission, canSubmitWith } from '../../../../ui/submission'
 import { ProjectField, initProjectField } from '../../taskForm'
 
@@ -13,6 +14,7 @@ export const TITLE_INPUT_ID = 'new-task-title'
 export const DESCRIPTION_INPUT_ID = 'new-task-description'
 export const PROJECT_PICKER_ID = 'new-task-project'
 export const COLUMN_SELECT_ID = 'new-task-column'
+export const ESTIMATE_INPUT_ID = 'new-task-estimate'
 
 /** The key that opens the drawer on a Board. */
 export const NEW_TASK_SHORTCUT = 'n'
@@ -26,6 +28,7 @@ export const Form = Schema.Struct({
   title: Schema.String,
   description: Schema.String,
   project: ProjectField,
+  estimate: Schema.String,
   submission: Submission,
 })
 export type Form = typeof Form.Type
@@ -60,6 +63,7 @@ export const emptyForm = (columnId: string): Form =>
     title: '',
     description: '',
     project: initProjectField(PROJECT_PICKER_ID, Option.none()),
+    estimate: '',
     submission: Submission.Idle(),
   })
 
@@ -67,9 +71,10 @@ export const emptyForm = (columnId: string): Form =>
 export const isOpen = (model: Model): boolean => model.drawer.isOpen
 
 /**
- * The form can be sent once it has a title and a Project and is not already
- * sending.
+ * The form can be sent once it has a title and a Project, its estimate is
+ * valid or blank, and it is not already sending.
  */
 export const canSubmit = (form: Form): boolean =>
   Option.isSome(form.project.maybeProjectId) &&
+  isValidEstimateText(form.estimate) &&
   canSubmitWith(form.submission, [form.title])

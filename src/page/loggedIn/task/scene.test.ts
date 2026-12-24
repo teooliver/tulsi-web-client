@@ -103,7 +103,7 @@ describe('task page', () => {
           RemoteData.loaded(
             assignedWriteSpec.id,
             TaskDetails.make({
-              task: assignedWriteSpec,
+              task: { ...assignedWriteSpec, estimate: 3 },
               labels: [urgent],
               maybeAuthor: Option.some(ada),
               maybeAssignee: Option.some(grace),
@@ -116,6 +116,7 @@ describe('task page', () => {
       expect(text('Grace')).toExist(),
       expect(text('Ada')).toExist(),
       expect(text('Launch')).toExist(),
+      expect(text('3 points')).toExist(),
       inside(role('list'), expect(role('listitem')).toHaveText('Urgent')),
       expect(text('Agree on scope before building')).toExist(),
     )
@@ -142,6 +143,7 @@ describe('task page', () => {
       expect(text('Unknown')).toExist(),
       expect(text('No Project')).toExist(),
       expect(text('No Labels')).toExist(),
+      expect(text('No estimate')).toExist(),
       expect(text('No description')).toExist(),
     )
   })

@@ -252,6 +252,11 @@ export const update = (model: Model, message: Message) =>
         }),
       ),
 
+    UpdatedEstimate: ({ value }) =>
+      modifyOpenForm(model, form =>
+        modifyFields(form, { estimate: () => value }),
+      ),
+
     ToggledLabel: ({ labelId, isChecked }) =>
       modifyOpenForm(model, form =>
         modifyFields(form, {

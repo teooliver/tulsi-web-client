@@ -2,6 +2,7 @@ import { Effect, Schema } from 'effect'
 import { Command, Dom } from 'foldkit'
 
 import { authorizedApi, catchApiError } from '../../../../api/client'
+import { Estimate } from '../../../../api/generated'
 import { Message } from './message'
 import { NEW_TASK_BUTTON_ID } from './model'
 
@@ -11,9 +12,10 @@ export const CreateTask = Command.define('CreateTask', {
     title: Schema.String,
     description: Schema.NullOr(Schema.String),
     projectId: Schema.String,
+    estimate: Schema.NullOr(Estimate),
   },
   messages: [Message.SucceededCreateTask, Message.FailedCreateTask],
-  execute: ({ columnId, title, description, projectId }) =>
+  execute: ({ columnId, title, description, projectId, estimate }) =>
     Effect.gen(function* () {
       const api = yield* authorizedApi
       const task = yield* api.createTask({
@@ -22,6 +24,7 @@ export const CreateTask = Command.define('CreateTask', {
           description,
           column_id: columnId,
           project_id: projectId,
+          estimate,
         },
       })
       return Message.SucceededCreateTask({ columnId, task })
