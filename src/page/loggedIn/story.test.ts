@@ -27,6 +27,7 @@ import {
 } from '../../testing/fixture'
 import * as RemoteData from '../../ui/remoteData'
 import * as BoardPage from './board'
+import { FetchUsers } from './board/command'
 import * as BoardDetail from './boardDetail'
 import { FetchBoard, WaitBeforeBoardLoadingNotice } from './boardDetail/command'
 import {
@@ -351,6 +352,7 @@ describe('board config', () => {
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoard.name,
       WaitBeforeBoardLoadingNotice.name,
+      FetchUsers.name,
     ])
   })
 })
@@ -367,6 +369,7 @@ describe('board', () => {
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoard.name,
       WaitBeforeBoardLoadingNotice.name,
+      FetchUsers.name,
     ])
   })
 
@@ -387,6 +390,7 @@ describe('board', () => {
     )
     expect(changeRoute_.commands?.map(command => command.name)).toEqual([
       FetchBoard.name,
+      FetchUsers.name,
     ])
   })
 
@@ -441,6 +445,7 @@ describe('task', () => {
     expect(commandNames(boot_)).toEqual([
       FetchBoard.name,
       WaitBeforeBoardLoadingNotice.name,
+      FetchUsers.name,
       FetchTask.name,
       WaitBeforeTaskLoadingNotice.name,
       Dialog.ShowDialog.name,

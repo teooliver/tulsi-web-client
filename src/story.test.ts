@@ -18,6 +18,7 @@ import { ALL_TASKS } from './domain/shownTasks'
 import { init } from './main'
 import { Message } from './message'
 import { LoggedIn, LoggedOut, Restoring } from './model'
+import { FetchUsers } from './page/loggedIn/board/command'
 import {
   FetchBoard,
   WaitBeforeBoardLoadingNotice,
@@ -129,6 +130,7 @@ describe('restoring a Session', () => {
     expect(commandNames(restored)).toEqual([
       FetchBoard.name,
       WaitBeforeBoardLoadingNotice.name,
+      FetchUsers.name,
     ])
   })
 
@@ -140,6 +142,7 @@ describe('restoring a Session', () => {
     expect(commandNames(restored)).toEqual([
       FetchBoard.name,
       WaitBeforeBoardLoadingNotice.name,
+      FetchUsers.name,
       FetchTask.name,
       WaitBeforeTaskLoadingNotice.name,
       Dialog.ShowDialog.name,

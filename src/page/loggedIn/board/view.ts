@@ -5,11 +5,13 @@ import { Html, HtmlBuilder } from 'foldkit/html'
 import { Button, Popover } from '@foldkit/ui'
 
 import { type ApiError } from '../../../api/client'
-import { type Board, type Task } from '../../../api/generated'
+import { type Board, type Task, type User } from '../../../api/generated'
 import { type BoardColumn, byPosition } from '../../../domain/board'
 import { estimateText } from '../../../domain/estimate'
+import { findAssignee } from '../../../domain/task'
 import { boardConfigRouter, boardsRouter } from '../../../route'
 import { loadFailedView, loadingView } from '../../../ui/notice'
+import * as RemoteData from '../../../ui/remoteData'
 import { Message } from './message'
 import { FailedMove, Model } from './model'
 import * as NewTask from './newTask'
@@ -17,6 +19,10 @@ import * as TaskDrag from './taskDrag'
 import styles from './view.module.css'
 
 // TASK
+
+/** The Users, or none until they load or when they can't be loaded. */
+const loadedUsers = (model: Model): ReadonlyArray<User> =>
+  Option.getOrElse(RemoteData.getData(model.users), () => [])
 
 /** The estimate as a small badge, or nothing for a Task without one. */
 const estimateBadgeView = (task: Task, h: HtmlBuilder<Message>): Html =>
@@ -34,8 +40,29 @@ const estimateBadgeView = (task: Task, h: HtmlBuilder<Message>): Html =>
       ),
   })
 
+/** The Assignee's name, or nothing for a Task whose Assignee isn't known. */
+const assigneeView = (
+  task: Task,
+  users: ReadonlyArray<User>,
+  h: HtmlBuilder<Message>,
+): Html =>
+  Option.match(findAssignee(users, task), {
+    onNone: () => h.empty,
+    onSome: ({ name }) =>
+      h.div(
+        [
+          h.Class(styles.assignee),
+          h.Role('img'),
+          h.AriaLabel(`Assignee: ${name}`),
+          h.Title(`Assignee: ${name}`),
+        ],
+        [name],
+      ),
+  })
+
 const taskContent = (
   task: Task,
+  users: ReadonlyArray<User>,
   h: HtmlBuilder<Message>,
 ): ReadonlyArray<Html> => [
   h.div(
@@ -49,6 +76,7 @@ const taskContent = (
   String.isNonEmpty(task.description)
     ? h.p([h.Class(styles.taskDescription)], [task.description])
     : h.empty,
+  assigneeView(task, users, h),
 ]
 
 const toTaskDragMessage = (message: TaskDrag.Message): Message =>
@@ -56,6 +84,7 @@ const toTaskDragMessage = (message: TaskDrag.Message): Message =>
 
 const taskView = (
   taskDrag: TaskDrag.Model,
+  users: ReadonlyArray<User>,
   columnId: string,
   task: Task,
   index: number,
@@ -78,20 +107,21 @@ const taskView = (
         h,
       ),
     ],
-    taskContent(task, h),
+    taskContent(task, users, h),
   )
 
 const taskSlotView = (
   taskDrag: TaskDrag.Model,
+  users: ReadonlyArray<User>,
   columnId: string,
   slot: TaskDrag.TaskSlot,
   h: HtmlBuilder<Message>,
 ): Html =>
   TaskDrag.TaskSlot.match(slot, {
     Resting: ({ task, index }) =>
-      taskView(taskDrag, columnId, task, index, styles.task, h),
+      taskView(taskDrag, users, columnId, task, index, styles.task, h),
     Carried: ({ task, index }) =>
-      taskView(taskDrag, columnId, task, index, styles.carriedTask, h),
+      taskView(taskDrag, users, columnId, task, index, styles.carriedTask, h),
     DropPlaceholder: () =>
       h.keyed('li')('drop-placeholder', [
         h.Class(styles.dropPlaceholder),
@@ -112,6 +142,7 @@ const columnView = (
 ): Html => {
   const { taskDrag } = model
   const { column, tasks } = boardColumn
+  const users = loadedUsers(model)
   const slots = TaskDrag.taskSlots(taskDrag, boardColumns, boardColumn)
 
   return h.keyed('li')(
@@ -139,7 +170,9 @@ const columnView = (
           h.Class(styles.tasks),
           ...TaskDrag.columnAttributes(column.id, column.name),
         ],
-        Array.map(slots, slot => taskSlotView(taskDrag, column.id, slot, h)),
+        Array.map(slots, slot =>
+          taskSlotView(taskDrag, users, column.id, slot, h),
+        ),
       ),
       Array.isReadonlyArrayEmpty(slots)
         ? h.p([h.Class(styles.noTasks)], ['No Tasks'])
@@ -393,7 +426,11 @@ const loadedView = (
       TaskDrag.ghostView(
         model.taskDrag,
         boardColumns,
-        task => h.div([h.Class(styles.ghostTask)], taskContent(task, h)),
+        task =>
+          h.div(
+            [h.Class(styles.ghostTask)],
+            taskContent(task, loadedUsers(model), h),
+          ),
         h,
       ),
     ],

@@ -1,4 +1,5 @@
 import { Option } from 'effect'
+import { AsyncData } from 'foldkit'
 import {
   Command,
   Mount,
@@ -25,10 +26,13 @@ import { describe, test } from 'vitest'
 import { Animation, Combobox, Dialog, Popover } from '@foldkit/ui'
 
 import { ApiError } from '../../../api/client'
-import { Task } from '../../../api/generated'
+import { Task, type User } from '../../../api/generated'
 import {
+  ada,
+  assignedWriteSpec,
   buildSidebar,
   done,
+  grace,
   inProgress,
   launch,
   roadmap,
@@ -41,7 +45,7 @@ import {
   FetchBoard,
   WaitBeforeBoardLoadingNotice,
 } from '../boardDetail/command'
-import { NavigateToBoardTask } from './command'
+import { FetchUsers, NavigateToBoardTask } from './command'
 import { Message } from './message'
 import { FailedMove, type Model, init } from './model'
 import * as NewTask from './newTask'
@@ -50,7 +54,8 @@ import {
   FetchProjects,
   FocusNewTaskButton,
 } from './newTask/command'
-import { update as boardUpdate } from './update'
+import * as TaskDrag from './taskDrag'
+import { update as boardUpdate, load, showSavedTask } from './update'
 import { view } from './view'
 
 const update = (model: Model, message: Message) => boardUpdate(model, message)
@@ -63,6 +68,27 @@ const loadedRoadmap = withBoardDetail(
     board: roadmap,
     boardColumns: [toDo, inProgress],
   }),
+)
+
+/** "Write the spec" being dragged with the pointer, over no Column. */
+const draggingWriteSpec = [
+  TaskDrag.Message.PressedDraggable({
+    itemId: writeSpec.id,
+    containerId: toDo.column.id,
+    index: 0,
+    screenX: 100,
+    screenY: 100,
+  }),
+  TaskDrag.Message.MovedPointer({
+    screenX: 300,
+    screenY: 100,
+    clientX: 300,
+    clientY: 100,
+    maybeDropTarget: Option.none(),
+  }),
+].reduce(
+  (taskDrag, message) => TaskDrag.update(taskDrag, message).model,
+  TaskDrag.init(),
 )
 
 const fetchedProjects = (projects: ReadonlyArray<typeof launch>) =>
@@ -322,6 +348,102 @@ describe('board page', () => {
         }),
       ),
       expect(role('heading', { name: 'To do' })).toExist(),
+      Command.resolve(
+        FetchUsers,
+        Message.SucceededFetchUsers({ users: [ada, grace] }),
+      ),
+    )
+  })
+})
+
+describe('the Assignee on a card', () => {
+  const roadmapWithAssignee = modifyFields(
+    withBoardDetail(
+      RemoteData.loaded(roadmap.id, {
+        board: roadmap,
+        boardColumns: [{ ...toDo, tasks: [assignedWriteSpec, buildSidebar] }],
+      }),
+    ),
+    {
+      users: () =>
+        RemoteData.unkeyed<ReadonlyArray<User>>(
+          AsyncData.Success({ data: [ada, grace] }),
+        ),
+    },
+  )
+
+  const assignees = all.role('img', { name: /Assignee/ })
+
+  test('shows its name, and nothing for a Task without one', () => {
+    scene(
+      { update, view },
+      given(roadmapWithAssignee),
+      inside(
+        role('option', { name: /Write the spec/ }),
+        expect(role('img', { name: 'Assignee: Grace' })).toHaveText('Grace'),
+      ),
+      expectAll(assignees).toHaveCount(1),
+    )
+  })
+
+  test('follows a change of Assignee', () => {
+    scene(
+      { update, view },
+      given(
+        showSavedTask(roadmapWithAssignee, {
+          ...assignedWriteSpec,
+          column_id: toDo.column.id,
+          assigned_to: ada.id,
+        }),
+      ),
+      expect(role('img', { name: 'Assignee: Ada' })).toExist(),
+      expectAll(assignees).toHaveCount(1),
+    )
+  })
+
+  test('goes away when the Assignee is cleared', () => {
+    scene(
+      { update, view },
+      given(
+        showSavedTask(roadmapWithAssignee, {
+          ...assignedWriteSpec,
+          column_id: toDo.column.id,
+          assigned_to: null,
+        }),
+      ),
+      expect(role('option', { name: /Write the spec/ })).toExist(),
+      expectAll(assignees).toHaveCount(0),
+    )
+  })
+
+  test('is on the copy that follows the pointer', () => {
+    scene(
+      { update, view },
+      given(
+        modifyFields(roadmapWithAssignee, {
+          taskDrag: () => draggingWriteSpec,
+        }),
+      ),
+      expect(text('Grace')).toExist(),
+    )
+  })
+
+  test('is left out when the Users cannot be loaded', () => {
+    const roadmapLoad = load(
+      modifyFields(roadmapWithAssignee, { users: () => init().users }),
+      roadmap.id,
+    )
+    scene(
+      { update, view },
+      given(
+        update(
+          roadmapLoad.model,
+          Message.FailedFetchUsers({ error: ApiError.ServerError() }),
+        ).model,
+      ),
+      expect(role('option', { name: /Write the spec/ })).toExist(),
+      expectAll(assignees).toHaveCount(0),
+      expect(role('alert')).not.toExist(),
     )
   })
 })

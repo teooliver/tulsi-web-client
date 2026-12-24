@@ -1,3 +1,6 @@
+import { Array, Option } from 'effect'
+
+import { type Task, type User } from '../api/generated'
 import { isId } from './id'
 
 /**
@@ -6,3 +9,10 @@ import { isId } from './id'
  */
 export const isTaskId = (taskIdOrReference: string): boolean =>
   isId(taskIdOrReference)
+
+/** A Task's Assignee. None without one, or when it isn't among the Users. */
+export const findAssignee = (
+  users: ReadonlyArray<User>,
+  task: Task,
+): Option.Option<User> =>
+  Array.findFirst(users, user => user.id === task.assigned_to)
