@@ -226,7 +226,13 @@ const taskView = (
         h,
       ),
     ],
-    layoutParts[layout].taskContent(task, loadedUsers(model), h),
+    [
+      ...layoutParts[layout].taskContent(task, loadedUsers(model), h),
+      h.span([
+        h.Class(styles.dragHandle),
+        ...TaskDrag.dragHandleAttributes(toTaskDragMessage, h),
+      ]),
+    ],
   )
 
 const taskSlotView = (
@@ -337,7 +343,11 @@ const columnsView = (
     onEmpty: () => noColumnsView(board, h),
     onNonEmpty: sortedBoardColumns =>
       h.ol(
-        [h.Class(layoutParts[layout].columns), h.AriaLabel('Columns')],
+        [
+          h.Class(layoutParts[layout].columns),
+          h.AriaLabel('Columns'),
+          ...TaskDrag.columnsAttributes(h),
+        ],
         Array.map(sortedBoardColumns, boardColumn =>
           columnView(model, layout, boardColumns, boardColumn, h),
         ),
