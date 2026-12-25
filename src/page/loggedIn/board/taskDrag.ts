@@ -6,10 +6,24 @@
  * mechanics) and reports a finished drag as one fact, `DroppedTask`. The Board
  * decides what a drop means; this module only says where a Task was dropped.
  * `keyboardControls` lists the keys a person can use. Space picks a Task up;
- * Enter and a click open it, through a Message the Board supplies.
+ * Enter and a click open it, through a Message the Board supplies. A mouse
+ * drags a Task from anywhere on it, a finger only from its drag handle, so that
+ * swiping on the rest of the Task scrolls (see
+ * `docs/adr/0006-drag-tasks-by-a-handle-on-touch-screens.md`).
  */
-import { Array, Match, Option, Schema, pipe } from 'effect'
-import { Update } from 'foldkit'
+import {
+  Array,
+  Effect,
+  Equivalence,
+  Match,
+  Number,
+  Option,
+  Record,
+  Schema,
+  Stream,
+  pipe,
+} from 'effect'
+import { Subscription, Update } from 'foldkit'
 import { type Attribute, Html, HtmlBuilder } from 'foldkit/html'
 import { defineMessageUnion } from 'foldkit/message'
 import { defineTaggedUnion } from 'foldkit/schema'
@@ -122,7 +136,165 @@ export const focusTask = (taskId: string) =>
 
 // SUBSCRIPTION
 
-export const subscriptions = DragAndDrop.subscriptions
+/**
+ * Puts a Task back when the browser interrupts a pointer drag, for example to
+ * scroll. No `pointerup` follows a `pointercancel`, and DragAndDrop only
+ * listens for the first, so the drag would otherwise never end.
+ */
+const interruptedDragSubscriptions = Subscription.make<Model, Message>()(
+  entry => ({
+    documentPointerCancel: entry(
+      { isPointerDown: Schema.Boolean },
+      {
+        modelToDependencies: ({ dragState }) => ({
+          isPointerDown:
+            dragState._tag === 'Pending' || dragState._tag === 'Dragging',
+        }),
+        dependenciesToStream: ({ isPointerDown }) =>
+          isPointerDown
+            ? Stream.fromEventListener(document, 'pointercancel').pipe(
+                Stream.map(() => Message.CancelledDrag()),
+              )
+            : Stream.empty,
+      },
+    ),
+  }),
+)
+
+const COLUMNS = 'task-drag-columns'
+
+const SCROLL_EDGE_PIXELS = 48
+const MAX_SCROLL_PIXELS_PER_MS = 0.8
+const MIN_MOVE_TO_SCROLL_PIXELS = 8
+const MAX_FRAME_MS = 32
+
+type SidewaysDrag = Readonly<{
+  startX: number
+  clientX: number
+  left: number
+  right: number
+}>
+
+/**
+ * How fast the Columns scroll sideways, in pixels per millisecond: faster
+ * nearer an edge, negative to the left. A drag only scrolls towards an edge it
+ * has moved towards, because a drag handle can already be next to one.
+ */
+export const sidewaysScrollSpeed = ({
+  startX,
+  clientX,
+  left,
+  right,
+}: SidewaysDrag): number => {
+  const speedAt = (distanceFromEdge: number): number =>
+    MAX_SCROLL_PIXELS_PER_MS *
+    Number.clamp(1 - distanceFromEdge / SCROLL_EDGE_PIXELS, {
+      minimum: 0,
+      maximum: 1,
+    })
+  if (clientX - startX >= MIN_MOVE_TO_SCROLL_PIXELS) {
+    return speedAt(right - clientX)
+  }
+  return startX - clientX >= MIN_MOVE_TO_SCROLL_PIXELS
+    ? -speedAt(clientX - left)
+    : 0
+}
+
+const scrollColumns = (
+  startX: number,
+  clientX: number,
+  elapsedMs: number,
+): void => {
+  const columns = document.querySelector(`[data-${COLUMNS}]`)
+  if (columns === null) {
+    return
+  }
+  const { left, right } = columns.getBoundingClientRect()
+  const speed = sidewaysScrollSpeed({
+    startX,
+    clientX,
+    left: Math.max(left, 0),
+    right: Math.min(right, window.innerWidth),
+  })
+  if (speed !== 0) {
+    columns.scrollLeft += speed * Math.min(elapsedMs, MAX_FRAME_MS)
+  }
+}
+
+const isSamePointerDrag = Equivalence.Struct({
+  isDragging: Equivalence.Boolean,
+})
+
+const PointerDrag = {
+  isDragging: Schema.Boolean,
+  clientX: Schema.Number,
+  clientY: Schema.Number,
+}
+
+const pointerDragFromModel = ({ dragState }: Model) =>
+  dragState._tag === 'Dragging'
+    ? { isDragging: true, ...dragState.current }
+    : { isDragging: false, clientX: 0, clientY: 0 }
+
+/**
+ * Lets a pointer drag reach the Columns that are off screen. DragAndDrop only
+ * scrolls the page up and down.
+ */
+const scrollSubscriptions = Subscription.make<Model, Message>()(entry => ({
+  sidewaysScroll: entry(PointerDrag, {
+    modelToDependencies: pointerDragFromModel,
+    keepAliveEquivalence: isSamePointerDrag,
+    dependenciesToStream: ({ isDragging, clientX: startX }, readPointerDrag) =>
+      isDragging
+        ? Stream.callback<Message>(() =>
+            Effect.acquireRelease(
+              Effect.sync(() => {
+                const frame = { id: 0, time: performance.now() }
+                const step = (time: number): void => {
+                  scrollColumns(
+                    startX,
+                    readPointerDrag().clientX,
+                    Math.max(time - frame.time, 0),
+                  )
+                  frame.time = time
+                  frame.id = requestAnimationFrame(step)
+                }
+                frame.id = requestAnimationFrame(step)
+                return frame
+              }),
+              frame => Effect.sync(() => cancelAnimationFrame(frame.id)),
+            ).pipe(Effect.andThen(Effect.never)),
+          )
+        : Stream.empty,
+  }),
+  // DragAndDrop works out where a Task would land only when the pointer moves.
+  // Scrolling moves the Columns under a pointer that is held still, so this
+  // repeats its last position.
+  dropTargetAfterScroll: entry(PointerDrag, {
+    modelToDependencies: pointerDragFromModel,
+    keepAliveEquivalence: isSamePointerDrag,
+    dependenciesToStream: ({ isDragging }, readPointerDrag) =>
+      isDragging
+        ? Stream.fromEventListener(document, 'scroll', { capture: true }).pipe(
+            Stream.tap(() =>
+              Effect.sync(() => {
+                const { clientX, clientY } = readPointerDrag()
+                document.dispatchEvent(
+                  new PointerEvent('pointermove', { clientX, clientY }),
+                )
+              }),
+            ),
+            Stream.drain,
+          )
+        : Stream.empty,
+  }),
+}))
+
+export const subscriptions = Subscription.aggregate(
+  DragAndDrop.subscriptions,
+  interruptedDragSubscriptions,
+  scrollSubscriptions,
+)
 
 // VIEW
 
@@ -281,6 +453,11 @@ export const taskSlots = (
 export const isDropTarget = (model: Model, columnId: string): boolean =>
   DragAndDrop.isDragging(model) && isTargetColumn(model, columnId)
 
+/** Attributes for the list of Columns, which scrolls sideways during a drag. */
+export const columnsAttributes = <ParentMessage>(
+  h: HtmlBuilder<ParentMessage>,
+): ReadonlyArray<Attribute<ParentMessage>> => [h.DataAttribute(COLUMNS, '')]
+
 /** Attributes that make a Column's Task list accept dropped Tasks. */
 export const columnAttributes = (
   columnId: string,
@@ -299,10 +476,34 @@ type TaskAttributesConfig<ParentMessage> = Readonly<{
 
 const OPEN_KEY = 'Enter'
 
+const DRAG_HANDLE = 'task-drag-handle'
+
+const isOnDragHandle = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest(`[data-${DRAG_HANDLE}]`) !== null
+
+/**
+ * Attributes for a Task's drag handle, the only part of it a finger can drag.
+ * The press itself reaches the handler in `taskAttributes`. Hidden from screen
+ * readers, which use the keyboard controls.
+ */
+export const dragHandleAttributes = <ParentMessage>(
+  toParentMessage: (message: Message) => ParentMessage,
+  h: HtmlBuilder<ParentMessage>,
+): ReadonlyArray<Attribute<ParentMessage>> => [
+  h.DataAttribute(DRAG_HANDLE, ''),
+  h.AriaHidden(true),
+  h.Style({ 'touch-action': 'none' }),
+  // NOTE: Stops a tap on the handle from opening the Task. The press has ended
+  // by now, so there is no drag left for this Message to cancel.
+  h.OnClick(toParentMessage(Message.CancelledDrag()), { propagation: 'Stop' }),
+]
+
 /**
  * Attributes that let a Task be picked up with the pointer or with Space, and
  * opened with a click or Enter. DragAndDrop picks a Task up on Enter too, so
- * its keydown handler only sees the keys this one leaves alone.
+ * its keydown handler only sees the keys this one leaves alone. It also picks
+ * a Task up wherever a finger touches it and stops it from scrolling there;
+ * here only the drag handle does both.
  */
 export const taskAttributes = <ParentMessage>(
   config: TaskAttributesConfig<ParentMessage>,
@@ -321,6 +522,23 @@ export const taskAttributes = <ParentMessage>(
         )
       : attribute
 
+  const touchOnlyOnHandle = (
+    attribute: Attribute<ParentMessage>,
+  ): Attribute<ParentMessage> => {
+    if (attribute._tag === 'OnPointerDown') {
+      return h.OnPointerDown((...press) => {
+        const [pointerType] = press
+        const target = press[8]
+        return pointerType === 'touch' && !isOnDragHandle(target)
+          ? Option.none()
+          : attribute.f(...press)
+      })
+    }
+    return attribute._tag === 'Style'
+      ? h.Style(Record.remove(attribute.value, 'touch-action'))
+      : attribute
+  }
+
   return [
     ...Array.map(
       DragAndDrop.draggable(
@@ -333,7 +551,7 @@ export const taskAttributes = <ParentMessage>(
         },
         h,
       ),
-      openOnEnter,
+      attribute => touchOnlyOnHandle(openOnEnter(attribute)),
     ),
     // NOTE: A pointer drag takes the Task's element out of its Column, so the
     // click that ends a drag never reaches this handler. Only a press that

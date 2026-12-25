@@ -1,4 +1,4 @@
-import { Array, Option } from 'effect'
+import { Array, Effect, Fiber, Option, Stream } from 'effect'
 import {
   Command,
   expectNoOutMessage,
@@ -88,6 +88,63 @@ describe('dropping a Task', () => {
       message(DragAndDrop.Message.CancelledDrag()),
       expectNoOutMessage(),
     )
+  })
+})
+
+describe('an interrupted drag', () => {
+  const { documentPointerCancel } = TaskDrag.subscriptions
+
+  const messagesOnPointerCancel = (model: TaskDrag.Model) =>
+    Effect.gen(function* () {
+      const dependencies = documentPointerCancel.modelToDependencies(model)
+      const fiber = yield* documentPointerCancel
+        .dependenciesToStream(dependencies)
+        .pipe(Stream.take(1), Stream.runCollect, Effect.forkChild)
+      yield* Effect.sleep('10 millis')
+      document.dispatchEvent(new Event('pointercancel'))
+      return yield* Fiber.join(fiber)
+    }).pipe(Effect.runPromise)
+
+  test('puts the Task back and reports nothing', async () => {
+    const dragging = draggingOver(inProgress.column.id, 0)
+    const [interruption] = await messagesOnPointerCancel(dragging)
+    expect(interruption).toEqual(DragAndDrop.Message.CancelledDrag())
+
+    const { model, outMessage } = TaskDrag.update(
+      dragging,
+      DragAndDrop.Message.CancelledDrag(),
+    )
+    expect(model).toEqual(TaskDrag.init())
+    expect(outMessage).toBeUndefined()
+  })
+
+  test('is only listened for while a pointer is down', async () => {
+    expect(await messagesOnPointerCancel(TaskDrag.init())).toHaveLength(0)
+  })
+})
+
+describe('scrolling the Columns sideways during a drag', () => {
+  const speed = (startX: number, clientX: number) =>
+    TaskDrag.sidewaysScrollSpeed({ startX, clientX, left: 16, right: 344 })
+
+  test('scrolls towards the edge the pointer is near', () => {
+    expect(speed(250, 335)).toBeGreaterThan(0)
+    expect(speed(250, 25)).toBeLessThan(0)
+  })
+
+  test('scrolls faster nearer the edge, up to a limit', () => {
+    expect(speed(250, 340)).toBeGreaterThan(speed(250, 310))
+    expect(speed(250, 360)).toBe(speed(250, 344))
+  })
+
+  test('stays still away from the edges', () => {
+    expect(speed(250, 180)).toBeCloseTo(0)
+    expect(speed(100, 180)).toBeCloseTo(0)
+  })
+
+  test('stays still for a drag that starts by an edge and goes up or down', () => {
+    expect(speed(335, 338)).toBe(0)
+    expect(speed(25, 22)).toBe(0)
   })
 })
 

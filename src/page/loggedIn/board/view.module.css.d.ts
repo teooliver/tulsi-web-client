@@ -13,6 +13,7 @@ declare const styles: {
   readonly "controlsTable": string;
   readonly "description": string;
   readonly "dismiss": string;
+  readonly "dragHandle": string;
   readonly "dropPlaceholder": string;
   readonly "dropTargetColumn": string;
   readonly "dropTargetListColumn": string;

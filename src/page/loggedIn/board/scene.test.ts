@@ -10,13 +10,16 @@ import {
   expect,
   expectAll,
   expectHandled,
+  expectIgnored,
   focus,
   given,
   inside,
   keydown,
   label,
+  pointerDown,
   role,
   scene,
+  selector,
   submit,
   text,
   type,
@@ -754,6 +757,96 @@ describe('a Board as a list', () => {
     )
   })
 })
+
+describe.each(['Columns', 'List'] as const)(
+  'dragging a Task with a pointer in the %s layout',
+  layout => {
+    const board = { update, view: viewIn({ layout }) }
+    const writeSpecTask = role('option', { name: /Write the spec/ })
+    const dragHandle = selector('[data-task-drag-handle]')
+
+    const draggedToInProgress = [
+      TaskDrag.Message.MovedPointer({
+        screenX: 100,
+        screenY: 300,
+        clientX: 100,
+        clientY: 300,
+        maybeDropTarget: Option.some({
+          containerId: inProgress.column.id,
+          index: 0,
+        }),
+      }),
+      TaskDrag.Message.ReleasedPointer(),
+    ].map(message => Subscription.emit(Message.GotTaskDragMessage({ message })))
+
+    const movedToInProgress = [
+      Command.expectExact(
+        MoveTask({
+          taskId: writeSpec.id,
+          fromColumnId: toDo.column.id,
+          fromIndex: 0,
+          toColumnId: inProgress.column.id,
+          maybeBeforeTaskId: Option.none(),
+        }),
+      ),
+      Command.resolve(MoveTask, Message.SucceededMoveTask({ task: writeSpec })),
+    ] as const
+
+    test('a touch on the drag handle picks the Task up', () => {
+      scene(
+        board,
+        given(loadedRoadmap),
+        inside(
+          writeSpecTask,
+          pointerDown(dragHandle, { pointerType: 'touch' }),
+        ),
+        ...draggedToInProgress,
+        ...movedToInProgress,
+      )
+    })
+
+    test('a touch outside the drag handle leaves the Task to scroll', () => {
+      scene(
+        board,
+        given(loadedRoadmap),
+        pointerDown(text('Write the spec'), { pointerType: 'touch' }),
+        expectIgnored(),
+        expect(writeSpecTask).not.toHaveStyle('touch-action', 'none'),
+      )
+    })
+
+    test('a mouse picks the Task up from anywhere on it', () => {
+      scene(
+        board,
+        given(loadedRoadmap),
+        pointerDown(text('Write the spec'), { pointerType: 'mouse' }),
+        ...draggedToInProgress,
+        ...movedToInProgress,
+      )
+    })
+
+    test('a tap on the drag handle does not open the Task', () => {
+      scene(
+        board,
+        given(loadedRoadmap),
+        inside(writeSpecTask, click(dragHandle)),
+        Command.expectNone(),
+      )
+    })
+
+    test('the drag handle is hidden from the keyboard and screen readers', () => {
+      scene(
+        board,
+        given(loadedRoadmap),
+        inside(
+          writeSpecTask,
+          expect(dragHandle).toHaveAttr('aria-hidden', 'true'),
+          expect(dragHandle).not.toHaveAttr('tabindex'),
+        ),
+      )
+    })
+  },
+)
 
 const clickedNewTask = [
   click(role('button', { name: 'New Task' })),
