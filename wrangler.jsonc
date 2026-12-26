@@ -12,8 +12,9 @@
   },
   // The refresh cookie needs the web client and the API (api.tulsi.work) on
   // the same site (ADR 0005), so the app is only served from tulsi.work, not
-  // from its *.workers.dev address, where Log in would never last. www serves
-  // the same app as app.tulsi.work; both must be in the API's CORS origins.
+  // from its *.workers.dev address, where Log in would never last. A Redirect
+  // Rule in the Cloudflare dashboard sends www to app.tulsi.work; www is listed
+  // here so that Cloudflare serves the hostname and the rule can run.
   "routes": [
     { "pattern": "app.tulsi.work", "custom_domain": true },
     { "pattern": "www.tulsi.work", "custom_domain": true },
