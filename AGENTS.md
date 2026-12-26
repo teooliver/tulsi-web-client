@@ -100,12 +100,15 @@ See `docs/adr/0005-access-token-in-memory-with-refresh-cookie.md`.
 
 ## Deploying
 
-Production is `https://app.tulsi.work`, also served as `https://www.tulsi.work`
-(the same app, not a redirect), by Cloudflare Workers Static Assets:
-`wrangler.jsonc` points at `dist/`, with no Worker script. The API is
-`https://api.tulsi.work` (Railway). All three are on `tulsi.work` because the
-refresh cookie only works when they are on the same site (ADR 0005). The
-cookie belongs to `api.tulsi.work`, so `app` and `www` share the Session.
+Production is `https://app.tulsi.work`, served by Cloudflare Workers Static
+Assets: `wrangler.jsonc` points at `dist/`, with no Worker script. The API is
+`https://api.tulsi.work` (Railway). Both are on `tulsi.work` because the refresh
+cookie only works when they are on the same site (ADR 0005).
+
+`https://www.tulsi.work` redirects to the same path on `app.tulsi.work`. That is
+a Redirect Rule in the Cloudflare dashboard (`tulsi.work` → Rules → Redirect
+Rules), not in this repo. `www` stays a custom domain in `wrangler.jsonc`
+because the rule only runs while Cloudflare serves that hostname.
 
 - **Cloudflare deploys it.** The `tulsi-web-client` Worker is connected to this
   repo (Workers Builds): every push to `main` runs `pnpm run build` and
