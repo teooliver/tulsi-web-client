@@ -135,6 +135,21 @@ cookie belongs to `api.tulsi.work`, so `app` and `www` share the Session.
   account, then remove the variable. Never run the backend's seed against the
   production database, because its login is public.
 
+### Staging
+
+`https://staging.tulsi.work` is a second Worker, `tulsi-web-client-staging`,
+that calls the staging API at `https://api-staging.tulsi.work`. It is the
+`staging` environment in `wrangler.jsonc`, connected to this repo in its own
+Workers Builds: every push to `main` deploys it, at the same time as
+production. Its settings differ from production's in two places (Worker →
+Settings → Build):
+
+- Deploy command: `npx wrangler deploy --env staging`. Without `--env staging`
+  it would deploy the staging build to production.
+- Build variable: `VITE_API_URL=https://api-staging.tulsi.work`.
+
+The staging API's `CORS_ALLOWED_ORIGINS` must list `https://staging.tulsi.work`.
+
 To try a production build locally:
 `VITE_API_URL=http://localhost:8080 pnpm build && pnpm cf:preview`. The
 backend's CORS only allows `localhost:5173`, so the app on `:8787` can't log

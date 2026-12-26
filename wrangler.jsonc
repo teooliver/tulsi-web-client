@@ -20,4 +20,14 @@
   ],
   "workers_dev": false,
   "preview_urls": false,
+  // `wrangler deploy --env staging` deploys a second Worker, on the same site
+  // as the staging API (api-staging.tulsi.work). Build it with VITE_API_URL set
+  // to that API. Settings not repeated here are inherited from above; `routes`
+  // must be repeated, or staging would take over production's domains.
+  "env": {
+    "staging": {
+      "name": "tulsi-web-client-staging",
+      "routes": [{ "pattern": "staging.tulsi.work", "custom_domain": true }],
+    },
+  },
 }
