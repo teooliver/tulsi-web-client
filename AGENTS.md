@@ -119,9 +119,10 @@ because the rule only runs while Cloudflare serves that hostname.
   the bundle. `release.yml` sets it for production and `deploy-staging.yml` for
   staging. A production `vite build` fails without it rather than shipping a
   client that calls localhost.
-- **Token:** the GitHub environments `production` and `staging` each have the
-  secret `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit on the account, Workers
-  Routes: Edit on `tulsi.work`) and the variable `CLOUDFLARE_ACCOUNT_ID`.
+- **Tokens:** the GitHub environments `production` and `staging` each have the
+  variable `CLOUDFLARE_ACCOUNT_ID` and their own secret `CLOUDFLARE_API_TOKEN`,
+  made from that Worker's page in Cloudflare. It has Individual Workers Editor on
+  that one Worker, and Workers Routes Write on `tulsi.work`.
 - **`wrangler.jsonc` is the source of truth** for the Worker: its name (must
   match the dashboard), the `app.tulsi.work` and `www.tulsi.work` custom
   domains, and the `*.workers.dev` and preview URLs, which are off because Log
