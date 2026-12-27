@@ -110,14 +110,17 @@ a Redirect Rule in the Cloudflare dashboard (`tulsi.work` → Rules → Redirect
 Rules), not in this repo. `www` stays a custom domain in `wrangler.jsonc`
 because the rule only runs while Cloudflare serves that hostname.
 
-- **Cloudflare deploys it.** The `tulsi-web-client` Worker is connected to this
-  repo (Workers Builds): every push to `main` runs `pnpm run build` and
-  `npx wrangler deploy`. Other branches are built but not served. GitHub
-  Actions (`.github/workflows/ci.yml`) only runs `pnpm check`.
-- **`VITE_API_URL` is a Cloudflare _build_ variable** (Worker → Settings →
-  Build), not a runtime one: Vite bakes it into the bundle. Changing it needs a
-  new deployment. A production `vite build` fails without it rather than
-  shipping a client that calls localhost.
+- **A tag deploys it.** `.github/workflows/release.yml` runs when a `v*` tag is
+  pushed: it refuses a tag that isn't on `main`, runs `pnpm check`, waits for
+  approval in GitHub, then builds and deploys that commit. A push to `main`
+  only deploys staging. The production Worker must stay **disconnected** from
+  this repo in Cloudflare (Settings → Builds), or every push to `main` deploys it.
+- **`VITE_API_URL` is a build variable**, not a runtime one: Vite bakes it into
+  the bundle. `release.yml` sets it for production. A production `vite build`
+  fails without it rather than shipping a client that calls localhost.
+- **Token:** the GitHub environment `production` has the secret
+  `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit on the account, Workers Routes:
+  Edit on `tulsi.work`) and the variable `CLOUDFLARE_ACCOUNT_ID`.
 - **`wrangler.jsonc` is the source of truth** for the Worker: its name (must
   match the dashboard), the `app.tulsi.work` and `www.tulsi.work` custom
   domains, and the `*.workers.dev` and preview URLs, which are off because Log
@@ -138,14 +141,35 @@ because the rule only runs while Cloudflare serves that hostname.
   account, then remove the variable. Never run the backend's seed against the
   production database, because its login is public.
 
+### Releasing and rolling back
+
+1. Try the change on staging.
+2. If it needs an API change, **release the API first**. Each repo has its own
+   tags.
+3. Tag the commit on `main` and push the tag, or create a GitHub Release with a
+   new tag. Tags are dates; add `.2` for a second release on the same day.
+
+   ```sh
+   git switch main && git pull
+   git tag v2026.12.27 && git push origin v2026.12.27
+   ```
+
+4. Approve the `release` run in GitHub under Actions. It ends by checking that
+   `app.tulsi.work` serves the new build.
+
+To roll back, run the `release` workflow on an older tag: Actions → `release` →
+Run workflow, and choose the tag under "Use workflow from". Faster, without
+checks or a build: in Cloudflare, open the `tulsi-web-client` Worker's
+Deployments and roll back to an earlier version. When the API has to go back
+too, roll back the web client first.
+
 ### Staging
 
 `https://staging.tulsi.work` is a second Worker, `tulsi-web-client-staging`,
 that calls the staging API at `https://api-staging.tulsi.work`. It is the
-`staging` environment in `wrangler.jsonc`, connected to this repo in its own
-Workers Builds: every push to `main` deploys it, at the same time as
-production. Its settings differ from production's in two places (Worker →
-Settings → Build):
+`staging` environment in `wrangler.jsonc`, connected to this repo through
+Cloudflare Workers Builds: every push to `main` deploys it, without waiting for
+GitHub's checks. Its settings (Worker → Settings → Build):
 
 - Deploy command: `npx wrangler deploy --env staging`. Without `--env staging`
   it would deploy the staging build to production.

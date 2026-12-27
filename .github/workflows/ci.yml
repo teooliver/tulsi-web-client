@@ -5,9 +5,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
-# Checks only: Cloudflare builds and deploys main itself (see Deploying in
-# AGENTS.md).
+permissions:
+  contents: read
+
+# Checks only. Cloudflare builds and deploys main to staging itself; release.yml
+# calls this before it deploys to production (see Deploying in AGENTS.md).
 jobs:
   check:
     runs-on: ubuntu-latest
