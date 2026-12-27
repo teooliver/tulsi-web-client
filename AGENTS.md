@@ -113,14 +113,15 @@ because the rule only runs while Cloudflare serves that hostname.
 - **A tag deploys it.** `.github/workflows/release.yml` runs when a `v*` tag is
   pushed: it refuses a tag that isn't on `main`, runs `pnpm check`, waits for
   approval in GitHub, then builds and deploys that commit. A push to `main`
-  only deploys staging. The production Worker must stay **disconnected** from
-  this repo in Cloudflare (Settings → Builds), or every push to `main` deploys it.
+  only deploys staging. Both Workers must stay **disconnected** from this repo in
+  Cloudflare (Settings → Builds), or every push to `main` deploys production.
 - **`VITE_API_URL` is a build variable**, not a runtime one: Vite bakes it into
-  the bundle. `release.yml` sets it for production. A production `vite build`
-  fails without it rather than shipping a client that calls localhost.
-- **Token:** the GitHub environment `production` has the secret
-  `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit on the account, Workers Routes:
-  Edit on `tulsi.work`) and the variable `CLOUDFLARE_ACCOUNT_ID`.
+  the bundle. `release.yml` sets it for production and `deploy-staging.yml` for
+  staging. A production `vite build` fails without it rather than shipping a
+  client that calls localhost.
+- **Token:** the GitHub environments `production` and `staging` each have the
+  secret `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit on the account, Workers
+  Routes: Edit on `tulsi.work`) and the variable `CLOUDFLARE_ACCOUNT_ID`.
 - **`wrangler.jsonc` is the source of truth** for the Worker: its name (must
   match the dashboard), the `app.tulsi.work` and `www.tulsi.work` custom
   domains, and the `*.workers.dev` and preview URLs, which are off because Log
@@ -167,13 +168,9 @@ too, roll back the web client first.
 
 `https://staging.tulsi.work` is a second Worker, `tulsi-web-client-staging`,
 that calls the staging API at `https://api-staging.tulsi.work`. It is the
-`staging` environment in `wrangler.jsonc`, connected to this repo through
-Cloudflare Workers Builds: every push to `main` deploys it, without waiting for
-GitHub's checks. Its settings (Worker → Settings → Build):
-
-- Deploy command: `npx wrangler deploy --env staging`. Without `--env staging`
-  it would deploy the staging build to production.
-- Build variable: `VITE_API_URL=https://api-staging.tulsi.work`.
+`staging` environment in `wrangler.jsonc`. `.github/workflows/deploy-staging.yml`
+deploys every push to `main` once `pnpm check` passes. Keep `--env staging` in
+its deploy command: without it, the staging build would go to production.
 
 The staging API's `CORS_ALLOWED_ORIGINS` must list `https://staging.tulsi.work`.
 

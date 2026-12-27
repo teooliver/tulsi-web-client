@@ -1,0 +1,61 @@
+# Every push to main: run the checks, then build that commit and deploy it to
+# https://staging.tulsi.work. Cloudflare's own builds are off; see Deploying in
+# AGENTS.md.
+name: deploy-staging
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One run at a time, so an older commit can't be deployed over a newer one. If
+# several pushes wait, only the newest runs.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging
+      url: https://staging.tulsi.work
+    steps:
+      - uses: actions/checkout@v7
+      # Pinned to a commit because it is a third-party action in a job with secrets.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          VITE_API_URL: https://api-staging.tulsi.work
+      # Without --env staging this would deploy the staging build to production.
+      - name: Deploy to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler deploy --env staging --message "main ${GITHUB_SHA::7}"
+      # The script's file name has a hash of its content, so it tells this build
+      # from the one before.
+      - name: Check that staging serves this build
+        run: |
+          script=$(grep -o '/assets/[^"]*\.js' dist/index.html | head -1)
+          for _ in {1..12}; do
+            if curl --fail --silent --show-error https://staging.tulsi.work/ | grep --quiet --fixed-strings "$script"; then
+              echo "https://staging.tulsi.work serves $script"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::https://staging.tulsi.work does not serve $script."
+          exit 1

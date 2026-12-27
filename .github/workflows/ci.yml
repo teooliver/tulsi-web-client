@@ -2,16 +2,14 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
 
-# Checks only. Cloudflare builds and deploys main to staging itself; release.yml
-# calls this before it deploys to production (see Deploying in AGENTS.md).
+# Checks only. deploy-staging.yml and release.yml call this before they deploy
+# (see Deploying in AGENTS.md).
 jobs:
   check:
     runs-on: ubuntu-latest
