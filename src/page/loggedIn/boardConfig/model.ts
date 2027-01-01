@@ -41,13 +41,21 @@ export const ColumnOrder = defineTaggedUnion({
 })
 export type ColumnOrder = typeof ColumnOrder.Type
 
+/** Whether a Column is being made the Board's Default Column. */
+export const DefaultColumnChange = defineTaggedUnion({
+  Idle: {},
+  Saving: { columnId: Schema.String },
+})
+export type DefaultColumnChange = typeof DefaultColumnChange.Type
+
 /**
- * A change that took several requests and failed part way. The Columns are
- * fetched again afterwards, so the page shows what the API holds.
+ * A change that failed, perhaps part way. The Columns are fetched again
+ * afterwards, so the page shows what the API holds.
  */
 export const FailedChange = defineTaggedUnion({
   Reorder: {},
   Delete: { columnName: Schema.String },
+  MakeDefault: { columnName: Schema.String },
 })
 export type FailedChange = typeof FailedChange.Type
 
@@ -56,6 +64,7 @@ export const Model = Schema.Struct({
   newColumn: NewColumn.Model,
   columnAction: ColumnAction,
   columnOrder: ColumnOrder,
+  defaultColumnChange: DefaultColumnChange,
   maybeFailedChange: Schema.Option(FailedChange),
 })
 export type Model = typeof Model.Type
@@ -68,5 +77,6 @@ export const init = (): Model =>
     newColumn: NewColumn.init(),
     columnAction: ColumnAction.Idle(),
     columnOrder: ColumnOrder.Saved(),
+    defaultColumnChange: DefaultColumnChange.Idle(),
     maybeFailedChange: Option.none(),
   })

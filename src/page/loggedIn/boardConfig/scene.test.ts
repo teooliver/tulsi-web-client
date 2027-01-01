@@ -29,6 +29,7 @@ import {
   DeleteColumn,
   FocusCancelDeleteColumn,
   FocusRenameInput,
+  MakeDefaultColumn,
   RenameColumn,
   SaveColumnOrder,
 } from './command'
@@ -106,7 +107,10 @@ describe('board config', () => {
       { update, view },
       given(
         withBoardDetail(
-          RemoteData.loaded(roadmap.id, { board: roadmap, boardColumns: [] }),
+          RemoteData.loaded(roadmap.id, {
+            board: modifyFields(roadmap, { default_column_id: () => null }),
+            boardColumns: [],
+          }),
         ),
       ),
       expect(text('This Board has no Columns yet.')).toExist(),
@@ -132,7 +136,9 @@ describe('board config', () => {
         FocusNameInput,
         NewColumn.Message.CompletedFocusNameInput(),
       ),
-      expect(role('list', { name: 'Columns' })).toHaveText(/^To do/),
+      expect(role('list', { name: 'Columns' })).toHaveText(
+        /^To do0 TasksDefault/,
+      ),
     )
   })
 
@@ -213,6 +219,78 @@ describe('reordering Columns', () => {
       ),
       click(role('button', { name: 'Dismiss' })),
       expect(role('alert')).not.toExist(),
+    )
+  })
+})
+
+describe('the Default Column', () => {
+  const columnList = role('list', { name: 'Columns' })
+  const makeInProgressDefault = role('button', {
+    name: 'Make default: In progress',
+  })
+
+  test('is marked, and every other Column can become it', () => {
+    scene(
+      { update, view },
+      given(roadmapConfig),
+      expect(columnList).toHaveText(/^To do2 TasksDefault.*In progress0 Tasks/),
+      expect(columnList).not.toHaveText(/In progress0 TasksDefault/),
+      expect(role('button', { name: 'Make default: To do' })).not.toExist(),
+      expect(makeInProgressDefault).toHaveAttr(
+        'title',
+        'New Tasks on this Board will start in In progress, unless you pick another Column.',
+      ),
+      click(makeInProgressDefault),
+      Command.expectExact(
+        MakeDefaultColumn({
+          boardId: roadmap.id,
+          columnId: inProgress.column.id,
+        }),
+      ),
+      expect(makeInProgressDefault).toHaveText('Saving…'),
+      expect(makeInProgressDefault).toBeDisabled(),
+      expect(role('button', { name: 'Delete In progress' })).toBeDisabled(),
+      Command.resolve(
+        MakeDefaultColumn,
+        Message.SucceededMakeDefaultColumn({
+          board: modifyFields(roadmap, {
+            default_column_id: () => inProgress.column.id,
+          }),
+        }),
+      ),
+      expect(columnList).toHaveText(/^To do2 Tasks.*In progress0 TasksDefault/),
+      expect(columnList).not.toHaveText(/To do2 TasksDefault/),
+      expect(makeInProgressDefault).not.toExist(),
+      expect(role('button', { name: 'Make default: To do' })).toExist(),
+      expect(role('button', { name: 'Delete In progress' })).not.toBeDisabled(),
+    )
+  })
+
+  test('keeps its mark when the change fails, and the page says so', () => {
+    scene(
+      { update, view },
+      given(roadmapConfig),
+      click(makeInProgressDefault),
+      Command.resolve(
+        MakeDefaultColumn,
+        Message.FailedMakeDefaultColumn({
+          columnId: inProgress.column.id,
+          error: ApiError.ServerError(),
+        }),
+      ),
+      expect(role('alert')).toContainText(
+        '"In progress" could not be made the Default Column.',
+      ),
+      expect(columnList).toHaveText(/^To do2 TasksDefault/),
+      Command.resolve(
+        FetchBoard,
+        BoardDetail.Message.SucceededFetchBoard({
+          board: roadmap,
+          boardColumns: [toDo, inProgress],
+        }),
+      ),
+      expect(columnList).toHaveText(/^To do2 TasksDefault/),
+      expect(makeInProgressDefault).not.toBeDisabled(),
     )
   })
 })
@@ -326,7 +404,7 @@ describe('deleting a Column', () => {
         }),
       ),
       expect(role('list', { name: 'Columns' })).toHaveText(
-        /^In progress2 Tasks/,
+        /^In progress2 TasksDefault/,
       ),
     )
   })

@@ -80,6 +80,13 @@
   color: var(--color-text-muted);
 }
 
+.defaultMark {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
 .rowActions {
   display: flex;
   align-items: center;

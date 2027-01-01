@@ -3,7 +3,8 @@ import { type Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
 import { type Api } from '../../../api/client'
-import { type BoardColumn } from '../../../domain/board'
+import { type Board } from '../../../api/generated'
+import { type BoardColumn, withChangedColumns } from '../../../domain/board'
 import * as RemoteData from '../../../ui/remoteData'
 import { FetchBoard, WaitBeforeBoardLoadingNotice } from './command'
 import { Message } from './message'
@@ -40,16 +41,32 @@ export const retry = (model: Model): UpdateReturn =>
 export const loadedBoard = (model: Model): Option.Option<LoadedBoard> =>
   RemoteData.getData(model)
 
-/** Changes the loaded Board's Columns. Does nothing until it is loaded. */
+/** Shows a Board's saved values, if that Board is the loaded one. */
+export const showSavedBoard = (model: Model, savedBoard: Board): Model =>
+  RemoteData.mapData(model, loaded =>
+    loaded.board.id === savedBoard.id
+      ? modifyFields(loaded, { board: () => savedBoard })
+      : loaded,
+  )
+
+/**
+ * Changes the loaded Board's Columns, and its Default Column when that one is
+ * gone. Does nothing until it is loaded.
+ */
 export const withBoardColumns = (
   model: Model,
   toNextBoardColumns: (
     boardColumns: ReadonlyArray<BoardColumn>,
   ) => ReadonlyArray<BoardColumn>,
 ): Model =>
-  RemoteData.mapData(model, loaded =>
-    modifyFields(loaded, { boardColumns: toNextBoardColumns }),
-  )
+  RemoteData.mapData(model, loaded => {
+    const nextBoardColumns = toNextBoardColumns(loaded.boardColumns)
+    return modifyFields(loaded, {
+      board: board =>
+        withChangedColumns(board, loaded.boardColumns, nextBoardColumns),
+      boardColumns: () => nextBoardColumns,
+    })
+  })
 
 export const update = (model: Model, message: Message): UpdateReturn =>
   Message.match<UpdateReturn>(message, {

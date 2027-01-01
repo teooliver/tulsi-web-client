@@ -38,6 +38,26 @@ export const SaveColumnOrder = Command.define('SaveColumnOrder', {
     }).pipe(catchApiError(error => Message.FailedSaveColumnOrder({ error }))),
 })
 
+export const MakeDefaultColumn = Command.define('MakeDefaultColumn', {
+  args: { boardId: Schema.String, columnId: Schema.String },
+  messages: [
+    Message.SucceededMakeDefaultColumn,
+    Message.FailedMakeDefaultColumn,
+  ],
+  execute: ({ boardId, columnId }) =>
+    Effect.gen(function* () {
+      const api = yield* authorizedApi
+      const board = yield* api.updateBoard(boardId, {
+        payload: { default_column_id: columnId },
+      })
+      return Message.SucceededMakeDefaultColumn({ board })
+    }).pipe(
+      catchApiError(error =>
+        Message.FailedMakeDefaultColumn({ columnId, error }),
+      ),
+    ),
+})
+
 export const RenameColumn = Command.define('RenameColumn', {
   args: {
     boardId: Schema.String,

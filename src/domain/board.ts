@@ -1,7 +1,7 @@
 import { Array, Match, Option, Order, Schema, pipe } from 'effect'
 import { modifyFields } from 'foldkit/struct'
 
-import { Column, Task } from '../api/generated'
+import { type Board, Column, Task } from '../api/generated'
 
 /** A Column of a Board together with the Tasks in it. */
 export const BoardColumn = Schema.Struct({
@@ -116,6 +116,45 @@ export const neighbourColumn = (
     ),
   )
 }
+
+/**
+ * A Board's Default Column: the one picked at first for a new Task. None only
+ * when the Board has no Columns. The leftmost Column stands in when the stored
+ * default isn't on the Board, as in the API: it was just deleted, or someone
+ * changed the Board while it was being fetched.
+ */
+export const defaultColumn = (
+  board: Board,
+  boardColumns: ReadonlyArray<BoardColumn>,
+): Option.Option<BoardColumn> =>
+  pipe(
+    Option.fromNullishOr(board.default_column_id),
+    Option.flatMap(columnId => findBoardColumn(boardColumns, columnId)),
+    Option.orElse(() => Array.head(Array.sort(boardColumns, byPosition))),
+  )
+
+const storeDefaultColumn = (
+  board: Board,
+  boardColumns: ReadonlyArray<BoardColumn>,
+): Board =>
+  modifyFields(board, {
+    default_column_id: () =>
+      Option.match(defaultColumn(board, boardColumns), {
+        onNone: () => null,
+        onSome: ({ column }) => column.id,
+      }),
+  })
+
+/**
+ * The Board after its Columns changed, with the Default Column the API gives
+ * it: the same one while it is still there, else the leftmost one left. It is
+ * stored, so a later change of Positions doesn't change it.
+ */
+export const withChangedColumns = (
+  board: Board,
+  before: ReadonlyArray<BoardColumn>,
+  after: ReadonlyArray<BoardColumn>,
+): Board => storeDefaultColumn(storeDefaultColumn(board, before), after)
 
 /** Moves every Task of one Column to the end of another. */
 export const moveColumnTasks = (

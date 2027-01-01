@@ -1,4 +1,4 @@
-import { Array, Option, Result, pipe } from 'effect'
+import { Option, Result, pipe } from 'effect'
 import { Command, Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
@@ -9,7 +9,7 @@ import { type Task } from '../../../api/generated'
 import {
   type BoardColumn,
   addTask,
-  byPosition,
+  defaultColumn,
   findBoardColumn,
   findTaskPlacement,
   moveTask,
@@ -248,12 +248,12 @@ const foldNewTask = Update.foldChild({
   }),
 })
 
-/** Opens the New Task drawer, starting on the Board's first Column. */
+/** Opens the New Task drawer, starting on the Board's Default Column. */
 const openNewTask = (model: Model): UpdateReturn =>
   pipe(
     BoardDetail.loadedBoard(model.boardDetail),
-    Option.flatMap(({ boardColumns }) =>
-      Array.head(Array.sort(boardColumns, byPosition)),
+    Option.flatMap(({ board, boardColumns }) =>
+      defaultColumn(board, boardColumns),
     ),
     Option.match({
       onNone: (): UpdateReturn => ({ model }),

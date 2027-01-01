@@ -10,11 +10,12 @@ import * as RemoteData from '../../../ui/remoteData'
 import { Submission } from '../../../ui/submission'
 import * as BoardDetail from '../boardDetail'
 import { FetchBoard } from '../boardDetail/command'
-import { SaveColumnOrder } from './command'
+import { MakeDefaultColumn, SaveColumnOrder } from './command'
 import { Message } from './message'
 import {
   ColumnAction,
   ColumnOrder,
+  DefaultColumnChange,
   FailedChange,
   type Model,
   TaskDestination,
@@ -148,6 +149,183 @@ describe('reordering', () => {
   })
 })
 
+const defaultColumnId = (model: Model) =>
+  Option.map(
+    RemoteData.getData(model.boardDetail),
+    ({ board }) => board.default_column_id,
+  )
+
+describe('the Default Column', () => {
+  const makeInProgressDefault = Message.ClickedMakeDefaultColumn({
+    columnId: inProgress.column.id,
+  })
+  const savingInProgress = modifyFields(roadmapConfig, {
+    defaultColumnChange: () =>
+      DefaultColumnChange.Saving({ columnId: inProgress.column.id }),
+  })
+
+  test('changes once the API has saved it', () => {
+    story(
+      update,
+      given(roadmapConfig),
+      message(makeInProgressDefault),
+      model(model => {
+        expect(model.defaultColumnChange).toEqual(
+          DefaultColumnChange.Saving({ columnId: inProgress.column.id }),
+        )
+        expect(defaultColumnId(model)).toEqual(Option.some(toDo.column.id))
+      }),
+      Command.expectExact(
+        MakeDefaultColumn({
+          boardId: roadmap.id,
+          columnId: inProgress.column.id,
+        }),
+      ),
+      Command.resolve(
+        MakeDefaultColumn,
+        Message.SucceededMakeDefaultColumn({
+          board: modifyFields(roadmap, {
+            default_column_id: () => inProgress.column.id,
+          }),
+        }),
+      ),
+      model(model => {
+        expect(model.defaultColumnChange).toEqual(DefaultColumnChange.Idle())
+        expect(defaultColumnId(model)).toEqual(
+          Option.some(inProgress.column.id),
+        )
+      }),
+    )
+  })
+
+  test('a failed change keeps the old one, says so and fetches the Board again', () => {
+    story(
+      update,
+      given(savingInProgress),
+      message(
+        Message.FailedMakeDefaultColumn({
+          columnId: inProgress.column.id,
+          error: ApiError.ServerError(),
+        }),
+      ),
+      model(model => {
+        expect(defaultColumnId(model)).toEqual(Option.some(toDo.column.id))
+        expect(model.defaultColumnChange).toEqual(DefaultColumnChange.Idle())
+        expect(model.maybeFailedChange).toEqual(
+          Option.some(
+            FailedChange.MakeDefault({ columnName: '"In progress"' }),
+          ),
+        )
+      }),
+      Command.resolve(
+        FetchBoard,
+        BoardDetail.Message.SucceededFetchBoard({
+          board: roadmap,
+          boardColumns: [toDo, inProgress],
+        }),
+      ),
+    )
+  })
+
+  test('the current default and unknown Columns are not sent to the API', () => {
+    story(
+      update,
+      given(roadmapConfig),
+      message(Message.ClickedMakeDefaultColumn({ columnId: toDo.column.id })),
+      message(Message.ClickedMakeDefaultColumn({ columnId: 'unknown' })),
+      Command.expectNone(),
+    )
+  })
+
+  test('cannot change while it is being saved or a Column is being deleted', () => {
+    story(
+      update,
+      given(savingInProgress),
+      message(makeInProgressDefault),
+      Command.expectNone(),
+    )
+    story(
+      update,
+      given(deletingToDo),
+      message(makeInProgressDefault),
+      Command.expectNone(),
+    )
+  })
+
+  test('no Column is deleted while it is being saved', () => {
+    story(
+      update,
+      given(
+        modifyFields(savingInProgress, {
+          columnAction: () =>
+            ColumnAction.ConfirmingDelete({
+              columnId: inProgress.column.id,
+              destination: TaskDestination.OffBoard(),
+            }),
+        }),
+      ),
+      message(Message.ClickedConfirmDeleteColumn()),
+      Command.expectNone(),
+    )
+  })
+
+  test('results for another Board are ignored', () => {
+    story(
+      update,
+      given(savingInProgress),
+      message(
+        Message.SucceededMakeDefaultColumn({
+          board: modifyFields(roadmap, { id: () => 'another-board' }),
+        }),
+      ),
+      message(
+        Message.FailedMakeDefaultColumn({
+          columnId: 'column-on-another-board',
+          error: ApiError.ServerError(),
+        }),
+      ),
+      model(model => {
+        expect(model).toEqual(savingInProgress)
+      }),
+      Command.expectNone(),
+    )
+  })
+
+  test('deleting it makes the leftmost Column left the default, and moving Columns keeps that', () => {
+    story(
+      update,
+      given(
+        modifyFields(deletingToDo, {
+          boardDetail: () =>
+            RemoteData.loaded(roadmap.id, {
+              board: roadmap,
+              boardColumns: [toDo, inProgress, done],
+            }),
+        }),
+      ),
+      message(
+        Message.SucceededDeleteColumn({
+          columnId: toDo.column.id,
+          destination: TaskDestination.OffBoard(),
+        }),
+      ),
+      message(
+        Message.ClickedMoveColumn({
+          columnId: inProgress.column.id,
+          direction: 'Right',
+        }),
+      ),
+      model(model => {
+        expect(columnIds(model)).toEqual([done.column.id, inProgress.column.id])
+        expect(defaultColumnId(model)).toEqual(
+          Option.some(inProgress.column.id),
+        )
+      }),
+      Command.resolve(SaveColumnOrder, Message.SucceededSaveColumnOrder()),
+    )
+  })
+})
+
 describe('renaming', () => {
   test('an unchanged name closes the form without asking the API', () => {
     story(
@@ -275,12 +453,15 @@ describe('board config', () => {
           destination: TaskDestination.OffBoard(),
         }),
       columnOrder: () => ColumnOrder.Saving(),
+      defaultColumnChange: () =>
+        DefaultColumnChange.Saving({ columnId: inProgress.column.id }),
       maybeFailedChange: () => Option.some(FailedChange.Reorder()),
     })
     const load_ = load(busyConfig, roadmap.id)
     expect(load_.model.newColumn).toEqual(NewColumn.Model.Closed())
     expect(load_.model.columnAction).toEqual(ColumnAction.Idle())
     expect(load_.model.columnOrder).toEqual(ColumnOrder.Saved())
+    expect(load_.model.defaultColumnChange).toEqual(DefaultColumnChange.Idle())
     expect(load_.model.maybeFailedChange).toEqual(Option.none())
   })
 })

@@ -1,4 +1,4 @@
-import { Array, Option } from 'effect'
+import { Option } from 'effect'
 import { Submodel } from 'foldkit'
 import { Attribute, Html, HtmlBuilder } from 'foldkit/html'
 
@@ -39,8 +39,14 @@ import styles from './view.module.css'
 
 // VIEW
 
-/** The Board's Columns, in Position order. */
-export type ViewInputs = Readonly<{ columns: ReadonlyArray<Column> }>
+/**
+ * The Board's Columns, in Position order, and the one the form starts on, which
+ * is none only when there are no Columns.
+ */
+export type ViewInputs = Readonly<{
+  columns: ReadonlyArray<Column>
+  maybeDefaultColumn: Option.Option<Column>
+}>
 
 const errorTexts: ErrorTextOverrides = {
   NotFound: () => 'This Column no longer exists.',
@@ -69,12 +75,12 @@ const newTaskButton = (
     ],
   )
 
-/** Opens the drawer on the first Column, or says why it can't. */
+/** Opens the drawer on the Default Column, or says why it can't. */
 const newTaskButtonView = (
-  maybeFirstColumn: Option.Option<Column>,
+  maybeDefaultColumn: Option.Option<Column>,
   h: HtmlBuilder<Message>,
 ): Html =>
-  Option.match(maybeFirstColumn, {
+  Option.match(maybeDefaultColumn, {
     onNone: () =>
       Button.view(
         {
@@ -202,11 +208,11 @@ const drawerContentView = (
  * to the bottom of a Column.
  */
 export const view = Submodel.defineView<Model, Message, ViewInputs>(
-  (model, { columns }, h) =>
+  (model, { columns, maybeDefaultColumn }, h) =>
     h.div(
       [],
       [
-        newTaskButtonView(Array.head(columns), h),
+        newTaskButtonView(maybeDefaultColumn, h),
         drawerContentView(model, columns, h),
       ],
     ),
