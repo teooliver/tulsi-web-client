@@ -8,6 +8,7 @@ declare const styles: {
   readonly "confirmDeleteButton": string;
   readonly "confirmationHint": string;
   readonly "confirmationText": string;
+  readonly "defaultMark": string;
   readonly "deleteButton": string;
   readonly "failedChange": string;
   readonly "failedChangeText": string;

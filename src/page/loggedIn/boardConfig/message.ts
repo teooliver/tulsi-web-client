@@ -2,7 +2,7 @@ import { Schema } from 'effect'
 import { defineMessageUnion } from 'foldkit/message'
 
 import { ApiError } from '../../../api/client'
-import { Column } from '../../../api/generated'
+import { Board, Column } from '../../../api/generated'
 import { ColumnDirection } from '../../../domain/board'
 import * as BoardDetail from '../boardDetail'
 import { TaskDestination } from './model'
@@ -18,6 +18,9 @@ export const Message = defineMessageUnion({
   ClickedMoveColumn: { columnId: Schema.String, direction: ColumnDirection },
   SucceededSaveColumnOrder: {},
   FailedSaveColumnOrder: { error: ApiError },
+  ClickedMakeDefaultColumn: { columnId: Schema.String },
+  SucceededMakeDefaultColumn: { board: Board },
+  FailedMakeDefaultColumn: { columnId: Schema.String, error: ApiError },
   ClickedRenameColumn: { columnId: Schema.String },
   UpdatedColumnName: { value: Schema.String },
   SubmittedRenameColumn: {},

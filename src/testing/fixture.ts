@@ -30,10 +30,15 @@ export const grace: User = {
 
 export const adaSession: Session = makeSession(ada)
 
+const TO_DO_ID = '5d2a7c10-1b3e-4f6a-8c9d-0e1f2a3b4c01'
+const BUGS_DONE_ID = '5d2a7c10-1b3e-4f6a-8c9d-0e1f2a3b4c04'
+
+/** A Board whose Default Column is `toDo`. */
 export const roadmap: Board = {
   id: '0b8e2f4a-6c1d-4e3b-9a7f-2d5c8e1f4a60',
   name: 'Roadmap',
   description: 'What we are building next',
+  default_column_id: TO_DO_ID,
   created_at: '2026-11-24T10:00:00Z',
   updated_at: '2026-11-24T10:00:00Z',
 }
@@ -76,7 +81,7 @@ export const buildSidebar = task(
 )
 
 export const toDo: BoardColumn = {
-  column: roadmapColumn('5d2a7c10-1b3e-4f6a-8c9d-0e1f2a3b4c01', 'To do', 0),
+  column: roadmapColumn(TO_DO_ID, 'To do', 0),
   tasks: [writeSpec, buildSidebar],
 }
 export const inProgress: BoardColumn = {
@@ -97,9 +102,10 @@ export const bugs: Board = {
   ...roadmap,
   id: '0b8e2f4a-6c1d-4e3b-9a7f-2d5c8e1f4a61',
   name: 'Bugs',
+  default_column_id: BUGS_DONE_ID,
 }
 export const bugsDone: Column = {
-  ...roadmapColumn('5d2a7c10-1b3e-4f6a-8c9d-0e1f2a3b4c04', 'Done', 0),
+  ...roadmapColumn(BUGS_DONE_ID, 'Done', 0),
   board_id: bugs.id,
 }
 

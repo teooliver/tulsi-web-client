@@ -1,3 +1,4 @@
+import { Option } from 'effect'
 import {
   Command,
   Mount,
@@ -26,6 +27,7 @@ import { view } from './view'
 
 const sceneView = withViewInputs(view, {
   columns: [toDo.column, inProgress.column],
+  maybeDefaultColumn: Option.some(toDo.column),
 })
 
 const newTaskDrawer = role('dialog', { name: 'New Task' })

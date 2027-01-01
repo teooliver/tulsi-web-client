@@ -989,6 +989,38 @@ describe('new Task drawer', () => {
     )
   })
 
+  test('starts on the Default Column, and the User can pick another', () => {
+    scene(
+      { update, view },
+      given(
+        withBoardDetail(
+          RemoteData.loaded(roadmap.id, {
+            board: modifyFields(roadmap, {
+              default_column_id: () => inProgress.column.id,
+            }),
+            boardColumns: [toDo, inProgress],
+          }),
+        ),
+      ),
+      click(role('button', { name: 'New Task' })),
+      Command.expectExact(
+        FocusNewTaskButton({ columnId: inProgress.column.id }),
+      ),
+      Command.resolve(
+        FocusNewTaskButton,
+        NewTask.Message.CompletedFocusNewTaskButton({
+          columnId: inProgress.column.id,
+        }),
+      ),
+      ...openedDrawer,
+      fetchedProjects([launch]),
+      mountedProjectPicker,
+      expect(label('Column')).toHaveValue(inProgress.column.id),
+      change(label('Column'), toDo.column.id),
+      expect(label('Column')).toHaveValue(toDo.column.id),
+    )
+  })
+
   test('a Task needs a title and a Project before it can be added', () => {
     scene(
       { update, view },

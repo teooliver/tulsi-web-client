@@ -7,6 +7,7 @@ import {
   buildSidebar,
   done,
   inProgress,
+  roadmap,
   toDo,
   writeSpec,
 } from '../testing/fixture'
@@ -14,6 +15,7 @@ import {
   type BoardColumn,
   addTask,
   changedPositions,
+  defaultColumn,
   moveColumn,
   moveColumnTasks,
   moveTask,
@@ -22,6 +24,7 @@ import {
   removeTask,
   replaceTask,
   taskBelow,
+  withChangedColumns,
 } from './board'
 
 const boardColumns = [toDo, inProgress, done]
@@ -268,5 +271,46 @@ describe('removeTask', () => {
       [],
       [],
     ])
+  })
+})
+
+describe('the Default Column', () => {
+  const withDefault = (columnId: string | null) =>
+    modifyFields(roadmap, { default_column_id: () => columnId })
+
+  test('is the one stored on the Board, wherever it is', () => {
+    expect(defaultColumn(withDefault(done.column.id), boardColumns)).toEqual(
+      Option.some(done),
+    )
+  })
+
+  test('is the leftmost Column when the stored one is not on the Board', () => {
+    expect(
+      defaultColumn(withDefault('deleted-column'), [done, inProgress]),
+    ).toEqual(Option.some(inProgress))
+    expect(defaultColumn(withDefault(null), [done, inProgress])).toEqual(
+      Option.some(inProgress),
+    )
+  })
+
+  test('is none on a Board without Columns', () => {
+    expect(defaultColumn(withDefault(toDo.column.id), [])).toEqual(
+      Option.none(),
+    )
+  })
+
+  test('passes to the leftmost Column left when it is deleted', () => {
+    const nextBoard = withChangedColumns(
+      withDefault(toDo.column.id),
+      boardColumns,
+      [done, inProgress],
+    )
+    expect(nextBoard.default_column_id).toBe(inProgress.column.id)
+  })
+
+  test('stays when other Columns are added, moved or deleted', () => {
+    const board = withDefault(done.column.id)
+    expect(withChangedColumns(board, boardColumns, [done])).toEqual(board)
+    expect(withChangedColumns(board, [done], boardColumns)).toEqual(board)
   })
 })

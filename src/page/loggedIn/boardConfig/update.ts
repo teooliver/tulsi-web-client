@@ -1,4 +1,4 @@
-import { Array, Match, Option, String } from 'effect'
+import { Array, Match, Option, String, pipe } from 'effect'
 import { Update } from 'foldkit'
 import { modifyFields } from 'foldkit/struct'
 
@@ -8,6 +8,7 @@ import {
   BoardColumn,
   type ColumnDirection,
   changedPositions,
+  defaultColumn,
   findBoardColumn,
   moveColumn,
   moveColumnTasks,
@@ -20,6 +21,7 @@ import {
   DeleteColumn,
   FocusCancelDeleteColumn,
   FocusRenameInput,
+  MakeDefaultColumn,
   RenameColumn,
   SaveColumnOrder,
 } from './command'
@@ -27,6 +29,7 @@ import { Message } from './message'
 import {
   ColumnAction,
   ColumnOrder,
+  DefaultColumnChange,
   FailedChange,
   type Model,
   TaskDestination,
@@ -49,6 +52,7 @@ export const load = (model: Model, boardId: string): LoadReturn =>
         newColumn: () => NewColumn.init(),
         columnAction: () => ColumnAction.Idle(),
         columnOrder: () => ColumnOrder.Saved(),
+        defaultColumnChange: () => DefaultColumnChange.Idle(),
         maybeFailedChange: () => Option.none(),
       }),
     toParentMessage: message => Message.GotBoardDetailMessage({ message }),
@@ -79,6 +83,13 @@ const findColumn = (
   Option.flatMap(loadedBoard(model), ({ boardColumns }) =>
     findBoardColumn(boardColumns, columnId),
   )
+
+/** How a message about a failed change names a Column. */
+const quotedColumnName = (model: Model, columnId: string): string =>
+  Option.match(findColumn(model, columnId), {
+    onNone: () => 'The Column',
+    onSome: ({ column }) => `"${column.name}"`,
+  })
 
 // COLUMNS
 
@@ -161,6 +172,40 @@ const moveColumnTo = (
   )
 }
 
+// DEFAULT COLUMN
+
+/** The default can't change again, nor a Column be deleted, until it is saved. */
+const isSavingDefaultColumn = (model: Model): boolean =>
+  model.defaultColumnChange._tag === 'Saving'
+
+const makeDefaultColumn = (model: Model, columnId: string): UpdateReturn => {
+  if (isSavingDefaultColumn(model) || isDeletingAColumn(model)) {
+    return { model }
+  }
+
+  return pipe(
+    loadedBoard(model),
+    Option.filter(
+      ({ board, boardColumns }) =>
+        Option.isSome(findBoardColumn(boardColumns, columnId)) &&
+        !Option.exists(
+          defaultColumn(board, boardColumns),
+          ({ column }) => column.id === columnId,
+        ),
+    ),
+    Option.match({
+      onNone: (): UpdateReturn => ({ model }),
+      onSome: ({ board }) => ({
+        model: modifyFields(model, {
+          defaultColumnChange: () => DefaultColumnChange.Saving({ columnId }),
+          maybeFailedChange: () => Option.none(),
+        }),
+        commands: [MakeDefaultColumn({ boardId: board.id, columnId })],
+      }),
+    }),
+  )
+}
+
 // RENAME
 
 const withRenaming = (
@@ -238,6 +283,10 @@ const defaultDestination = (model: Model, columnId: string): TaskDestination =>
 const confirmDelete = (model: Model): UpdateReturn =>
   Match.value(model.columnAction).pipe(
     Match.withReturnType<UpdateReturn>(),
+    Match.when(
+      () => isSavingDefaultColumn(model),
+      () => ({ model }),
+    ),
     Match.tag('ConfirmingDelete', ({ columnId, destination }) =>
       Option.match(
         Option.all({
@@ -358,6 +407,33 @@ export const update = (model: Model, message: Message) =>
 
     FailedSaveColumnOrder: () => reloadAfter(model, FailedChange.Reorder()),
 
+    ClickedMakeDefaultColumn: ({ columnId }) =>
+      makeDefaultColumn(model, columnId),
+
+    SucceededMakeDefaultColumn: ({ board: savedBoard }) =>
+      Option.exists(
+        loadedBoard(model),
+        ({ board }) => board.id === savedBoard.id,
+      )
+        ? {
+            model: modifyFields(model, {
+              boardDetail: boardDetail =>
+                BoardDetail.showSavedBoard(boardDetail, savedBoard),
+              defaultColumnChange: () => DefaultColumnChange.Idle(),
+            }),
+          }
+        : { model },
+
+    FailedMakeDefaultColumn: ({ columnId }) =>
+      Option.isSome(findColumn(model, columnId))
+        ? reloadAfter(
+            model,
+            FailedChange.MakeDefault({
+              columnName: quotedColumnName(model, columnId),
+            }),
+          )
+        : { model },
+
     ClickedRenameColumn: ({ columnId }) =>
       isDeletingAColumn(model)
         ? { model }
@@ -465,11 +541,9 @@ export const update = (model: Model, message: Message) =>
       model: removeDeletedColumn(model, columnId, destination),
     }),
 
-    FailedDeleteColumn: ({ columnId }) => {
-      const columnName = Option.match(findColumn(model, columnId), {
-        onNone: () => 'The Column',
-        onSome: ({ column }) => `"${column.name}"`,
-      })
-      return reloadAfter(model, FailedChange.Delete({ columnName }))
-    },
+    FailedDeleteColumn: ({ columnId }) =>
+      reloadAfter(
+        model,
+        FailedChange.Delete({ columnName: quotedColumnName(model, columnId) }),
+      ),
   })

@@ -6,7 +6,11 @@ import { Button, Popover } from '@foldkit/ui'
 
 import { type ApiError } from '../../../api/client'
 import { type Board, type Task, type User } from '../../../api/generated'
-import { type BoardColumn, byPosition } from '../../../domain/board'
+import {
+  type BoardColumn,
+  byPosition,
+  defaultColumn,
+} from '../../../domain/board'
 import { type BoardLayout } from '../../../domain/boardLayout'
 import { estimateText } from '../../../domain/estimate'
 import { findAssignee } from '../../../domain/task'
@@ -474,6 +478,7 @@ const keyboardControlsView = (
 
 const newTaskView = (
   newTask: NewTask.Model,
+  board: Board,
   boardColumns: ReadonlyArray<BoardColumn>,
   h: HtmlBuilder<Message>,
 ): Html =>
@@ -484,6 +489,10 @@ const newTaskView = (
     viewInputs: {
       columns: Array.map(
         Array.sort(boardColumns, byPosition),
+        ({ column }) => column,
+      ),
+      maybeDefaultColumn: Option.map(
+        defaultColumn(board, boardColumns),
         ({ column }) => column,
       ),
     },
@@ -556,7 +565,7 @@ const loadedView = (
                 ],
                 ['⚙ Config'],
               ),
-              newTaskView(model.newTask, boardColumns, h),
+              newTaskView(model.newTask, board, boardColumns, h),
             ],
           ),
         ],

@@ -10,6 +10,7 @@ import {
   type BoardColumn,
   type ColumnDirection,
   byPosition,
+  defaultColumn,
 } from '../../../domain/board'
 import { DEFAULT_BOARD_LAYOUT } from '../../../domain/boardLayout'
 import { boardRouter } from '../../../route'
@@ -31,6 +32,7 @@ import {
   CANCEL_DELETE_COLUMN_ID,
   ColumnAction,
   type ColumnOrder,
+  type DefaultColumnChange,
   FailedChange,
   Model,
   RENAME_INPUT_ID,
@@ -70,7 +72,9 @@ type RowContext = Readonly<{
   boardColumn: BoardColumn
   sortedBoardColumns: ReadonlyArray<BoardColumn>
   index: number
+  isDefault: boolean
   columnOrder: ColumnOrder
+  defaultColumnChange: DefaultColumnChange
   isAnotherColumnDeleting: boolean
 }>
 
@@ -78,6 +82,8 @@ const smallButton = (
   config: Readonly<{
     label: string
     ariaLabel: string
+    /** Shown on hover. Left out, it is the same as `ariaLabel`. */
+    tooltip?: string
     onClick: Message
     isDisabled: boolean
     className: string
@@ -94,7 +100,7 @@ const smallButton = (
             ...attributes.button,
             h.Class(config.className),
             h.AriaLabel(config.ariaLabel),
-            h.Title(config.ariaLabel),
+            h.Title(config.tooltip ?? config.ariaLabel),
           ],
           [config.label],
         ),
@@ -129,6 +135,32 @@ const moveButtonView = (
   )
 }
 
+const isSavingDefaultColumn = ({ defaultColumnChange }: RowContext): boolean =>
+  defaultColumnChange._tag === 'Saving'
+
+const makeDefaultButtonView = (
+  context: RowContext,
+  h: HtmlBuilder<Message>,
+): Html => {
+  const { column } = context.boardColumn
+  const isSavingThisColumn =
+    context.defaultColumnChange._tag === 'Saving' &&
+    context.defaultColumnChange.columnId === column.id
+
+  return smallButton(
+    {
+      label: isSavingThisColumn ? 'Saving…' : 'Make default',
+      ariaLabel: `Make default: ${column.name}`,
+      tooltip: `New Tasks on this Board will start in ${column.name}, unless you pick another Column.`,
+      onClick: Message.ClickedMakeDefaultColumn({ columnId: column.id }),
+      isDisabled:
+        isSavingDefaultColumn(context) || context.isAnotherColumnDeleting,
+      className: styles.textButton,
+    },
+    h,
+  )
+}
+
 const rowActionsView = (context: RowContext, h: HtmlBuilder<Message>): Html => {
   const { column } = context.boardColumn
 
@@ -137,6 +169,7 @@ const rowActionsView = (context: RowContext, h: HtmlBuilder<Message>): Html => {
     [
       moveButtonView(context, 'Left', h),
       moveButtonView(context, 'Right', h),
+      context.isDefault ? h.empty : makeDefaultButtonView(context, h),
       smallButton(
         {
           label: 'Rename',
@@ -152,7 +185,8 @@ const rowActionsView = (context: RowContext, h: HtmlBuilder<Message>): Html => {
           label: 'Delete',
           ariaLabel: `Delete ${column.name}`,
           onClick: Message.ClickedDeleteColumn({ columnId: column.id }),
-          isDisabled: context.isAnotherColumnDeleting,
+          isDisabled:
+            context.isAnotherColumnDeleting || isSavingDefaultColumn(context),
           className: styles.deleteButton,
         },
         h,
@@ -301,6 +335,7 @@ const deleteConfirmationView = (
   destination: TaskDestination,
   sortedBoardColumns: ReadonlyArray<BoardColumn>,
   isDeleting: boolean,
+  isWaiting: boolean,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.div(
@@ -354,7 +389,7 @@ const deleteConfirmationView = (
           Button.view(
             {
               onClick: Message.ClickedConfirmDeleteColumn(),
-              isDisabled: isDeleting,
+              isDisabled: isDeleting || isWaiting,
               toView: attributes =>
                 h.button(
                   [...attributes.button, h.Class(styles.confirmDeleteButton)],
@@ -393,6 +428,7 @@ const rowBodyView = (
         destination,
         sortedBoardColumns,
         false,
+        isSavingDefaultColumn(context),
         h,
       ),
     Deleting: ({ destination }) =>
@@ -401,6 +437,7 @@ const rowBodyView = (
         destination,
         sortedBoardColumns,
         true,
+        false,
         h,
       ),
   })
@@ -426,6 +463,9 @@ const columnRowView = (
             [h.Class(styles.taskCount)],
             [taskCountText(context.boardColumn.tasks)],
           ),
+          context.isDefault
+            ? h.span([h.Class(styles.defaultMark)], ['Default'])
+            : h.empty,
         ],
       ),
       rowBodyView(model.columnAction, context, h),
@@ -434,10 +474,12 @@ const columnRowView = (
 
 const columnsSectionView = (
   model: Model,
+  board: Board,
   boardColumns: ReadonlyArray<BoardColumn>,
   h: HtmlBuilder<Message>,
 ): Html => {
   const isAColumnDeleting = model.columnAction._tag === 'Deleting'
+  const maybeDefaultColumn = defaultColumn(board, boardColumns)
 
   return h.section(
     [h.Class(styles.section), h.AriaLabelledBy('columns-heading')],
@@ -448,7 +490,9 @@ const columnsSectionView = (
       ),
       h.p(
         [h.Class(styles.sectionHint)],
-        ['Columns appear on the Board from left to right in this order.'],
+        [
+          'Columns appear on the Board from left to right in this order. New Tasks start in the Default Column unless you pick another.',
+        ],
       ),
       Array.match(Array.sort(boardColumns, byPosition), {
         onEmpty: () => statusView('This Board has no Columns yet.', h),
@@ -462,7 +506,12 @@ const columnsSectionView = (
                   boardColumn,
                   sortedBoardColumns,
                   index,
+                  isDefault: Option.exists(
+                    maybeDefaultColumn,
+                    ({ column }) => column.id === boardColumn.column.id,
+                  ),
                   columnOrder: model.columnOrder,
+                  defaultColumnChange: model.defaultColumnChange,
                   isAnotherColumnDeleting:
                     isAColumnDeleting &&
                     !Option.contains(
@@ -497,6 +546,8 @@ const failedChangeText = (failedChange: FailedChange): string =>
   FailedChange.match(failedChange, {
     Reorder: () =>
       'The new order could not be saved. The Columns below are in the order that was saved.',
+    MakeDefault: ({ columnName }) =>
+      `${columnName} could not be made the Default Column. The Columns below show what was saved.`,
     Delete: ({ columnName }) =>
       `${columnName} could not be deleted. The Columns below show what was saved, so some of its Tasks may already have moved.`,
   })
@@ -548,7 +599,7 @@ const loadedView = (
           h.p([h.Class(styles.boardName)], [board.name]),
         ],
       ),
-      columnsSectionView(model, boardColumns, h),
+      columnsSectionView(model, board, boardColumns, h),
     ],
   )
 

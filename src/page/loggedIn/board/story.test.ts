@@ -363,24 +363,28 @@ describe('the New Task shortcut', () => {
   const newTaskShortcutIsEnabled = (model: Model): boolean =>
     shortcutSubscriptions.newTaskShortcut.modelToDependencies(model).isEnabled
 
-  test('opens the New Task drawer on the first Column by Position', () => {
+  test('opens the New Task drawer on the Default Column', () => {
     story(
       update,
       given(
         modifyFields(init(), {
           boardDetail: () =>
             RemoteData.loaded(roadmap.id, {
-              board: roadmap,
-              boardColumns: [inProgress, toDo],
+              board: modifyFields(roadmap, {
+                default_column_id: () => inProgress.column.id,
+              }),
+              boardColumns: [toDo, inProgress],
             }),
         }),
       ),
       message(Message.PressedNewTaskShortcut()),
-      Command.expectExact(FocusNewTaskButton({ columnId: toDo.column.id })),
+      Command.expectExact(
+        FocusNewTaskButton({ columnId: inProgress.column.id }),
+      ),
       Command.resolve(
         FocusNewTaskButton,
         NewTask.Message.CompletedFocusNewTaskButton({
-          columnId: toDo.column.id,
+          columnId: inProgress.column.id,
         }),
       ),
       model(model => {

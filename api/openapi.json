@@ -560,7 +560,7 @@
             "description": "Board not found"
           },
           "422": {
-            "description": "`null` for a field that can't be empty"
+            "description": "`null` for a field that can't be empty, or `default_column_id` isn't one of this Board's Columns"
           },
           "500": {
             "description": "Internal server error"
@@ -1773,6 +1773,9 @@
               }
             }
           },
+          "403": {
+            "description": "Users can only update themselves"
+          },
           "404": {
             "description": "User not found"
           },
@@ -1802,6 +1805,9 @@
         "responses": {
           "204": {
             "description": "User deleted"
+          },
+          "403": {
+            "description": "Users can only delete themselves"
           },
           "404": {
             "description": "User not found"
@@ -1868,11 +1874,23 @@
       },
       "Board": {
         "type": "object",
-        "required": ["id", "name", "description", "created_at", "updated_at"],
+        "required": [
+          "id",
+          "name",
+          "description",
+          "default_column_id",
+          "created_at",
+          "updated_at"
+        ],
         "properties": {
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "default_column_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The Column picked at first when a Task is created on this Board or put\non it from another. `null` only when the Board has no Columns."
           },
           "description": {
             "type": "string"
@@ -2405,6 +2423,11 @@
       "UpdateBoard": {
         "type": "object",
         "properties": {
+          "default_column_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Must be one of this Board's Columns."
+          },
           "description": {
             "type": "string"
           },
